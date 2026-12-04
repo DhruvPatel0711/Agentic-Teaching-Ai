@@ -20,7 +20,7 @@ class Route:
     model: str
 
 
-# Per-task routing table (design.md §6.2, §8). First entry is primary.
+# Per-task routing table: the first route is tried first, the rest are fallbacks.
 _BIG = [
     Route("groq", "openai/gpt-oss-120b"),
     Route("gemini", "gemini-3.5-flash"),

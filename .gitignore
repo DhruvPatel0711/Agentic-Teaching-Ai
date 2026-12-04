@@ -5,3 +5,6 @@ data/
 __pycache__/
 *.pyc
 dist/
+
+# Local notes, plans and research: kept on disk, not published
+docs/

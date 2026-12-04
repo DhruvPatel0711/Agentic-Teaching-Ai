@@ -1,4 +1,4 @@
-// WebSocket protocol (design.md §11) — M0 subset.
+// Messages the backend sends over the WebSocket (and the REST shapes the UI reads).
 export type ServerEvent =
   | { type: 'conversation'; id: string }
   | { type: 'token'; text: string }
