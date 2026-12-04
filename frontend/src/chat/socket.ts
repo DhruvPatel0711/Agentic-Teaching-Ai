@@ -9,7 +9,18 @@ export type ServerEvent =
       model: string | null
       fallback_used: boolean
     }
+  | { type: 'status'; text: string }
+  | { type: 'sources'; items: Source[] }
   | { type: 'error'; message: string }
+
+export type Source = {
+  n: number
+  chunk_id: string
+  document_id: string
+  title: string
+  heading_path: string
+  page: number | null
+}
 
 export type ChatMessage = {
   id: string
@@ -18,6 +29,7 @@ export type ChatMessage = {
   provider?: string | null
   model?: string | null
   fallback_used?: boolean
+  sources?: Source[] | null
 }
 
 export type ConversationSummary = { id: string; title: string; updated_at: string }
@@ -39,5 +51,51 @@ export async function fetchConversations(): Promise<ConversationSummary[]> {
 export async function fetchMessages(id: string): Promise<ChatMessage[]> {
   const r = await fetch(`/api/conversations/${id}/messages`)
   if (!r.ok) throw new Error(`messages: ${r.status}`)
+  return r.json()
+}
+
+export type DocumentInfo = {
+  id: string
+  kind: string
+  title: string
+  source: string
+  status: 'processing' | 'ready' | 'failed'
+  error: string | null
+  n_chunks: number
+}
+
+export type Passage = {
+  id: string
+  title: string
+  heading_path: string
+  page: number | null
+  text: string
+}
+
+export async function fetchDocuments(): Promise<DocumentInfo[]> {
+  const r = await fetch('/api/documents')
+  if (!r.ok) throw new Error(`documents: ${r.status}`)
+  return r.json()
+}
+
+export async function uploadDocument(input: File | string): Promise<void> {
+  const body = new FormData()
+  if (typeof input === 'string') body.set('url', input)
+  else body.set('file', input)
+  const r = await fetch('/api/documents', { method: 'POST', body })
+  if (!r.ok) {
+    const detail = (await r.json().catch(() => null))?.detail
+    throw new Error(typeof detail === 'string' ? detail : `upload failed (${r.status})`)
+  }
+}
+
+export async function deleteDocument(id: string): Promise<void> {
+  const r = await fetch(`/api/documents/${id}`, { method: 'DELETE' })
+  if (!r.ok) throw new Error(`delete failed (${r.status})`)
+}
+
+export async function fetchPassage(chunkId: string): Promise<Passage> {
+  const r = await fetch(`/api/chunks/${chunkId}`)
+  if (!r.ok) throw new Error(`passage: ${r.status}`)
   return r.json()
 }

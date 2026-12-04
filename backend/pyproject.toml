@@ -10,12 +10,17 @@ dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi[standard]>=0.165.1",
+    "httpx>=0.29.0",
     "langchain-core>=1.9.0",
     "langchain-google-genai>=4.5.4",
     "langchain-groq>=1.2.1",
     "langchain-ollama>=1.2.0",
+    "markitdown[docx,pdf,pptx]>=0.1.10",
+    "pgvector>=0.5.1",
     "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.34",
     "sqlalchemy[asyncio]>=2.1.9",
+    "tiktoken>=0.14.0",
 ]
 
 
@@ -37,6 +42,10 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
+
+# FastAPI declares request parts as File()/Form() defaults; that is its documented idiom.
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.File", "fastapi.Form"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -1,0 +1,22 @@
+[
+  {"q": "Why does a TCP connection begin with SYN and SYN-ACK?", "doc": "networks", "heading": "TCP three-way handshake"},
+  {"q": "How does my browser find the IP address that belongs to a website name?", "doc": "networks", "heading": "DNS"},
+  {"q": "Which protocol suits a video call because it never retransmits lost packets?", "doc": "networks", "heading": "UDP"},
+  {"q": "How can many devices at home share one public address?", "doc": "networks", "heading": "Network address translation"},
+  {"q": "Where does the oxygen released by plants come from?", "doc": "biology", "heading": "Light-dependent reactions"},
+  {"q": "Roughly how much ATP does respiration make for each glucose?", "doc": "biology", "heading": "Electron transport chain"},
+  {"q": "What did the deputies of the Third Estate swear on the tennis court?", "doc": "history", "heading": "Estates-General and the National Assembly"},
+  {"q": "Who ran the Committee of Public Safety during the Terror?", "doc": "history", "heading": "The Reign of Terror"},
+  {"q": "What went wrong for Louis XVI at Varennes?", "doc": "history", "heading": "Constitutional monarchy"},
+  {"q": "How did Napoleon take power from the Directory?", "doc": "history", "heading": "The rise of Napoleon"},
+  {"q": "What is RuBisCO?", "doc": "biology", "heading": "Calvin cycle"},
+  {"q": "What happened on 18 Brumaire?", "doc": "history", "heading": "The rise of Napoleon"},
+  {"q": "What does AIMD do to the sending window?", "doc": "networks", "heading": "Congestion control"},
+  {"q": "How do routers between different organisations learn which networks are reachable?", "doc": "networks", "heading": "IP addressing and routing"},
+  {"q": "Why did ordinary people pay more tax than priests and aristocrats?", "doc": "history", "heading": "Causes"},
+  {"q": "How do cells keep getting energy when there is no air?", "doc": "biology", "heading": "Fermentation"},
+  {"q": "Which part of the leaf chemistry does not directly need sunlight?", "doc": "biology", "heading": "Calvin cycle"},
+  {"q": "What makes a website remember who I am between page loads?", "doc": "networks", "heading": "HTTP"},
+  {"q": "How did the revolutionaries respond to the fall of a stone prison in the capital?", "doc": "history", "heading": "The storming of the Bastille"},
+  {"q": "Why is scrambling data on its way to a bank site safe from eavesdroppers?", "doc": "networks", "heading": "TLS and HTTPS"}
+]

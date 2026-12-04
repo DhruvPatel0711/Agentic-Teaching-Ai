@@ -12,6 +12,7 @@ from app.db import Session
 from app.llm import StreamResult, stream_chat
 from app.models import Conversation, Message
 from app.prompts import load_prompt
+from app.rag.answer import answer_messages, retrieve
 
 router = APIRouter()
 
@@ -32,6 +33,7 @@ class MessageOut(BaseModel):
     provider: str | None
     model: str | None
     fallback_used: bool
+    sources: list[dict] | None
     created_at: datetime
 
 
@@ -39,6 +41,7 @@ class UserMessageIn(BaseModel):
     type: str
     content: str
     conversation_id: uuid.UUID | None = None
+    use_materials: bool = False  # M2 replaces this switch with the tutor deciding
 
 
 @router.get("/api/conversations", response_model=list[ConversationOut])
@@ -78,12 +81,14 @@ async def chat_socket(ws: WebSocket):
             if not content or len(content) > MAX_MESSAGE_CHARS:
                 await ws.send_json({"type": "error", "message": "message empty or too long"})
                 continue
-            await _answer(ws, msg.conversation_id, content)
+            await _answer(ws, msg.conversation_id, content, msg.use_materials)
     except WebSocketDisconnect:
         pass
 
 
-async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str) -> None:
+async def _answer(
+    ws: WebSocket, conversation_id: uuid.UUID | None, content: str, use_materials: bool
+) -> None:
     async with Session() as db:
         conv = await db.get(Conversation, conversation_id) if conversation_id else None
         if conv is None:
@@ -102,14 +107,38 @@ async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str
         conv_id = conv.id
     await ws.send_json({"type": "conversation", "id": str(conv_id)})
 
-    system, prompt_hash = load_prompt("tutor")
-    lc: list[BaseMessage] = [SystemMessage(system)]
-    lc += [HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in history]
-
+    history_lc: list[BaseMessage] = [
+        HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in history
+    ]
+    sources: list[dict] | None = None
     result = StreamResult()
     try:
+        if use_materials:
+
+            async def status(text: str) -> None:
+                await ws.send_json({"type": "status", "text": text})
+
+            found = await retrieve(content, history_lc, status)
+            sources = [
+                {
+                    "n": n,
+                    "chunk_id": str(h.chunk_id),
+                    "document_id": str(h.document_id),
+                    "title": h.title,
+                    "heading_path": h.heading_path,
+                    "page": h.page,
+                }
+                for n, h in enumerate(found.hits, start=1)
+            ]
+            await ws.send_json({"type": "sources", "items": sources})
+            lc, prompt_hash = answer_messages(content, history_lc, found.hits)
+            task, prompt_name, agent = "rag_answer", "rag_answer", "researcher"
+        else:
+            system, prompt_hash = load_prompt("tutor")
+            lc = [SystemMessage(system), *history_lc]
+            task, prompt_name, agent = "tutor_chat", "tutor", "tutor"
         async for text in stream_chat(
-            "tutor_chat", lc, result, prompt_name="tutor", prompt_hash=prompt_hash, agent="tutor"
+            task, lc, result, prompt_name=prompt_name, prompt_hash=prompt_hash, agent=agent
         ):
             await ws.send_json({"type": "token", "text": text})
     except Exception as e:  # noqa: BLE001 - report to the learner, keep the socket open
@@ -122,7 +151,8 @@ async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str
             conversation_id=conv_id,
             role="assistant",
             content=result.text,
-            agent="tutor",
+            agent="researcher" if use_materials else "tutor",
+            sources=sources,
             provider=result.route.provider if result.route else None,
             model=result.route.model if result.route else None,
             fallback_used=result.fallback_used,

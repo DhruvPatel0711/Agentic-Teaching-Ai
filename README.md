@@ -12,7 +12,7 @@ A local, single-user AI 1-on-1 tutor. Design: `docs/design.md`. Plan and accepta
 ## Run
 
 ```powershell
-cd backend; uv run fastapi dev app/main.py        # http://127.0.0.1:8000
+cd backend; uv run uvicorn app.main:app --reload --reload-dir app --reload-dir prompts   # http://127.0.0.1:8000
 cd frontend; npm run dev                           # http://localhost:5173
 ```
 

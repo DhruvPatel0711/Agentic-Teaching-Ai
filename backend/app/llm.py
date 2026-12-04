@@ -3,9 +3,11 @@
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
+from typing import cast
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessageChunk, BaseMessage
+from pydantic import BaseModel
 
 from app.config import settings
 from app.db import Session
@@ -19,12 +21,25 @@ class Route:
 
 
 # Per-task routing table (design.md §6.2, §8). First entry is primary.
+_BIG = [
+    Route("groq", "openai/gpt-oss-120b"),
+    Route("gemini", "gemini-3.5-flash"),
+    Route("ollama", "qwen3:4b"),
+]
+# A smaller Groq model for helper calls: rate limits are counted per model, so this keeps
+# query rewriting and grading from eating the chat model's token budget. Measured on Groq
+# (6 structured-output calls each): gpt-oss-20b 6/6, qwen3.8-27b 5/6 with function calling
+# and 0/6 with json_schema, so qwen is not used for structured output.
+_HELPER = [
+    Route("groq", "openai/gpt-oss-20b"),
+    Route("gemini", "gemini-3.5-flash"),
+    Route("ollama", "qwen3:4b"),
+]
 ROUTES: dict[str, list[Route]] = {
-    "tutor_chat": [
-        Route("groq", "openai/gpt-oss-120b"),
-        Route("gemini", "gemini-3.5-flash"),
-        Route("ollama", "qwen3:4b"),
-    ],
+    "tutor_chat": _BIG,
+    "rag_answer": _BIG,
+    "rag_rewrite": _HELPER,
+    "rag_grade": _HELPER,
 }
 
 
@@ -132,6 +147,48 @@ async def stream_chat(
         if result.route is not None:
             return
     raise RuntimeError("all models failed: " + " | ".join(result.errors))
+
+
+async def complete_structured[T: BaseModel](
+    task: str,
+    messages: list[BaseMessage],
+    schema: type[T],
+    *,
+    prompt_name: str | None = None,
+    prompt_hash: str | None = None,
+    agent: str | None = None,
+    build: Callable[[Route], BaseChatModel] = build_model,
+) -> tuple[T, Route, bool]:
+    """Call the first route that returns output matching `schema`.
+
+    Returns (parsed result, route used, whether a fallback route was used).
+    """
+    log_input = [{"role": m.type, "content": m.content} for m in messages]
+    errors: list[str] = []
+    for i, route in enumerate(ROUTES[task]):
+        start = time.perf_counter()
+        raw = None
+        parsed: T | None = None
+        error: str | None = None
+        try:
+            model = build(route).with_structured_output(
+                schema, method="json_schema", include_raw=True
+            )
+            out = cast(dict, await model.ainvoke(messages))  # include_raw=True -> dict
+            raw = out.get("raw")
+            if out.get("parsing_error") or out.get("parsed") is None:
+                raise ValueError(f"unparseable output: {out.get('parsing_error')}")
+            parsed = out["parsed"]
+        except Exception as e:  # noqa: BLE001 - any provider failure triggers fallback
+            error = f"{type(e).__name__}: {e}"[:2000]
+            errors.append(f"{route.provider}/{route.model}: {error}")
+        await _log(
+            task, agent, route, prompt_name, prompt_hash, log_input,
+            parsed.model_dump_json() if parsed else None, raw, start, i > 0, error,
+        )  # fmt: skip
+        if parsed is not None:
+            return parsed, route, i > 0
+    raise RuntimeError("all models failed: " + " | ".join(errors))
 
 
 async def _log(
