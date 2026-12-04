@@ -5,6 +5,7 @@ import {
   openSocket,
   type ChatMessage,
   type ConversationSummary,
+  type ActivityStep,
   type ServerEvent,
   type Source,
 } from './socket'
@@ -18,6 +19,7 @@ export function useChat() {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const pendingSources = useRef<Source[] | null>(null)
+  const pendingActivity = useRef<ActivityStep[]>([])
   const ws = useRef<WebSocket | null>(null)
   const activeRef = useRef<string | null>(null)
   useEffect(() => {
@@ -34,8 +36,14 @@ export function useChat() {
         setActiveId(e.id)
       } else if (e.type === 'status') {
         setStatus(e.text)
+      } else if (e.type === 'activity') {
+        pendingActivity.current = [...pendingActivity.current, { agent: e.agent, text: e.text }]
+        setStatus(e.text)
       } else if (e.type === 'sources') {
         pendingSources.current = e.items
+      } else if (e.type === 'reset') {
+        // The Tutor said something and then called a tool: that text is not the final answer.
+        setMessages((m) => m.filter((x) => x.id !== 'streaming'))
       } else if (e.type === 'token') {
         setStatus(null)
         setMessages((m) => {
@@ -45,7 +53,13 @@ export function useChat() {
           }
           return [
             ...m,
-            { id: 'streaming', role: 'assistant', content: e.text, sources: pendingSources.current },
+            {
+              id: 'streaming',
+              role: 'assistant',
+              content: e.text,
+              sources: pendingSources.current,
+              activity: pendingActivity.current,
+            },
           ]
         })
       } else if (e.type === 'message_done') {
@@ -59,12 +73,14 @@ export function useChat() {
         setStreaming(false)
         setStatus(null)
         pendingSources.current = null
+        pendingActivity.current = []
         refreshList()
       } else if (e.type === 'error') {
         setError(e.message)
         setStreaming(false)
         setStatus(null)
         pendingSources.current = null
+        pendingActivity.current = []
       }
     },
     [refreshList],
@@ -90,7 +106,7 @@ export function useChat() {
     }
   }, [onEvent, refreshList])
 
-  const send = useCallback((content: string, useMaterials: boolean) => {
+  const send = useCallback((content: string) => {
     if (!ws.current || ws.current.readyState !== WebSocket.OPEN) {
       setError('Not connected to the backend.')
       return
@@ -99,12 +115,7 @@ export function useChat() {
     setStreaming(true)
     setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'user', content }])
     ws.current.send(
-      JSON.stringify({
-        type: 'user_message',
-        content,
-        conversation_id: activeRef.current,
-        use_materials: useMaterials,
-      }),
+      JSON.stringify({ type: 'user_message', content, conversation_id: activeRef.current }),
     )
   }, [])
 

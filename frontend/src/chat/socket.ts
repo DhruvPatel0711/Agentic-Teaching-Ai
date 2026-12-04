@@ -10,6 +10,8 @@ export type ServerEvent =
       fallback_used: boolean
     }
   | { type: 'status'; text: string }
+  | { type: 'activity'; agent: string; text: string }
+  | { type: 'reset' }
   | { type: 'sources'; items: Source[] }
   | { type: 'error'; message: string }
 
@@ -30,7 +32,10 @@ export type ChatMessage = {
   model?: string | null
   fallback_used?: boolean
   sources?: Source[] | null
+  activity?: ActivityStep[] | null
 }
+
+export type ActivityStep = { agent: string; text: string }
 
 export type ConversationSummary = { id: string; title: string; updated_at: string }
 

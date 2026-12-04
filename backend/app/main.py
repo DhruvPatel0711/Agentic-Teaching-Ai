@@ -1,9 +1,41 @@
-from fastapi import FastAPI
+import asyncio
+from contextlib import asynccontextmanager
 
+from fastapi import FastAPI
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
+
+from app.agent.graph import build_graph
 from app.chat import router as chat_router
+from app.config import settings
 from app.documents import router as documents_router
 
-app = FastAPI(title="Tutor")
+RUN_HINT = (
+    "psycopg cannot use the default Windows event loop. Start the server with "
+    "`uv run uvicorn app.main:app --loop asyncio:SelectorEventLoop` (see README)."
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if type(asyncio.get_running_loop()).__name__ == "ProactorEventLoop":
+        raise RuntimeError(RUN_HINT)
+    # The LangGraph checkpointer keeps each conversation's agent state in Postgres.
+    dsn = settings.database_url.replace("postgresql+asyncpg://", "postgresql://")
+    async with AsyncConnectionPool(
+        dsn,
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        open=False,
+    ) as pool:
+        await pool.open()
+        saver = AsyncPostgresSaver(pool)  # ty: ignore[invalid-argument-type]
+        await saver.setup()  # creates its own tables on first run
+        app.state.graph = build_graph(saver)
+        yield
+
+
+app = FastAPI(title="Tutor", lifespan=lifespan)
 app.include_router(chat_router)
 app.include_router(documents_router)
 

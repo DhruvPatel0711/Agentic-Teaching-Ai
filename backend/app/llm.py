@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import cast
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessageChunk, BaseMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from pydantic import BaseModel
 
 from app.config import settings
@@ -37,6 +37,8 @@ _HELPER = [
 ]
 ROUTES: dict[str, list[Route]] = {
     "tutor_chat": _BIG,
+    "tutor_agent": _BIG,
+    "assess": _HELPER,  # own rate-limit bucket: the Tutor already uses the big model
     "rag_answer": _BIG,
     "rag_rewrite": _HELPER,
     "rag_grade": _HELPER,
@@ -78,7 +80,27 @@ class StreamResult:
     route: Route | None = None
     fallback_used: bool = False
     text: str = ""
+    message: AIMessageChunk | None = None  # the complete reply, including any tool calls
     errors: list[str] = field(default_factory=list)
+
+
+def _describe(messages: list[BaseMessage]) -> list[dict]:
+    """JSON-safe copy of the prompt for the call log, including tool calls."""
+    out = []
+    for m in messages:
+        item: dict = {"role": m.type, "content": m.content}
+        if isinstance(m, AIMessage) and m.tool_calls:
+            item["tool_calls"] = [{"name": t["name"], "args": t["args"]} for t in m.tool_calls]
+        out.append(item)
+    return out
+
+
+def _output_log(text: str, message: AIMessageChunk | None) -> str | None:
+    calls = [f"{t['name']}({t['args']})" for t in (message.tool_calls if message else [])]
+    if calls:
+        suffix = "[tool calls] " + "; ".join(calls)
+        text = f"{text}\n{suffix}" if text else suffix
+    return text or None
 
 
 async def stream_chat(
@@ -89,28 +111,32 @@ async def stream_chat(
     prompt_name: str | None = None,
     prompt_hash: str | None = None,
     agent: str | None = None,
-    build: Callable[[Route], BaseChatModel] = build_model,
+    tools: list | None = None,
+    build: Callable[[Route], BaseChatModel] | None = None,
 ) -> AsyncIterator[str]:
-    """Yield text chunks from the first route that works.
+    """Yield text chunks from the first route that works; with `tools`, the model may call them.
 
-    A route is abandoned only if it fails before its first token; once text has been
-    sent to the learner, switching models would garble the reply, so errors then propagate.
+    A route is abandoned only if it fails before its first token or tool call; once output
+    has been sent, switching models would garble the reply, so errors then propagate.
+    The complete reply (including tool calls) ends up in `result.message`.
     """
-    log_input = [{"role": m.type, "content": m.content} for m in messages]
+    log_input = _describe(messages)
     for i, route in enumerate(ROUTES[task]):
         start = time.perf_counter()
         full: AIMessageChunk | None = None
         error: str | None = None
         try:
-            model = build(route)
+            model = (build or build_model)(route)
+            if tools:
+                model = model.bind_tools(tools)
             async for chunk in model.astream(messages):
                 if not isinstance(chunk, AIMessageChunk):
                     continue
                 full = chunk if full is None else full + chunk
                 text = chunk.text if isinstance(chunk.text, str) else chunk.text()
+                if (text or chunk.tool_call_chunks) and result.route is None:
+                    result.route, result.fallback_used = route, i > 0
                 if text:
-                    if result.route is None:
-                        result.route, result.fallback_used = route, i > 0
                     result.text += text
                     yield text
         except Exception as e:  # noqa: BLE001 - any provider failure triggers fallback
@@ -124,7 +150,7 @@ async def stream_chat(
                     prompt_name,
                     prompt_hash,
                     log_input,
-                    result.text,
+                    _output_log(result.text, full),
                     full,
                     start,
                     i > 0,
@@ -138,13 +164,14 @@ async def stream_chat(
             prompt_name,
             prompt_hash,
             log_input,
-            result.text if result.route == route else None,
+            _output_log(result.text, full) if result.route == route else None,
             full,
             start,
             i > 0,
             error,
         )
         if result.route is not None:
+            result.message = full
             return
     raise RuntimeError("all models failed: " + " | ".join(result.errors))
 
@@ -157,7 +184,7 @@ async def complete_structured[T: BaseModel](
     prompt_name: str | None = None,
     prompt_hash: str | None = None,
     agent: str | None = None,
-    build: Callable[[Route], BaseChatModel] = build_model,
+    build: Callable[[Route], BaseChatModel] | None = None,
 ) -> tuple[T, Route, bool]:
     """Call the first route that returns output matching `schema`.
 
@@ -171,7 +198,7 @@ async def complete_structured[T: BaseModel](
         parsed: T | None = None
         error: str | None = None
         try:
-            model = build(route).with_structured_output(
+            model = (build or build_model)(route).with_structured_output(
                 schema, method="json_schema", include_raw=True
             )
             out = cast(dict, await model.ainvoke(messages))  # include_raw=True -> dict

@@ -4,15 +4,13 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
 
+from app.agent.runner import run_turn
 from app.db import Session
-from app.llm import StreamResult, stream_chat
 from app.models import Conversation, Message
-from app.prompts import load_prompt
-from app.rag.answer import answer_messages, retrieve
 
 router = APIRouter()
 
@@ -34,6 +32,7 @@ class MessageOut(BaseModel):
     model: str | None
     fallback_used: bool
     sources: list[dict] | None
+    activity: list[dict] | None
     created_at: datetime
 
 
@@ -41,7 +40,6 @@ class UserMessageIn(BaseModel):
     type: str
     content: str
     conversation_id: uuid.UUID | None = None
-    use_materials: bool = False  # M2 replaces this switch with the tutor deciding
 
 
 @router.get("/api/conversations", response_model=list[ConversationOut])
@@ -81,22 +79,22 @@ async def chat_socket(ws: WebSocket):
             if not content or len(content) > MAX_MESSAGE_CHARS:
                 await ws.send_json({"type": "error", "message": "message empty or too long"})
                 continue
-            await _answer(ws, msg.conversation_id, content, msg.use_materials)
+            await _answer(ws, msg.conversation_id, content)
     except WebSocketDisconnect:
         pass
 
 
-async def _answer(
-    ws: WebSocket, conversation_id: uuid.UUID | None, content: str, use_materials: bool
-) -> None:
+async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str) -> None:
     async with Session() as db:
         conv = await db.get(Conversation, conversation_id) if conversation_id else None
         if conv is None:
             conv = Conversation(title=content[:80])
             db.add(conv)
+            await db.flush()
+            conv.langgraph_thread_id = str(conv.id)
         db.add(Message(conversation=conv, role="user", content=content))
         await db.commit()
-        history = list(
+        rows = list(
             await db.scalars(
                 select(Message)
                 .where(Message.conversation_id == conv.id)
@@ -107,54 +105,29 @@ async def _answer(
         conv_id = conv.id
     await ws.send_json({"type": "conversation", "id": str(conv_id)})
 
-    history_lc: list[BaseMessage] = [
-        HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in history
+    # Earlier messages, without the one just saved: they only seed a thread with no checkpoint.
+    history: list[BaseMessage] = [
+        HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in rows[:-1]
     ]
-    sources: list[dict] | None = None
-    result = StreamResult()
     try:
-        if use_materials:
-
-            async def status(text: str) -> None:
-                await ws.send_json({"type": "status", "text": text})
-
-            found = await retrieve(content, history_lc, status)
-            sources = [
-                {
-                    "n": n,
-                    "chunk_id": str(h.chunk_id),
-                    "document_id": str(h.document_id),
-                    "title": h.title,
-                    "heading_path": h.heading_path,
-                    "page": h.page,
-                }
-                for n, h in enumerate(found.hits, start=1)
-            ]
-            await ws.send_json({"type": "sources", "items": sources})
-            lc, prompt_hash = answer_messages(content, history_lc, found.hits)
-            task, prompt_name, agent = "rag_answer", "rag_answer", "researcher"
-        else:
-            system, prompt_hash = load_prompt("tutor")
-            lc = [SystemMessage(system), *history_lc]
-            task, prompt_name, agent = "tutor_chat", "tutor", "tutor"
-        async for text in stream_chat(
-            task, lc, result, prompt_name=prompt_name, prompt_hash=prompt_hash, agent=agent
-        ):
-            await ws.send_json({"type": "token", "text": text})
+        result = await run_turn(ws.app.state.graph, conv_id, content, history, ws.send_json)
     except Exception as e:  # noqa: BLE001 - report to the learner, keep the socket open
         await ws.send_json({"type": "error", "message": f"The tutor could not answer: {e}"})
-        if not result.text:
-            return
+        return
+    if not result.text.strip():
+        await ws.send_json({"type": "error", "message": "The tutor gave no answer. Try again."})
+        return
 
     async with Session() as db:
         reply = Message(
             conversation_id=conv_id,
             role="assistant",
             content=result.text,
-            agent="researcher" if use_materials else "tutor",
-            sources=sources,
-            provider=result.route.provider if result.route else None,
-            model=result.route.model if result.route else None,
+            agent="tutor",
+            sources=result.sources or None,
+            activity=result.activity or None,
+            provider=result.provider,
+            model=result.model,
             fallback_used=result.fallback_used,
         )
         db.add(reply)

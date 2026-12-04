@@ -6,11 +6,9 @@ import {
   type DocumentInfo,
 } from '../chat/socket'
 
-type Props = { onReadyCount: (n: number) => void }
-
 const ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.html,.htm'
 
-export function Materials({ onReadyCount }: Props) {
+export function Materials() {
   const [docs, setDocs] = useState<DocumentInfo[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -20,12 +18,9 @@ export function Materials({ onReadyCount }: Props) {
   const refresh = useCallback(
     () =>
       fetchDocuments()
-        .then((list) => {
-          setDocs(list)
-          onReadyCount(list.filter((d) => d.status === 'ready').length)
-        })
+        .then(setDocs)
         .catch((e) => setError(String(e))),
-    [onReadyCount],
+    [],
   )
 
   useEffect(() => {

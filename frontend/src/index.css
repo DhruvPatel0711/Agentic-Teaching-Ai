@@ -32,7 +32,6 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 .badge { color: var(--muted); display: block; margin-top: 6px; }
 .error { max-width: 760px; margin: 0 auto; color: #a33; }
 .empty { margin: auto; color: var(--muted); }
-.use-materials { display: flex; gap: 6px; align-items: center; padding: 0 24px 14px; max-width: 808px; width: 100%; margin: 0 auto; font-size: 0.85rem; color: var(--muted); }
 .composer { display: flex; gap: 8px; padding: 12px 24px 20px; max-width: 808px; width: 100%; margin: 0 auto; }
 .composer textarea { flex: 1; resize: none; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: white; }
 @media (max-width: 700px) { .app { grid-template-columns: 1fr; } .sidebar { display: none; } }
@@ -59,3 +58,10 @@ button.cite:hover { background: var(--accent); color: white; }
 .passage header button { background: none; border: 0; font-size: 1.3rem; cursor: pointer; }
 .passage .where { color: var(--muted); font-size: 0.85rem; margin: 4px 0 12px; }
 .passage-text { white-space: pre-wrap; line-height: 1.55; background: #fffbea; padding: 10px; border-radius: 6px; border: 1px solid #f0e3a8; }
+
+.activity { margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
+.activity summary { cursor: pointer; width: fit-content; }
+.activity ol { margin: 6px 0 0; padding-left: 1.2em; }
+.activity li { margin: 2px 0; }
+.activity .agent { font-weight: 600; color: var(--ink); }
+.composer { margin-bottom: 8px; }
