@@ -1,0 +1,46 @@
+[project]
+name = "tutor-backend"
+version = "0.1.0"
+description = "Backend for the 1-to-1 AI tutor"
+authors = [
+    { name = "Dhruv Patel", email = "192692761+DhruvPatel0711@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.165.1",
+    "langchain-core>=1.9.0",
+    "langchain-google-genai>=4.5.4",
+    "langchain-groq>=1.2.1",
+    "langchain-ollama>=1.2.0",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.9",
+]
+
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+    "ty>=1.1.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+extend-exclude = ["migrations/versions"]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = ["."]

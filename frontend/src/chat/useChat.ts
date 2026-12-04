@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  fetchConversations,
+  fetchMessages,
+  openSocket,
+  type ChatMessage,
+  type ConversationSummary,
+  type ServerEvent,
+} from './socket'
+
+export function useChat() {
+  const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [streaming, setStreaming] = useState(false)
+  const [connected, setConnected] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const ws = useRef<WebSocket | null>(null)
+  const activeRef = useRef<string | null>(null)
+  useEffect(() => {
+    activeRef.current = activeId
+  }, [activeId])
+
+  const refreshList = useCallback(() => {
+    fetchConversations().then(setConversations).catch((e) => setError(String(e)))
+  }, [])
+
+  const onEvent = useCallback(
+    (e: ServerEvent) => {
+      if (e.type === 'conversation') {
+        setActiveId(e.id)
+      } else if (e.type === 'token') {
+        setMessages((m) => {
+          const last = m[m.length - 1]
+          if (last?.role === 'assistant' && last.id === 'streaming') {
+            return [...m.slice(0, -1), { ...last, content: last.content + e.text }]
+          }
+          return [...m, { id: 'streaming', role: 'assistant', content: e.text }]
+        })
+      } else if (e.type === 'message_done') {
+        setMessages((m) =>
+          m.map((x) =>
+            x.id === 'streaming'
+              ? { ...x, id: e.message_id, provider: e.provider, model: e.model, fallback_used: e.fallback_used }
+              : x,
+          ),
+        )
+        setStreaming(false)
+        refreshList()
+      } else if (e.type === 'error') {
+        setError(e.message)
+        setStreaming(false)
+      }
+    },
+    [refreshList],
+  )
+
+  useEffect(() => {
+    let closed = false
+    let retry: number | undefined
+    const connect = () => {
+      const sock = openSocket(onEvent, () => {
+        setConnected(false)
+        if (!closed) retry = window.setTimeout(connect, 1500)
+      })
+      sock.onopen = () => setConnected(true)
+      ws.current = sock
+    }
+    connect()
+    refreshList()
+    return () => {
+      closed = true
+      window.clearTimeout(retry)
+      ws.current?.close()
+    }
+  }, [onEvent, refreshList])
+
+  const send = useCallback((content: string) => {
+    if (!ws.current || ws.current.readyState !== WebSocket.OPEN) {
+      setError('Not connected to the backend.')
+      return
+    }
+    setError(null)
+    setStreaming(true)
+    setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'user', content }])
+    ws.current.send(
+      JSON.stringify({ type: 'user_message', content, conversation_id: activeRef.current }),
+    )
+  }, [])
+
+  const open = useCallback(async (id: string | null) => {
+    setActiveId(id)
+    setError(null)
+    setMessages(id ? await fetchMessages(id) : [])
+  }, [])
+
+  return { conversations, activeId, messages, streaming, connected, error, send, open }
+}
