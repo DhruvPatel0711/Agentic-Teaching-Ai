@@ -2,7 +2,7 @@ import { HOME, between, drag, limit, normalizeYaw, panBy, same, target, zoomAt }
 
 test('dragging sideways turns the scene and up or down tips it, inside limits', () => {
   const c = drag(HOME, 100, 50)
-  expect(c.yaw).toBeCloseTo(40)
+  expect(c.yaw).toBeCloseTo(-40)
   expect(c.tilt).toBeCloseTo(0.6)
   expect(drag(HOME, 0, 10_000).tilt).toBe(0.9)
   expect(drag(HOME, 0, -10_000).tilt).toBe(0.25)

@@ -125,10 +125,15 @@ type U = { text: string; rate: number; onstart?: () => void; onboundary?: (e: { 
 function fakeVoice() {
   const spoken: U[] = []
   vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; rate = 1; constructor(t: string) { this.text = t; spoken.push(this as unknown as U) } })
-  const synth = { cancel: vi.fn(), speak: vi.fn() }
+  const synth = { cancel: vi.fn(), speak: vi.fn(), getVoices: () => [] }
   vi.stubGlobal('speechSynthesis', synth)
   Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
   return { spoken, synth }
+}
+
+/** Finish spoken chunks one by one (each pause is a timer) until the page reaches the state wanted. */
+function finishUntil(spoken: U[], done: () => boolean) {
+  for (let i = 0; i < spoken.length && !done(); i++) act(() => { spoken[i].onend?.(); vi.advanceTimersByTime(800) })
 }
 
 test('a page never talks by itself; Play narrates the scene, and at its end guided mode moves on', () => {
@@ -140,10 +145,10 @@ test('a page never talks by itself; Play narrates the scene, and at its end guid
   expect(spoken).toHaveLength(1)
   expect(spoken[0].text).toMatch(/You type example.com/)
   expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
-  act(() => { spoken[0].onend?.(); vi.advanceTimersByTime(700) }) // the voice finished: a short pause, then the next scene
+  finishUntil(spoken, () => !!screen.queryByText(stepText(2))) // the voice finishes, a short pause, the next scene
+  act(() => { vi.advanceTimersByTime(1500) })
   expect(screen.getByText(stepText(2))).toBeInTheDocument()
-  expect(spoken).toHaveLength(2)
-  expect(spoken[1].text).toMatch(/asks a resolver/)
+  expect(spoken.at(-1)!.text).toMatch(/asks a resolver/)
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
   act(() => { vi.advanceTimersByTime(5000) })
   expect(screen.getByText(stepText(2))).toBeInTheDocument() // paused: it stays
@@ -157,30 +162,36 @@ test('guided mode off narrates one scene and stops; speed changes the speaking r
   fireEvent.click(screen.getByRole('switch', { name: /Guided mode/ })) // off
   fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '1.5' } })
   fireEvent.click(screen.getByRole('button', { name: 'Play' }))
-  expect(spoken[0].rate).toBe(1.5)
-  act(() => { spoken[0].onend?.(); vi.advanceTimersByTime(2000) })
+  expect(spoken[0].rate).toBeGreaterThan(1.35) // a little shaped by punctuation, still the chosen speed
+  finishUntil(spoken, () => !!screen.queryByRole('button', { name: 'Play' }))
+  act(() => { vi.advanceTimersByTime(2000) })
   expect(screen.getByText(stepText(1))).toBeInTheDocument() // stayed on the first scene
   expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument() // and stopped
   fireEvent.click(screen.getByRole('button', { name: 'Narration voice on' })) // mute
+  const count = spoken.length
   fireEvent.click(screen.getByRole('button', { name: 'Play' }))
-  expect(spoken).toHaveLength(1) // no new speech
+  expect(spoken.length).toBe(count) // no new speech
   vi.useRealTimers()
 })
 
 test('while the voice reads, the spoken word is marked and the cued highlight waits for its words', () => {
+  vi.useFakeTimers()
   const { spoken } = fakeVoice()
   const { container } = render(<Lab name="dns" />)
   fireEvent.click(screen.getByRole('button', { name: 'Go to step 3' }))
   expect(container.querySelectorAll('.halo')).toHaveLength(1) // not playing: the outline is there at once
   fireEvent.click(screen.getByRole('button', { name: 'Play' })) // now the highlight waits for its words
   expect(container.querySelectorAll('.halo')).toHaveLength(0)
-  const u = spoken.at(-1)!
-  act(() => { u.onstart?.(); u.onboundary?.({ charIndex: 0 }) })
+  act(() => { spoken[0].onstart?.(); spoken[0].onboundary?.({ charIndex: 0 }) })
   expect(container.querySelector('.explain mark.spoken')?.textContent).toBe('This')
+  let k = 0 // speech comes a sentence at a time; read on to the one holding the cue
+  while (!spoken[k].text.toLowerCase().includes('a root server')) { act(() => { spoken[k].onend?.(); vi.advanceTimersByTime(800) }); k++ }
+  const u = spoken[k]
   act(() => u.onboundary?.({ charIndex: u.text.toLowerCase().indexOf('a root server') }))
   expect(container.querySelectorAll('.halo')).toHaveLength(1) // the voice reached "a root server"
-  act(() => u.onend?.())
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
   expect(container.querySelector('mark.spoken')).toBeNull()
+  vi.useRealTimers()
 })
 
 test('captions can be shown over the stage, and the keys work: space plays, F toggles full screen when available', () => {

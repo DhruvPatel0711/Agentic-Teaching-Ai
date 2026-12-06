@@ -26,7 +26,7 @@ export function limit(c: Camera): Camera {
 
 /** The learner drags: sideways turns the scene, up and down tips it. */
 export function drag(c: Camera, dx: number, dy: number): Camera {
-  return limit({ ...c, yaw: c.yaw + dx * 0.4, tilt: c.tilt + dy * 0.002 })
+  return limit({ ...c, yaw: c.yaw - dx * 0.4, tilt: c.tilt + dy * 0.002 })
 }
 
 export function panBy(c: Camera, dx: number, dy: number): Camera {

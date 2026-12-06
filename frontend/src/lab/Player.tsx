@@ -28,20 +28,30 @@ const KIND: Record<StepKind, { label: string; icon: LucideIcon }> = {
 const kindOf = (s?: Step) => KIND[s?.kind ?? 'concept']
 const short = (s: string, n = 14) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
-/** Full screen for one element; the button hides itself where the browser has none. */
+/** Full screen for one element: a page-filling overlay that always works, plus the browser's own full screen when it allows it. */
 export function useFullscreen(ref: React.RefObject<HTMLElement | null>) {
   const [on, setOn] = useState(false)
   useEffect(() => {
-    const change = () => setOn(document.fullscreenElement === ref.current)
+    // The browser left its full screen (Esc): leave the overlay too.
+    const change = () => { if (!document.fullscreenElement) setOn(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOn(false) }
     document.addEventListener('fullscreenchange', change)
-    return () => document.removeEventListener('fullscreenchange', change)
+    addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('fullscreenchange', change)
+      removeEventListener('keydown', esc)
+    }
   }, [ref])
-  const available = typeof document !== 'undefined' && !!document.fullscreenEnabled
   const toggle = () => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void ref.current?.requestFullscreen?.()
+    if (on) {
+      setOn(false)
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    } else {
+      setOn(true)
+      void ref.current?.requestFullscreen?.()?.catch(() => {})
+    }
   }
-  return { on, available, toggle }
+  return { on, available: true, toggle }
 }
 
 // ---- over the stage -----------------------------------------------------------------------------
