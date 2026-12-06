@@ -59,6 +59,8 @@ npm run dev
 ```powershell
 cd backend; uv run ruff check .; uv run ruff format --check .; uv run ty check app; uv run pytest
 cd frontend; npm run lint; npm run typecheck; npm test
+npm run bench   # benchmarks A to F (jsdom)
+npm run e2e     # browser tests with Playwright, using the Edge you already have (start `npm run dev` first)
 ```
 
 The retrieval tests need Ollama running; they skip themselves otherwise.

@@ -11,9 +11,12 @@
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
     "schema:types": "node scripts/gen-types.mjs",
-    "build:validator": "esbuild scripts/validate-scene.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-validator/validate-scene.mjs --log-level=warning"
+    "build:validator": "esbuild scripts/validate-scene.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-validator/validate-scene.mjs --log-level=warning",
+    "bench": "cross-env BENCH=1 vitest run src/bench",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "highlight.js": "^11.12.0",
@@ -27,12 +30,15 @@
     "remark-math": "^6.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "axe-core": "^4.14.1",
+    "cross-env": "^10.1.0",
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
     "json-schema-to-typescript": "^16.0.0",

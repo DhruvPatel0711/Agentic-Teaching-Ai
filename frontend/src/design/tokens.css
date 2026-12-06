@@ -1,0 +1,44 @@
+/* Design tokens: the only place raw colours, radii and spacing are chosen.
+   Documented in ../../DESIGN.md. Warm paper palette, one green accent. */
+:root {
+  /* surfaces and text */
+  --bg: #faf7f2;
+  --panel: #f1ece3;
+  --surface: #ffffff;
+  --scene-bg: #fffdf8;
+  --ink: #1d1b19;
+  --muted: #6b655d;
+  --line: #ddd5c8;
+  --line-soft: #ece4d6;
+
+  /* accent (one) and its tints */
+  --accent: #2f6f4f;
+  --accent-tint: #e7efe9;
+  --accent-soft: #eef5f0;
+  --accent-mid: #9cc5ad;
+  --user: var(--accent-tint);
+
+  /* status: a strong colour for text and borders, a pale one for backgrounds; always with a word or symbol */
+  --success: #2f7a4f; --success-bg: #e3f2e9;
+  --information: #2b6cb0; --information-bg: #e3eefa;
+  --warning: #8f5d0a; --warning-bg: #fbf0d9;
+  --critical: #b32020; --critical-bg: #fbe3e3;
+  --neutral: #6b655d; --neutral-bg: #eeeae3;
+  --error-text: #a33;
+  --mark-bg: #fffbea; --mark-line: #f0e3a8; /* the cited passage */
+
+  /* drawing (the scene) */
+  --stroke: #8a8277;
+  --block-top: #f4efe5; --block-left: #e6dfd0; --block-right: #d6cdba;
+  --machine-left: #d3e4d9; --machine-right: #bcd3c4;
+  --track: #e8e1d4;
+  --axis: #b9b0a1;
+
+  /* shape */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
+  --focus-ring: 2px solid var(--accent);
+}

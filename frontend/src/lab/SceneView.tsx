@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CATEGORY_SYMBOL, formatValue, rate } from '../engine/format/format'
+import { elementPositions } from '../engine/layout/layout'
 import { project, type Point, type View } from '../engine/projection/projection'
 import type { Scene, Threshold } from '../engine/schema/types.generated'
 import type { VariableStore } from '../engine/variables/store'
@@ -9,6 +10,7 @@ type El = Scene['elements'][number]
 
 const PACKET_MS = 650
 const MAX_PACKETS = 60
+const MAX_STAGGER = 6 // a burst of hundreds must not queue up for minutes (found by benchmark D)
 const MAX_SLOTS = 20
 const MAX_FIGURES = 12
 
@@ -45,8 +47,9 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
   // Where each element is on screen. Elements without a position are spread along a row.
   const at = useMemo(() => {
     const map = new Map<string, { world: { x: number; y: number }; screen: Point }>()
+    const positions = elementPositions(scene)
     scene.elements.forEach((e, i) => {
-      const world = e.position ?? { x: i * 4, y: 2 }
+      const world = positions.get(e.id) ?? { x: i * 4, y: 2 }
       map.set(e.id, { world, screen: project(world, view) })
     })
     return map
@@ -76,9 +79,9 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
       const fresh = connectorIds.map((connectorId) => {
         const n = seen.get(connectorId) ?? 0
         seen.set(connectorId, n + 1)
-        return { key: key++, connectorId, born: start + n * 220 }
+        return { key: key++, connectorId, born: start + Math.min(n, MAX_STAGGER) * 220 }
       })
-      if (fresh.length > 0) setPackets((old) => [...old, ...fresh].slice(-MAX_PACKETS))
+      if (fresh.length > 0) setPackets((old) => [...old, ...fresh].slice(0, MAX_PACKETS))
     })
   }, [source, reduced])
   const moving = packets.length > 0
