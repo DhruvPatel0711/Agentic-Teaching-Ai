@@ -6,14 +6,18 @@ from dataclasses import dataclass, field
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel
 
-from app.lessons.schema import lesson_schema, math_schema
+from app.lessons.schema import dsa_schema, lesson_schema, math_schema
 from app.llm import Route, complete_structured
 from app.prompts import load_prompt
 from app.scenes import ValidationIssue, validate_scene
 
 MAX_REPAIRS = 1
 MIN_STEPS = 3
-KINDS = {"lesson": ("lesson_scene", lesson_schema), "math": ("math_scene", math_schema)}
+KINDS = {
+    "lesson": ("lesson_scene", lesson_schema),
+    "math": ("math_scene", math_schema),
+    "dsa": ("dsa_scene", dsa_schema),
+}
 
 
 class Critique(BaseModel):
@@ -75,8 +79,13 @@ async def generate_scene(topic: str, kind: str = "lesson") -> LessonResult:
         notes = _issue_text(report.errors) if not report.ok else ""
         if report.ok:
             o = scene.get("overlays") or {}
-            steps = len(scene["timeline"]["steps"]) if kind == "lesson" else MIN_STEPS
-            if kind == "math" and not (o.get("plots") and o.get("controls")):
+            steps = (
+                len(scene["timeline"]["steps"]) if kind == "lesson" else MIN_STEPS
+            )  # only lessons have steps
+            if kind == "dsa" and not o.get("sorts"):
+                notes = "- The scene needs overlays.sorts with one sort demo."
+                result.critic_notes = [notes]
+            elif kind == "math" and not (o.get("plots") and o.get("controls")):
                 notes = "- An explorer needs at least one plot and one slider in overlays."
                 result.critic_notes = [notes]
             elif steps < MIN_STEPS:  # too thin to be a lesson

@@ -97,3 +97,25 @@ def test_math_schema_keeps_only_what_an_explorer_needs():
     assert (
         "role" in s["$defs"]["variable"]["properties"]
     )  # derived values (vertex, roots) are allowed
+
+
+async def test_algorithm_demo_emits_the_scene(monkeypatch):
+    scene = {"overlays": {"sorts": [{}]}}
+
+    async def fake(topic, kind):
+        assert kind == "dsa"
+        return LessonResult(scene=scene, attempts=1)
+
+    monkeypatch.setattr(tools, "generate_scene", fake)
+    events: list[dict] = []
+    out = await run_tool("create_algorithm_demo", {"topic": "bubble sort"}, _ctx(events))
+    assert {"type": "lesson", "scene": scene} in events
+    assert "visualiser" in out.content
+
+
+def test_dsa_schema_is_tiny_and_only_allows_sorts():
+    from app.lessons.schema import dsa_schema
+
+    s = dsa_schema("groq")
+    assert set(s["properties"]["overlays"]["properties"]) == {"sorts"}
+    assert "sortDemo" in s["$defs"]

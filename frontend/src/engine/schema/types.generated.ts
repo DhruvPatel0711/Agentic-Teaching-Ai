@@ -37,7 +37,7 @@ export interface Scene {
 schemaVersion: string
 metadata: {
 title: string
-kit?: ("systems" | "mathematics")
+kit?: ("systems" | "mathematics" | "algorithms")
 /**
  * @maxItems 10
  */
@@ -70,6 +70,10 @@ controls?: Control[]
 plots?: Plot[]
 equations?: Equation[]
 tables?: ValueTable[]
+/**
+ * @maxItems 2
+ */
+sorts?: []|[SortDemo]|[SortDemo, SortDemo]
 }
 /**
  * @maxItems 20
@@ -403,6 +407,22 @@ curve: Id
  * @maxItems 15
  */
 xs: [number]|[number, number]|[number, number, number]|[number, number, number, number]|[number, number, number, number, number]|[number, number, number, number, number, number]|[number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "sortDemo".
+ */
+export interface SortDemo {
+id: Id
+title: string
+algorithm: ("bubble" | "selection" | "insertion" | "merge")
+/**
+ * The starting list. The learner can change it.
+ * 
+ * @minItems 2
+ * @maxItems 16
+ */
+values: [number, number]|[number, number, number]|[number, number, number, number]|[number, number, number, number, number]|[number, number, number, number, number, number]|[number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema

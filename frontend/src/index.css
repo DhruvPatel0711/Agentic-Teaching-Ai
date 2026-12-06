@@ -228,3 +228,24 @@ button.cite:hover { background: var(--accent); color: white; }
 .value-table { border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .value-table caption { text-align: left; font-weight: 600; padding: var(--space-2) 0; }
 .value-table th, .value-table td { padding: 4px 14px; text-align: right; border-bottom: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
+
+/* Algorithms kit */
+.sortfig { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3); }
+.sortfig figcaption { font-weight: 600; margin-bottom: var(--space-2); }
+.sortfig svg { width: 100%; height: auto; }
+.sort .bar rect { fill: var(--block-left); stroke: var(--stroke); stroke-width: 1.5; }
+.sort .bar.compare rect { fill: var(--information-bg); stroke: var(--information); stroke-width: 3; }
+.sort .bar.moved rect { fill: var(--warning-bg); stroke: var(--warning); stroke-width: 3; stroke-dasharray: 5 3; }
+.sort .bar.done rect { fill: var(--success-bg); stroke: var(--success); stroke-width: 2; }
+.sort .bar-value { font-size: 14px; font-weight: 600; fill: var(--ink); }
+.sort .bar-index { font-size: 11px; fill: var(--muted); }
+.sort .bar-tag { font-size: 11px; fill: var(--ink); }
+.sort .range { fill: var(--accent-mid); }
+.predict { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.predict p { flex-basis: 100%; margin: 0; }
+.predict-result { margin: 0; }
+.check { display: flex; gap: var(--space-2); align-items: center; font-size: 0.95rem; }
+.codebox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-2) 0; }
+.codebox ol { list-style: none; margin: 0; padding: 0; }
+.codebox li { padding: 3px var(--space-3); border-left: 4px solid transparent; white-space: pre; overflow-x: auto; }
+.codebox li.now { background: var(--accent-tint); border-left-color: var(--accent); font-weight: 600; }

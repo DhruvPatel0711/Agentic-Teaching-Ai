@@ -1,6 +1,6 @@
 """Lesson generation check: how many topics give a valid scene within one repair.
 
-    cd backend && uv run python ../evals/lessons.py [lesson|math]
+    cd backend && uv run python ../evals/lessons.py [lesson|math|dsa]
 """
 
 import asyncio
@@ -23,6 +23,11 @@ TOPICS = [
     ("math", "Exponential growth and decay"),
     ("math", "Straight lines: slope and intercept"),
     ("math", "The reciprocal function 1/x"),
+    ("dsa", "Bubble sort"),
+    ("dsa", "Insertion sort"),
+    ("dsa", "Selection sort"),
+    ("dsa", "Merge sort"),
+    ("dsa", "Why insertion sort is fast on nearly sorted lists"),
 ]
 
 

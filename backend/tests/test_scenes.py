@@ -108,3 +108,11 @@ async def test_the_quadratic_explorer_passes_in_the_backend_too():
         json.loads((SCENES / "quadratic-explorer.json").read_text(encoding="utf-8"))
     )
     assert report.ok and report.issues == []
+
+
+@needs_checker
+async def test_the_sorting_fixture_passes_and_a_bad_list_is_refused():
+    scene = json.loads((SCENES / "bubble-sort.json").read_text(encoding="utf-8"))
+    assert (await validate_scene(scene)).ok
+    scene["overlays"]["sorts"][0]["values"] = [5]
+    assert not (await validate_scene(scene)).ok

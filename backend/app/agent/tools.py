@@ -50,6 +50,12 @@ class CreateExplorerArgs(BaseModel):
     )
 
 
+class CreateAlgorithmArgs(BaseModel):
+    topic: str = Field(
+        description="The sorting algorithm to show, e.g. 'bubble sort' or 'merge sort'"
+    )
+
+
 class NoArgs(BaseModel):
     pass
 
@@ -97,6 +103,13 @@ EXPLORER = _tool(
     "the learner wants to see, play with or explore how a function changes with its numbers.",
     CreateExplorerArgs,
 )
+ALGORITHM = _tool(
+    "create_algorithm_demo",
+    "Build a step-by-step visualiser of a sorting algorithm (bubble, selection, insertion or "
+    "merge sort): the list as bars, each comparison and swap, the pseudocode line running, and "
+    "predictions. Use it when the learner wants to see or watch how a sorting algorithm works.",
+    CreateAlgorithmArgs,
+)
 HIGHLIGHT = _tool(
     "highlight_in_lesson",
     "Point at parts of the animated lesson already shown to the learner (outline them on "
@@ -104,7 +117,7 @@ HIGHLIGHT = _tool(
     "are valid.",
     HighlightArgs,
 )
-ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, LESSON, EXPLORER, HIGHLIGHT]
+ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, LESSON, EXPLORER, ALGORITHM, HIGHLIGHT]
 
 
 @dataclass
@@ -146,6 +159,7 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "get_learner_profile": _get_profile,
         "create_lesson": _create_lesson,
         "create_explorer": _create_explorer,
+        "create_algorithm_demo": _create_algorithm_demo,
         "highlight_in_lesson": _highlight,
     }
     handler = handlers.get(name)
@@ -333,4 +347,27 @@ async def _create_explorer(args: dict, ctx: ToolContext) -> ToolOutcome:
         "An interactive graph with sliders, the live equation and a table now appears below your "
         "reply. Introduce it in one or two sentences and suggest one thing to try (for example "
         "'drag the slider and watch the vertex'). Do not repeat what is on the screen."
+    )
+
+
+async def _create_algorithm_demo(args: dict, ctx: ToolContext) -> ToolOutcome:
+    topic = str(args.get("topic", "")).strip()
+    if not topic:
+        return ToolOutcome("create_algorithm_demo needs a topic.")
+    ctx.activity("tutor", f"Asked the Visualizer for an algorithm demo of {topic}")
+    ctx.status("Setting up the visualiser…")
+    result = await generate_scene(topic, "dsa")
+    if result.scene is None:
+        ctx.activity("visualizer", "Could not make a valid demo; explaining in words instead")
+        return ToolOutcome(
+            "The visualiser could not be built. Explain the algorithm in words with a short "
+            "traced example instead, and do not mention a visualiser."
+        )
+    ctx.activity("visualizer", "Built a sorting visualiser")
+    ctx.emit({"type": "lesson", "scene": result.scene})
+    return ToolOutcome(
+        "A step-by-step sorting visualiser now appears below your reply: the learner can step "
+        "forward and back, run it, change the list, switch algorithm and make predictions. "
+        "Introduce it in one or two sentences and suggest one thing to try. "
+        "Do not repeat what is on screen."
     )

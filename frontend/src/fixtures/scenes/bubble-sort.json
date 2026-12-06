@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "How sorting algorithms put a list in order",
+    "kit": "algorithms",
+    "objectives": [
+      "Watch each comparison and swap an algorithm makes",
+      "Compare how much work different algorithms do on the same list"
+    ]
+  },
+  "variables": [],
+  "elements": [],
+  "overlays": {
+    "sorts": [
+      { "id": "demo", "title": "Sorting a short list", "algorithm": "bubble", "values": [5, 3, 8, 1, 9, 2, 7] }
+    ]
+  }
+}

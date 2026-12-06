@@ -130,7 +130,7 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
   scene.elements.forEach((e, i) => claim(e.id, `elements[${i}].id`))
   scene.relations?.forEach((r, i) => claim(r.id, `relations[${i}].id`))
   const o = scene.overlays ?? {}
-  for (const key of ['labels', 'statuses', 'metricCards', 'gauges', 'charts', 'controls', 'plots', 'equations', 'tables'] as const) {
+  for (const key of ['labels', 'statuses', 'metricCards', 'gauges', 'charts', 'controls', 'plots', 'equations', 'tables', 'sorts'] as const) {
     o[key]?.forEach((x, i) => claim(x.id, `overlays.${key}[${i}].id`))
   }
   o.plots?.forEach((pl, i) => {
