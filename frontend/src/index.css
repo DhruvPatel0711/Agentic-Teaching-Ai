@@ -190,3 +190,6 @@ button.cite:hover { background: var(--accent); color: white; }
 .narration .dot.done { background: #9cc5ad; }
 .narration .dot.current { background: var(--accent); }
 .read-aloud { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 0.85rem; }
+
+.link-button { background: none; border: 0; color: var(--accent, #2563eb); cursor: pointer; padding: 0; margin-top: 6px; font: inherit; text-decoration: underline; display: block; }
+.link-button:disabled { opacity: .5; cursor: default; }

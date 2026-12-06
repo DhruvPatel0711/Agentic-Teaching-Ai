@@ -63,6 +63,16 @@ export default function App() {
               )}
               {m.lesson && <LessonBody scene={m.lesson} />}
               {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
+              {m.role === 'assistant' && !m.lesson && m.id !== 'streaming' && (
+                <button
+                  type="button"
+                  className="link-button"
+                  disabled={chat.streaming}
+                  onClick={() => chat.send('Show me that as an animated lesson.')}
+                >
+                  Show as animated lesson
+                </button>
+              )}
               {m.fallback_used && (
                 <small className="badge">Answered by {m.model} (fallback)</small>
               )}
