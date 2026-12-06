@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.agent import assessor
 from app.agent.state import TutorState
-from app.lessons.generate import generate_lesson
+from app.lessons.generate import generate_lesson, generate_scene
 from app.rag.answer import retrieve
 from app.rag.parse import parse_url
 
@@ -42,6 +42,12 @@ class CreateLessonArgs(BaseModel):
 
 class HighlightArgs(BaseModel):
     ids: list[str] = Field(description="Element ids from the lesson's element list")
+
+
+class CreateExplorerArgs(BaseModel):
+    topic: str = Field(
+        description="The function or formula to explore, e.g. 'quadratic functions' or 'sine waves'"
+    )
 
 
 class NoArgs(BaseModel):
@@ -84,6 +90,13 @@ LESSON = _tool(
     "offer. Good for processes and systems (how X works); not for definitions or opinions.",
     CreateLessonArgs,
 )
+EXPLORER = _tool(
+    "create_explorer",
+    "Build an interactive graph with sliders, a live equation and a value table, for a "
+    "mathematical function or formula (quadratics, sine waves, exponentials, lines). Use it when "
+    "the learner wants to see, play with or explore how a function changes with its numbers.",
+    CreateExplorerArgs,
+)
 HIGHLIGHT = _tool(
     "highlight_in_lesson",
     "Point at parts of the animated lesson already shown to the learner (outline them on "
@@ -91,7 +104,7 @@ HIGHLIGHT = _tool(
     "are valid.",
     HighlightArgs,
 )
-ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, LESSON, HIGHLIGHT]
+ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, LESSON, EXPLORER, HIGHLIGHT]
 
 
 @dataclass
@@ -132,6 +145,7 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "grade_answer": _grade_answer,
         "get_learner_profile": _get_profile,
         "create_lesson": _create_lesson,
+        "create_explorer": _create_explorer,
         "highlight_in_lesson": _highlight,
     }
     handler = handlers.get(name)
@@ -297,3 +311,26 @@ async def _highlight(args: dict, ctx: ToolContext) -> ToolOutcome:
     ctx.emit({"type": "highlight", "ids": ids})
     ctx.activity("tutor", "Pointed at " + ", ".join(known[i] for i in ids))
     return ToolOutcome("Highlighted on the learner's screen. Now explain what they are looking at.")
+
+
+async def _create_explorer(args: dict, ctx: ToolContext) -> ToolOutcome:
+    topic = str(args.get("topic", "")).strip()
+    if not topic:
+        return ToolOutcome("create_explorer needs a topic.")
+    ctx.activity("tutor", f"Asked the Visualizer for a graph explorer on {topic}")
+    ctx.status("Drawing the graph…")
+    result = await generate_scene(topic, "math")
+    if result.scene is None:
+        ctx.activity("visualizer", "Could not make a valid explorer; explaining in words instead")
+        return ToolOutcome(
+            "The explorer could not be built. Explain the topic in words with a worked example "
+            "instead, and do not mention an explorer."
+        )
+    fixed = " after one fix" if result.attempts > 1 else ""
+    ctx.activity("visualizer", f"Built an interactive graph{fixed}")
+    ctx.emit({"type": "lesson", "scene": result.scene})
+    return ToolOutcome(
+        "An interactive graph with sliders, the live equation and a table now appears below your "
+        "reply. Introduce it in one or two sentences and suggest one thing to try (for example "
+        "'drag the slider and watch the vertex'). Do not repeat what is on the screen."
+    )

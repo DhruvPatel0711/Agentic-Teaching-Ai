@@ -115,3 +115,30 @@ test('the broken fixture reports exactly the planned problems (the backend test 
   expect(issues).toEqual(expected)
   expect(new Set(expected.map((i) => i.code))).toEqual(new Set(['DUPLICATE_ID', 'UNKNOWN_TARGET', 'EXPR_CYCLE']))
 })
+
+import quadratic from '../../fixtures/scenes/quadratic-explorer.json'
+
+test('the quadratic explorer is a valid scene with no warnings', () => {
+  const r = validateScene(quadratic)
+  expect(r.issues).toEqual([])
+})
+
+test('bad math is explained: unknown name, bad syntax, bad range, point off its curve, table of a missing curve, bad placeholder', () => {
+  const bad = structuredClone(quadratic) as Record<string, any> // eslint-disable-line
+  const plot = bad.overlays.plots[0]
+  plot.curves[0].expression = 'a*x^2 + q*x'
+  plot.curves.push({ id: 'g', label: 'g', expression: '2x' })
+  plot.xMin = 10
+  plot.points[0].curve = 'nope'
+  bad.overlays.tables[0].curve = 'ghost'
+  bad.overlays.equations[0].template = 'y = {zz}x'
+  const codes = validateScene(bad).issues.map((i) => `${i.code} ${i.path}`)
+  expect(codes).toEqual(expect.arrayContaining([
+    expect.stringMatching(/^UNKNOWN_VARIABLE overlays.plots\[0\].curves\[0\]/),
+    expect.stringMatching(/^EXPR_SYNTAX overlays.plots\[0\].curves\[1\]/),
+    expect.stringMatching(/^BAD_RANGE overlays.plots\[0\]/),
+    expect.stringMatching(/^UNKNOWN_TARGET overlays.plots\[0\].points\[0\].curve/),
+    expect.stringMatching(/^UNKNOWN_TARGET overlays.tables\[0\].curve/),
+    expect.stringMatching(/^UNKNOWN_VARIABLE overlays.equations\[0\].template/),
+  ]))
+})

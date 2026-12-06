@@ -60,3 +60,36 @@ def lesson_schema(provider: str = "groq") -> dict:
                 grew = True
     schema["$defs"] = {k: v for k, v in defs.items() if k in keep}
     return schema
+
+
+_MATH_OVERLAYS = {"plots", "equations", "tables", "controls", "metricCards"}
+
+
+def math_schema(provider: str = "groq") -> dict:
+    """The slice for an interactive function explorer: variables plus plots, equations, tables and
+    sliders. No elements, no timeline, no simulation."""
+    schema = copy.deepcopy(schema_for(provider))
+    props = schema["properties"]
+    for key in list(props):
+        if key not in {"schemaVersion", "metadata", "variables", "elements", "overlays"}:
+            del props[key]
+    overlays = props["overlays"]["properties"]
+    for key in list(overlays):
+        if key not in _MATH_OVERLAYS:
+            del overlays[key]
+    schema["required"] = ["schemaVersion", "metadata", "variables", "elements", "overlays"]
+    props["elements"] = {"type": "array", "items": {"type": "object"}, "maxItems": 0}
+    defs = schema["$defs"]
+    keep: set[str] = set()
+    _refs([props, schema["required"]], keep)
+    grew = True
+    while grew:
+        grew = False
+        for name in list(keep):
+            more: set[str] = set()
+            _refs(defs.get(name, {}), more)
+            if not more <= keep:
+                keep |= more
+                grew = True
+    schema["$defs"] = {k: v for k, v in defs.items() if k in keep}
+    return schema

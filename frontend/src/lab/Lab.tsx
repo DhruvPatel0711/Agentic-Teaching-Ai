@@ -7,6 +7,7 @@ import type { VariableStore } from '../engine/variables/store'
 import { Controls } from './Controls'
 import { useAnimationLoop, useVariable } from './hooks'
 import { Inspector } from './Inspector'
+import { MathBody } from './MathBody'
 import { LessonBody } from './Lesson'
 import { Chart, Gauge, MetricCard } from './Panels'
 import { LAB_SCENES, type LabSceneName } from './scenes'
@@ -88,9 +89,11 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
   )
 }
 
-function LabBody({ scene }: { scene: Scene }) {
+export function LabBody({ scene, resumeKey, pointAt }: { scene: Scene; resumeKey?: string; pointAt?: { ids: string[]; n: number } | null }) {
   // A scene with lesson steps is played as a lesson; one with a simulation runs live.
-  return scene.timeline ? <LessonBody scene={scene} /> : <SimulationBody scene={scene} />
+  if (scene.timeline) return <LessonBody scene={scene} resumeKey={resumeKey} pointAt={pointAt} />
+  if (!scene.simulation && scene.overlays?.plots?.length) return <MathBody scene={scene} />
+  return <SimulationBody scene={scene} />
 }
 
 function SimulationBody({ scene }: { scene: Scene }) {

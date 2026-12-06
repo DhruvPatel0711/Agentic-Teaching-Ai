@@ -48,3 +48,52 @@ async def test_highlight_only_accepts_known_elements():
     assert {"type": "highlight", "ids": ["a"]} in events
     bad = await run_tool("highlight_in_lesson", {"ids": ["zzz"]}, ctx)
     assert "Valid ids" in bad.content and "Highlighted" in out.content
+
+
+async def test_create_explorer_emits_the_scene(monkeypatch):
+    scene = {"overlays": {"plots": [{}], "controls": [{}]}}
+
+    async def fake(topic, kind):
+        assert kind == "math"
+        return LessonResult(scene=scene, attempts=1)
+
+    monkeypatch.setattr(tools, "generate_scene", fake)
+    events: list[dict] = []
+    out = await run_tool("create_explorer", {"topic": "parabolas"}, _ctx(events))
+    assert {"type": "lesson", "scene": scene} in events
+    assert "interactive graph" in out.content
+
+
+async def test_failed_explorer_falls_back_to_words(monkeypatch):
+    async def fake(topic, kind):
+        return LessonResult(scene=None, attempts=2)
+
+    monkeypatch.setattr(tools, "generate_scene", fake)
+    events: list[dict] = []
+    out = await run_tool("create_explorer", {"topic": "parabolas"}, _ctx(events))
+    assert not any(e["type"] == "lesson" for e in events)
+    assert "in words" in out.content
+
+
+def test_math_schema_keeps_only_what_an_explorer_needs():
+    from app.lessons.schema import math_schema
+
+    s = math_schema("groq")
+    assert set(s["properties"]) == {
+        "schemaVersion",
+        "metadata",
+        "variables",
+        "elements",
+        "overlays",
+    }
+    assert set(s["properties"]["overlays"]["properties"]) == {
+        "plots",
+        "equations",
+        "tables",
+        "controls",
+        "metricCards",
+    }
+    assert "simulation" not in s["properties"] and "timeline" not in s["properties"]
+    assert (
+        "role" in s["$defs"]["variable"]["properties"]
+    )  # derived values (vertex, roots) are allowed

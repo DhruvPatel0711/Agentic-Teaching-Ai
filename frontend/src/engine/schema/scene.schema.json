@@ -30,7 +30,8 @@
         },
         "kit": {
           "enum": [
-            "systems"
+            "systems",
+            "mathematics"
           ]
         },
         "objectives": {
@@ -121,6 +122,24 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/control"
+          }
+        },
+        "plots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/plot"
+          }
+        },
+        "equations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/equation"
+          }
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/valueTable"
           }
         }
       }
@@ -976,6 +995,163 @@
             "number",
             "boolean"
           ]
+        }
+      }
+    },
+    "curve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "expression"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "A formula in x and variable ids, e.g. a*x^2 + b*x + c. Allowed functions: sin cos tan exp ln sqrt abs min max; constants pi and e."
+        }
+      }
+    },
+    "plotPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "xRef",
+        "curve"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "xRef": {
+          "$ref": "#/$defs/id",
+          "description": "Variable holding the point's x. If it is an input the learner can drag the point; if derived (a root, a vertex) it is a fixed marker."
+        },
+        "curve": {
+          "$ref": "#/$defs/id",
+          "description": "The curve the point sits on."
+        }
+      }
+    },
+    "plot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "xMin",
+        "xMax",
+        "yMin",
+        "yMax",
+        "curves"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "xMin": {
+          "type": "number"
+        },
+        "xMax": {
+          "type": "number"
+        },
+        "yMin": {
+          "type": "number"
+        },
+        "yMax": {
+          "type": "number"
+        },
+        "curves": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/curve"
+          }
+        },
+        "points": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/plotPoint"
+          }
+        }
+      }
+    },
+    "equation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "template"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "LaTeX with {variableId} placeholders filled with live values, e.g. y = {a}x^2 + {b}x + {c}."
+        }
+      }
+    },
+    "valueTable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "curve",
+        "xs"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "curve": {
+          "$ref": "#/$defs/id"
+        },
+        "xs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 15,
+          "items": {
+            "type": "number"
+          }
         }
       }
     }

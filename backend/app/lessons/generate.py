@@ -6,13 +6,14 @@ from dataclasses import dataclass, field
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel
 
-from app.lessons.schema import lesson_schema
+from app.lessons.schema import lesson_schema, math_schema
 from app.llm import Route, complete_structured
 from app.prompts import load_prompt
 from app.scenes import ValidationIssue, validate_scene
 
 MAX_REPAIRS = 1
 MIN_STEPS = 3
+KINDS = {"lesson": ("lesson_scene", lesson_schema), "math": ("math_scene", math_schema)}
 
 
 class Critique(BaseModel):
@@ -53,8 +54,10 @@ def _issue_text(issues: list[ValidationIssue]) -> str:
     )
 
 
-async def generate_lesson(topic: str) -> LessonResult:
-    system, system_hash = load_prompt("lesson_scene")
+async def generate_scene(topic: str, kind: str = "lesson") -> LessonResult:
+    """kind lesson: a stepped, narrated lesson. kind math: an interactive function explorer."""
+    prompt, make_schema = KINDS[kind]
+    system, system_hash = load_prompt(prompt)
     repair, repair_hash = load_prompt("lesson_repair")
     messages: list = [SystemMessage(system), HumanMessage(f"Topic: {topic}")]
     result = LessonResult(scene=None)
@@ -62,8 +65,8 @@ async def generate_lesson(topic: str) -> LessonResult:
         scene, route, _ = await complete_structured(
             "lesson_scene",
             messages,
-            lambda r: lesson_schema(r.provider),
-            prompt_name="lesson_scene" if attempt == 0 else "lesson_repair",
+            lambda r: make_schema(r.provider),
+            prompt_name=prompt if attempt == 0 else "lesson_repair",
             prompt_hash=system_hash if attempt == 0 else repair_hash,
             agent="visualizer",
         )
@@ -71,13 +74,17 @@ async def generate_lesson(topic: str) -> LessonResult:
         result.attempts, result.route, result.issues = attempt + 1, route, report.errors
         notes = _issue_text(report.errors) if not report.ok else ""
         if report.ok:
-            steps = len(scene["timeline"]["steps"])
-            if steps < MIN_STEPS:  # too thin to be a lesson
+            o = scene.get("overlays") or {}
+            steps = len(scene["timeline"]["steps"]) if kind == "lesson" else MIN_STEPS
+            if kind == "math" and not (o.get("plots") and o.get("controls")):
+                notes = "- An explorer needs at least one plot and one slider in overlays."
+                result.critic_notes = [notes]
+            elif steps < MIN_STEPS:  # too thin to be a lesson
                 notes = f"- The lesson has only {steps} step(s). Write 4 to 7 steps."
                 result.critic_notes = [notes]
             else:
                 result.scene = scene  # valid; accept it unless the critic finds a fixable problem
-                if attempt < MAX_REPAIRS:
+                if attempt < MAX_REPAIRS and kind == "lesson":  # the critic reads narration
                     problems = await _critique(scene)
                     notes = "\n".join(f"- {p}" for p in problems)
                     result.critic_notes = problems
@@ -88,3 +95,7 @@ async def generate_lesson(topic: str) -> LessonResult:
             HumanMessage(repair.format(issues=notes) + "\n\nYour scene:\n" + json.dumps(scene)),
         ]
     return result
+
+
+async def generate_lesson(topic: str) -> LessonResult:
+    return await generate_scene(topic, "lesson")

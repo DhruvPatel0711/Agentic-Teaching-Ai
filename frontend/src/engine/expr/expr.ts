@@ -1,7 +1,7 @@
 // A small, safe formula language for derived variables. No eval, no JavaScript: formulas are
 // parsed into a tree and evaluated by this file only.
 //
-//   numbers, true/false, variable ids, ( ), unary - and !, ^ (power), * / %, + -,
+//   numbers, true/false, pi and e, variable ids, ( ), unary - and !, ^ (power), * / %, + -,
 //   < <= > >= == !=, &&, ||, cond ? a : b, and the functions listed in FUNCTIONS.
 //
 // A value that cannot be computed (unknown variable, divide by zero, wrong type) is `null`,
@@ -35,7 +35,16 @@ const FUNCTIONS: Record<string, { arity: number; run: (...a: number[]) => number
   ceil: { arity: 1, run: Math.ceil },
   sqrt: { arity: 1, run: Math.sqrt },
   clamp: { arity: 3, run: (x, lo, hi) => Math.min(Math.max(x, lo), hi) },
+  // for the Mathematics kit (angles are in radians); results that are not real numbers become null
+  sin: { arity: 1, run: Math.sin },
+  cos: { arity: 1, run: Math.cos },
+  tan: { arity: 1, run: Math.tan },
+  exp: { arity: 1, run: Math.exp },
+  ln: { arity: 1, run: Math.log },
 }
+
+/** Names a formula may use without declaring them. A declared variable of the same name wins. */
+export const CONSTANTS: Readonly<Record<string, number>> = { pi: Math.PI, e: Math.E }
 
 type Token = { t: 'num' | 'id' | 'op'; s: string; at: number }
 
@@ -188,7 +197,7 @@ export function evaluate(node: Node, get: (name: string) => Value | undefined): 
     case 'bool':
       return node.v
     case 'var':
-      return get(node.name) ?? null
+      return get(node.name) ?? CONSTANTS[node.name] ?? null
     case 'un': {
       const a = evaluate(node.a, get)
       if (node.op === '-') return isNum(a) ? -a : null

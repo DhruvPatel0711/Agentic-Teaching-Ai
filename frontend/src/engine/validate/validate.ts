@@ -4,7 +4,7 @@
 // Every issue says where (path), what, and how to fix it, so an AI repair step can act on it.
 import Ajv2020 from 'ajv/dist/2020'
 import type { ErrorObject } from 'ajv'
-import { dependencies, ExprError, parse } from '../expr/expr'
+import { CONSTANTS, dependencies, ExprError, parse } from '../expr/expr'
 import schema from '../schema/scene.schema.json'
 import type { Scene, Variable } from '../schema/types.generated'
 
@@ -130,9 +130,13 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
   scene.elements.forEach((e, i) => claim(e.id, `elements[${i}].id`))
   scene.relations?.forEach((r, i) => claim(r.id, `relations[${i}].id`))
   const o = scene.overlays ?? {}
-  for (const key of ['labels', 'statuses', 'metricCards', 'gauges', 'charts', 'controls'] as const) {
+  for (const key of ['labels', 'statuses', 'metricCards', 'gauges', 'charts', 'controls', 'plots', 'equations', 'tables'] as const) {
     o[key]?.forEach((x, i) => claim(x.id, `overlays.${key}[${i}].id`))
   }
+  o.plots?.forEach((pl, i) => {
+    pl.curves.forEach((c, j) => claim(c.id, `overlays.plots[${i}].curves[${j}].id`))
+    pl.points?.forEach((pt, j) => claim(pt.id, `overlays.plots[${i}].points[${j}].id`))
+  })
   scene.scenarios?.forEach((s, i) => claim(s.id, `scenarios[${i}].id`))
 
   // --- references --------------------------------------------------------------------------
@@ -181,6 +185,38 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
     c.series.forEach((s, j) => needVar(s.variableRef, `overlays.charts[${i}].series[${j}].variableRef`)),
   )
 
+  // --- mathematics: plots, equations, value tables ------------------------------------------
+  const curveIds = new Set<string>()
+  o.plots?.forEach((pl) => pl.curves.forEach((c) => curveIds.add(c.id)))
+  o.plots?.forEach((pl, i) => {
+    const base = `overlays.plots[${i}]`
+    if (pl.xMin >= pl.xMax) err('BAD_RANGE', base, `Plot "${pl.id}" has xMin ${pl.xMin} >= xMax ${pl.xMax}.`, 'Make xMin smaller than xMax.', pl.id)
+    if (pl.yMin >= pl.yMax) err('BAD_RANGE', base, `Plot "${pl.id}" has yMin ${pl.yMin} >= yMax ${pl.yMax}.`, 'Make yMin smaller than yMax.', pl.id)
+    pl.curves.forEach((c, j) => {
+      try {
+        for (const n of dependencies(parse(c.expression))) {
+          used.add(n)
+          if (n !== 'x' && !vars.has(n) && !(n in CONSTANTS)) err('UNKNOWN_VARIABLE', `${base}.curves[${j}].expression`, `Curve "${c.id}" uses unknown name "${n}".`, `Use x, a declared variable (${[...vars.keys()].slice(0, 6).join(', ')}), pi or e.`, n)
+        }
+      } catch (e) {
+        const at = e instanceof ExprError ? ` at position ${e.position}` : ''
+        err('EXPR_SYNTAX', `${base}.curves[${j}].expression`, `Curve "${c.id}" is invalid${at}: ${(e as Error).message}.`, 'Write it like a*x^2 + b*x + c. Use * between a number and x. Functions: sin cos tan exp ln sqrt abs min max.', c.id)
+      }
+    })
+    pl.points?.forEach((pt, j) => {
+      needVar(pt.xRef, `${base}.points[${j}].xRef`)
+      if (!pl.curves.some((c) => c.id === pt.curve)) err('UNKNOWN_TARGET', `${base}.points[${j}].curve`, `Point "${pt.id}" sits on curve "${pt.curve}", which is not in this plot.`, `Use one of: ${pl.curves.map((c) => c.id).join(', ')}.`, pt.curve)
+      const v = vars.get(pt.xRef)
+      if (v && roleOf(v) === 'input' && (v.constraints?.min === undefined || v.constraints?.max === undefined)) err('BAD_CONTROL', `${base}.points[${j}].xRef`, `Draggable point "${pt.id}" needs "${pt.xRef}" to have min and max.`, 'Add constraints with min and max.', pt.xRef)
+    })
+  })
+  o.equations?.forEach((eq, i) => {
+    for (const m of eq.template.matchAll(/\{([A-Za-z][A-Za-z0-9_]*)\}/g)) needVar(m[1], `overlays.equations[${i}].template`)
+  })
+  o.tables?.forEach((t, i) => {
+    if (!curveIds.has(t.curve)) err('UNKNOWN_TARGET', `overlays.tables[${i}].curve`, `Table "${t.id}" uses curve "${t.curve}", which no plot defines.`, `Use one of: ${[...curveIds].join(', ') || '(no curves yet)'}.`, t.curve)
+  })
+
   function checkThresholds(list: { upTo: number }[], path: string) {
     for (let i = 1; i < list.length; i++) {
       if (list[i].upTo <= list[i - 1].upTo) {
@@ -208,7 +244,7 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
         const names = [...dependencies(parse(v.expression))]
         names.forEach((n) => {
           used.add(n)
-          if (!vars.has(n)) err('UNKNOWN_VARIABLE', `${path}.expression`, `Formula for "${v.id}" uses unknown variable "${n}".`, 'Declare it, or fix the name.', n)
+          if (!vars.has(n) && !(n in CONSTANTS)) err('UNKNOWN_VARIABLE', `${path}.expression`, `Formula for "${v.id}" uses unknown variable "${n}".`, 'Declare it, or fix the name.', n)
         })
         deps.set(v.id, names)
       } catch (e) {

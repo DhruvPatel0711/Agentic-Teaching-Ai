@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "The quadratic function: what a, b and c do",
+    "kit": "mathematics",
+    "objectives": [
+      "See how a, b and c change the parabola",
+      "Find the vertex and the roots, and see when there are none"
+    ]
+  },
+  "variables": [
+    { "id": "a", "type": "number", "initialValue": 1, "role": "input", "constraints": { "min": -3, "max": 3, "step": 0.1 },
+      "description": "a: how wide the parabola is, and whether it opens up (positive) or down (negative)." },
+    { "id": "b", "type": "number", "initialValue": -2, "role": "input", "constraints": { "min": -6, "max": 6, "step": 0.1 },
+      "description": "b: slides the parabola sideways and sets its slope at x = 0." },
+    { "id": "c", "type": "number", "initialValue": -3, "role": "input", "constraints": { "min": -6, "max": 6, "step": 0.1 },
+      "description": "c: where the parabola crosses the y axis." },
+    { "id": "px", "type": "number", "initialValue": 2, "role": "input", "constraints": { "min": -5, "max": 5, "step": 0.1 },
+      "description": "Drag the point along the curve, or use this slider." },
+    { "id": "disc", "type": "number", "initialValue": 16, "role": "derived", "expression": "b^2 - 4*a*c",
+      "description": "Discriminant b² − 4ac: positive means two roots, zero one, negative none." },
+    { "id": "vx", "type": "number", "initialValue": 1, "role": "derived", "expression": "a != 0 ? -b/(2*a) : 1/0",
+      "description": "x of the vertex, the turning point." },
+    { "id": "vy", "type": "number", "initialValue": -4, "role": "derived", "expression": "a*vx^2 + b*vx + c" },
+    { "id": "r1", "type": "number", "initialValue": -1, "role": "derived", "expression": "(a != 0 && disc >= 0) ? (-b - sqrt(disc))/(2*a) : 1/0" },
+    { "id": "r2", "type": "number", "initialValue": 3, "role": "derived", "expression": "(a != 0 && disc >= 0) ? (-b + sqrt(disc))/(2*a) : 1/0" }
+  ],
+  "elements": [],
+  "overlays": {
+    "plots": [
+      {
+        "id": "plot", "title": "y = ax² + bx + c", "xMin": -6, "xMax": 6, "yMin": -8, "yMax": 8,
+        "curves": [ { "id": "f", "label": "y = ax² + bx + c", "expression": "a*x^2 + b*x + c" } ],
+        "points": [
+          { "id": "pPoint", "label": "Point", "xRef": "px", "curve": "f" },
+          { "id": "pVertex", "label": "Vertex", "xRef": "vx", "curve": "f" },
+          { "id": "pRoot1", "label": "Root", "xRef": "r1", "curve": "f" },
+          { "id": "pRoot2", "label": "Root", "xRef": "r2", "curve": "f" }
+        ]
+      }
+    ],
+    "equations": [ { "id": "eq", "label": "Your parabola", "template": "y = {a}x^2 + {b}x + {c}" } ],
+    "tables": [ { "id": "tbl", "title": "Values of y", "curve": "f", "xs": [-3, -2, -1, 0, 1, 2, 3] } ],
+    "metricCards": [
+      { "id": "mDisc", "label": "Discriminant", "variableRef": "disc", "format": "decimal", "precision": 1 },
+      { "id": "mVx", "label": "Vertex x", "variableRef": "vx", "format": "decimal", "precision": 2 },
+      { "id": "mVy", "label": "Vertex y", "variableRef": "vy", "format": "decimal", "precision": 2 },
+      { "id": "mR1", "label": "Root 1", "variableRef": "r1", "format": "decimal", "precision": 2 },
+      { "id": "mR2", "label": "Root 2", "variableRef": "r2", "format": "decimal", "precision": 2 }
+    ],
+    "controls": [
+      { "id": "kA", "kind": "slider", "label": "a", "variableRef": "a" },
+      { "id": "kB", "kind": "slider", "label": "b", "variableRef": "b" },
+      { "id": "kC", "kind": "slider", "label": "c", "variableRef": "c" },
+      { "id": "kP", "kind": "slider", "label": "Point x", "variableRef": "px" }
+    ]
+  }
+}

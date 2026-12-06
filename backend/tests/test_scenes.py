@@ -100,3 +100,11 @@ async def test_the_dns_lesson_passes_and_a_bad_step_is_explained():
 async def test_the_other_lesson_fixtures_pass_in_the_backend_too(name):
     report = await validate_scene(json.loads((SCENES / f"{name}.json").read_text(encoding="utf-8")))
     assert report.ok and report.issues == []
+
+
+@needs_checker
+async def test_the_quadratic_explorer_passes_in_the_backend_too():
+    report = await validate_scene(
+        json.loads((SCENES / "quadratic-explorer.json").read_text(encoding="utf-8"))
+    )
+    assert report.ok and report.issues == []

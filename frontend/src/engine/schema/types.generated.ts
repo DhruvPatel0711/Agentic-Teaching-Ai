@@ -37,7 +37,7 @@ export interface Scene {
 schemaVersion: string
 metadata: {
 title: string
-kit?: "systems"
+kit?: ("systems" | "mathematics")
 /**
  * @maxItems 10
  */
@@ -67,6 +67,9 @@ metricCards?: MetricCard[]
 gauges?: Gauge[]
 charts?: Chart[]
 controls?: Control[]
+plots?: Plot[]
+equations?: Equation[]
+tables?: ValueTable[]
 }
 /**
  * @maxItems 20
@@ -325,6 +328,81 @@ variableRef?: string
  * For kind "action": a simulation command.
  */
 action?: ("start" | "pause" | "step" | "reset")
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "plot".
+ */
+export interface Plot {
+id: Id
+title: string
+xMin: number
+xMax: number
+yMin: number
+yMax: number
+/**
+ * @minItems 1
+ * @maxItems 4
+ */
+curves: [Curve]|[Curve, Curve]|[Curve, Curve, Curve]|[Curve, Curve, Curve, Curve]
+/**
+ * @maxItems 6
+ */
+points?: []|[PlotPoint]|[PlotPoint, PlotPoint]|[PlotPoint, PlotPoint, PlotPoint]|[PlotPoint, PlotPoint, PlotPoint, PlotPoint]|[PlotPoint, PlotPoint, PlotPoint, PlotPoint, PlotPoint]|[PlotPoint, PlotPoint, PlotPoint, PlotPoint, PlotPoint, PlotPoint]
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "curve".
+ */
+export interface Curve {
+id: Id
+label: string
+/**
+ * A formula in x and variable ids, e.g. a*x^2 + b*x + c. Allowed functions: sin cos tan exp ln sqrt abs min max; constants pi and e.
+ */
+expression: string
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "plotPoint".
+ */
+export interface PlotPoint {
+id: Id
+label: string
+/**
+ * Variable holding the point's x. If it is an input the learner can drag the point; if derived (a root, a vertex) it is a fixed marker.
+ */
+xRef: string
+/**
+ * The curve the point sits on.
+ */
+curve: string
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "equation".
+ */
+export interface Equation {
+id: Id
+label?: string
+/**
+ * LaTeX with {variableId} placeholders filled with live values, e.g. y = {a}x^2 + {b}x + {c}.
+ */
+template: string
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "valueTable".
+ */
+export interface ValueTable {
+id: Id
+title: string
+curve: Id
+/**
+ * @minItems 1
+ * @maxItems 15
+ */
+xs: [number]|[number, number]|[number, number, number]|[number, number, number, number]|[number, number, number, number, number]|[number, number, number, number, number, number]|[number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
