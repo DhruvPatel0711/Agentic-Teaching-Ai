@@ -13,7 +13,8 @@ import { rate } from '../engine/format/format'
 import { Controls } from './Controls'
 import { useAnimationLoop, usePlayerState, useTraceState, useVariable } from './hooks'
 import { Inspector } from './Inspector'
-import { LessonPanel } from './LessonPanel'
+import { LessonLayout } from './LessonLayout'
+import { Hud, Legend } from './Player'
 import { EquationView, StoreControls, ValueTable } from './MathPanels'
 import { Chart, Gauge, MetricCard } from './Panels'
 import { Plot } from './Plot'
@@ -65,10 +66,9 @@ function Composed({ scene, store, lesson, runner, trace, resumeKey, pointAt, det
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      const driver = lesson ?? trace
-      if (!driver) return
-      if (e.key === 'ArrowRight') driver.next()
-      if (e.key === 'ArrowLeft') driver.back()
+      if (lesson || !trace) return // a lesson handles its own keys (see LessonLayout)
+      if (e.key === 'ArrowRight') trace.next()
+      if (e.key === 'ArrowLeft') trace.back()
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -97,34 +97,55 @@ function Composed({ scene, store, lesson, runner, trace, resumeKey, pointAt, det
   const treeWalk = !!traceState && ['preorder', 'inorder', 'postorder'].includes(traceState.spec.algorithm)
   const hasStage = scene.elements.length > 0
 
+  const mainPanels = (
+    <>
+      {o.plots?.filter((p) => on(p.id)).map((p) => <Plot key={p.id} plot={p} store={store} />)}
+      {traceState && o.arrays?.filter((a) => on(a.id)).map((a) => <ArrayPanel key={a.id} panel={a} state={traceState} />)}
+      {traceState && graphPanel && on(graphPanel.id) && <GraphView panel={graphPanel} state={traceState} tree={treeWalk} />}
+      {trace && traceState && (o.arrays?.some((a) => on(a.id)) || (graphPanel && on(graphPanel.id))) && <TraceNote player={trace} state={traceState} />}
+      {traceState && o.workCharts?.filter((w) => on(w.id)).map((w) => <WorkChart key={w.id} selected={traceState.spec.algorithm as Algorithm} />)}
+      {o.tables?.filter((t) => on(t.id)).map((t) => <ValueTable key={t.id} table={t} scene={scene} store={store} />)}
+      {o.charts?.filter((c) => on(c.id)).map((c) => <Chart key={c.id} chart={c} store={store} />)}
+    </>
+  )
+  const panelCards = (o.metricCards ?? []).filter((m) => m.placement !== 'hud' && on(m.id))
+  const sidePanels = (
+    <>
+      {runner && <Controls controls={o.controls ?? []} scene={scene} runner={runner} />}
+      {trace && traceState && <TraceControls player={trace} state={traceState} scene={scene} />}
+      {!runner && <StoreControls controls={o.controls ?? []} store={store} />}
+      {o.equations?.filter((e) => on(e.id)).map((e) => <EquationView key={e.id} eq={e} store={store} />)}
+      <div className="metrics">{panelCards.map((m) => <MetricCard key={m.id} card={m} store={store} />)}</div>
+      <div className="gauges">{o.gauges?.filter((g) => on(g.id)).map((g) => <Gauge key={g.id} gauge={g} store={store} />)}</div>
+      {traceState && o.lists?.filter((l) => on(l.id)).map((l) => <ListPanelView key={l.id} panel={l} state={traceState} />)}
+      {traceState && o.codes?.filter((c) => on(c.id)).map((c) => <CodePanelView key={c.id} panel={c} state={traceState} />)}
+    </>
+  )
+
+  if (lesson && lessonState) {
+    return (
+      <>
+        <LessonLayout scene={scene} store={store} lesson={lesson} state={lessonState} packets={packets} visible={visible} selected={selected} onSelect={setSelected} hasStage={hasStage} mainPanels={mainPanels} sidePanels={sidePanels} resumeKey={resumeKey} />
+        {runner && <Announcer scene={scene} store={store} />}
+      </>
+    )
+  }
+
   return (
     <div className="lab-grid">
       <section className="lab-main">
         {hasStage && (
           <>
-            <SceneView scene={scene} store={store} packets={packets} visible={visible} highlight={lessonState?.highlight ?? null} selected={selected} onSelect={setSelected} />
-            <Inspector scene={scene} store={store} selected={visible && selected && !visible.has(selected) ? null : selected} onClose={() => setSelected(null)} />
+            <SceneView scene={scene} store={store} packets={packets} visible={visible} highlight={null} selected={selected} onSelect={setSelected}>
+              <Hud scene={scene} store={store} on={on} />
+              <Legend scene={scene} />
+            </SceneView>
+            <Inspector scene={scene} store={store} selected={selected} onClose={() => setSelected(null)} />
           </>
         )}
-        {o.plots?.filter((p) => on(p.id)).map((p) => <Plot key={p.id} plot={p} store={store} />)}
-        {traceState && o.arrays?.filter((a) => on(a.id)).map((a) => <ArrayPanel key={a.id} panel={a} state={traceState} />)}
-        {traceState && graphPanel && on(graphPanel.id) && <GraphView panel={graphPanel} state={traceState} tree={treeWalk} />}
-        {trace && traceState && (o.arrays?.some((a) => on(a.id)) || (graphPanel && on(graphPanel.id))) && <TraceNote player={trace} state={traceState} />}
-        {traceState && o.workCharts?.filter((w) => on(w.id)).map((w) => <WorkChart key={w.id} selected={traceState.spec.algorithm as Algorithm} />)}
-        {o.tables?.filter((t) => on(t.id)).map((t) => <ValueTable key={t.id} table={t} scene={scene} store={store} />)}
-        {o.charts?.filter((c) => on(c.id)).map((c) => <Chart key={c.id} chart={c} store={store} />)}
+        {mainPanels}
       </section>
-      <aside className="lab-side">
-        {lesson && lessonState && <LessonPanel player={lesson} state={lessonState} resumeKey={resumeKey} />}
-        {runner && <Controls controls={o.controls ?? []} scene={scene} runner={runner} />}
-        {trace && traceState && <TraceControls player={trace} state={traceState} scene={scene} />}
-        {!runner && <StoreControls controls={o.controls ?? []} store={store} />}
-        {o.equations?.filter((e) => on(e.id)).map((e) => <EquationView key={e.id} eq={e} store={store} />)}
-        <div className="metrics">{o.metricCards?.filter((m) => on(m.id)).map((m) => <MetricCard key={m.id} card={m} store={store} />)}</div>
-        <div className="gauges">{o.gauges?.filter((g) => on(g.id)).map((g) => <Gauge key={g.id} gauge={g} store={store} />)}</div>
-        {traceState && o.lists?.filter((l) => on(l.id)).map((l) => <ListPanelView key={l.id} panel={l} state={traceState} />)}
-        {traceState && o.codes?.filter((c) => on(c.id)).map((c) => <CodePanelView key={c.id} panel={c} state={traceState} />)}
-      </aside>
+      <aside className="lab-side">{sidePanels}</aside>
       {runner && <Announcer scene={scene} store={store} />}
     </div>
   )

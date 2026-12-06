@@ -30,7 +30,7 @@ class Block:
 BLOCKS: dict[str, Block] = {
     "stage": Block(
         "a diagram of things and connections",
-        frozenset({"elements", "relations"}),
+        frozenset({"elements", "relations", "stage", "zones"}),
         frozenset({"labels", "statuses"}),
         "dns-lesson",
     ),
@@ -69,6 +69,16 @@ def normalize(blocks: list[str]) -> list[str]:
     return seen or ["stage", "steps"]
 
 
+def _strip_descriptions(node) -> None:
+    if isinstance(node, dict):
+        node.pop("description", None)
+        for v in node.values():
+            _strip_descriptions(v)
+    elif isinstance(node, list):
+        for v in node:
+            _strip_descriptions(v)
+
+
 def compose_schema(blocks: list[str], provider: str = "groq") -> dict:
     chosen = [BLOCKS[b] for b in normalize(blocks)]
     top = {"schemaVersion", "metadata", "variables"}.union(*(b.top for b in chosen))
@@ -82,6 +92,9 @@ def compose_schema(blocks: list[str], provider: str = "groq") -> dict:
     for key in list(ov):
         if key not in overlays:
             del ov[key]
+    _strip_descriptions(
+        schema
+    )  # the block rules explain every field; the slice only needs the shape
     defs = schema["$defs"]
     if "elements" in top:
         defs["element"]["oneOf"] = [{"$ref": "#/$defs/entity"}, {"$ref": "#/$defs/crowd"}]

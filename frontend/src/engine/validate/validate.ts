@@ -141,6 +141,10 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
     pl.curves.forEach((c, j) => claim(c.id, `overlays.plots[${i}].curves[${j}].id`))
     pl.points?.forEach((pt, j) => claim(pt.id, `overlays.plots[${i}].points[${j}].id`))
   })
+  scene.zones?.forEach((z, i) => claim(z.id, `zones[${i}].id`))
+  scene.zones?.forEach((z, i) => z.members.forEach((m, j) => {
+    if (!scene.elements.some((e) => e.id === m)) err('UNKNOWN_TARGET', `zones[${i}].members[${j}]`, `Zone "${z.id}" has no element "${m}".`, 'Use element ids.', m)
+  }))
   scene.scenarios?.forEach((s, i) => claim(s.id, `scenarios[${i}].id`))
 
   // --- references --------------------------------------------------------------------------
@@ -406,17 +410,20 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
     const elementIds = new Set(scene.elements.map((e) => e.id))
     const relationIds = new Set((scene.relations ?? []).map((r) => r.id))
     const panelIds = new Set<string>(
-      [o.metricCards, o.gauges, o.charts, o.plots, o.equations, o.tables, o.arrays, o.graphs, o.lists, o.codes, o.workCharts].flatMap((list) => (list ?? []).map((x) => x.id)),
+      [scene.zones, o.metricCards, o.gauges, o.charts, o.plots, o.equations, o.tables, o.arrays, o.graphs, o.lists, o.codes, o.workCharts].flatMap((list) => (list ?? []).map((x) => x.id)),
     )
     const everShown = new Set<string>()
     const stepIds = new Set<string>()
     scene.timeline.steps.forEach((step, i) => {
       const path = `timeline.steps[${i}]`
+      step.camera?.focus?.forEach((t, k) => {
+        if (!elementIds.has(t)) err('UNKNOWN_TARGET', `${path}.camera.focus[${k}]`, `No element with id "${t}" to bring to the middle.`, 'Use the id of an element.', t)
+      })
       if (stepIds.has(step.id)) err('DUPLICATE_ID', `${path}.id`, `Step id "${step.id}" is used twice.`, 'Give every step its own id.', step.id)
       stepIds.add(step.id)
       step.actions.forEach((a, j) => {
         const where = `${path}.actions[${j}]`
-        if ((a.type === 'highlight' || a.type === 'flow') && a.cue && !step.narration.toLowerCase().includes(a.cue.trim().toLowerCase())) {
+        if ((a.type === 'highlight' || a.type === 'flow' || a.type === 'note') && a.cue && !step.narration.toLowerCase().includes(a.cue.trim().toLowerCase())) {
           err('UNKNOWN_TARGET', `${where}.cue`, `The cue "${a.cue}" does not appear in this step's narration.`, 'Copy a few words from the narration, or remove the cue.', a.cue)
         }
         if (a.type === 'show' || a.type === 'hide' || a.type === 'highlight') {
@@ -431,6 +438,8 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
               : `No ${a.type === 'highlight' ? 'element' : 'element, metric card, gauge or chart'} with id "${t}".`
             err('UNKNOWN_TARGET', `${where}.targets[${k}]`, why, 'Use the id of an element' + (a.type === 'highlight' ? '.' : ', metric card, gauge or chart.'), t)
           })
+        } else if (a.type === 'note') {
+          if (!elementIds.has(a.target)) err('UNKNOWN_TARGET', `${where}.target`, `No element with id "${a.target}" to pin a note to.`, 'Use the id of an element.', a.target)
         } else if (a.type === 'flow') {
           if (!relationIds.has(a.connector)) err('UNKNOWN_TARGET', `${where}.connector`, `No connector with id "${a.connector}".`, 'Use the id of an entry in "relations".', a.connector)
         } else {

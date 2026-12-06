@@ -10,7 +10,21 @@
   },
   "stage": {
     "projection": "isometric",
-    "grid": true
+    "grid": true,
+    "legend": [
+      {
+        "tone": "blue",
+        "label": "your question"
+      },
+      {
+        "tone": "orange",
+        "label": "resolver asking down the chain"
+      },
+      {
+        "tone": "purple",
+        "label": "the resolver"
+      }
+    ]
   },
   "variables": [
     {
@@ -42,12 +56,14 @@
     {
       "id": "browser",
       "type": "entity",
-      "variant": "block",
+      "variant": "monitor",
       "label": "Your browser",
       "position": {
         "x": 0,
         "y": 4
-      }
+      },
+      "icon": "globe",
+      "tone": "neutral"
     },
     {
       "id": "resolver",
@@ -57,7 +73,9 @@
       "position": {
         "x": 4,
         "y": 4
-      }
+      },
+      "icon": "network",
+      "tone": "purple"
     },
     {
       "id": "root",
@@ -67,7 +85,9 @@
       "position": {
         "x": 8,
         "y": 0
-      }
+      },
+      "icon": "server",
+      "tone": "orange"
     },
     {
       "id": "tld",
@@ -77,17 +97,21 @@
       "position": {
         "x": 8,
         "y": 4
-      }
+      },
+      "icon": "server",
+      "tone": "orange"
     },
     {
       "id": "auth",
       "type": "entity",
-      "variant": "machine",
+      "variant": "cylinder",
       "label": "example.com's own server",
       "position": {
         "x": 8,
         "y": 8
-      }
+      },
+      "icon": "database",
+      "tone": "blue"
     }
   ],
   "relations": [
@@ -96,25 +120,29 @@
       "source": "browser",
       "target": "resolver",
       "direction": "directed",
-      "label": "example.com?"
+      "label": "example.com?",
+      "tone": "blue"
     },
     {
       "id": "askRoot",
       "source": "resolver",
       "target": "root",
-      "direction": "directed"
+      "direction": "directed",
+      "tone": "orange"
     },
     {
       "id": "askTld",
       "source": "resolver",
       "target": "tld",
-      "direction": "directed"
+      "direction": "directed",
+      "tone": "orange"
     },
     {
       "id": "askAuth",
       "source": "resolver",
       "target": "auth",
-      "direction": "directed"
+      "direction": "directed",
+      "tone": "orange"
     }
   ],
   "overlays": {
@@ -123,7 +151,8 @@
         "id": "mAsked",
         "label": "Servers asked",
         "variableRef": "asked",
-        "format": "integer"
+        "format": "integer",
+        "placement": "hud"
       },
       {
         "id": "mWait",
@@ -143,7 +172,8 @@
             "upTo": 500,
             "category": "critical"
           }
-        ]
+        ],
+        "placement": "hud"
       }
     ]
   },
@@ -166,7 +196,15 @@
               "browser"
             ]
           }
-        ]
+        ],
+        "kind": "setup",
+        "camera": {
+          "yaw": 0,
+          "zoom": 1.15,
+          "focus": [
+            "browser"
+          ]
+        }
       },
       {
         "id": "s2",
@@ -196,7 +234,16 @@
             "variable": "waitMs",
             "value": 10
           }
-        ]
+        ],
+        "kind": "concept",
+        "callout": {
+          "tone": "idea",
+          "text": "The resolver does the legwork for your browser, and remembers answers for a while."
+        },
+        "camera": {
+          "yaw": 0,
+          "zoom": 1.05
+        }
       },
       {
         "id": "s3",
@@ -232,7 +279,16 @@
             "variable": "waitMs",
             "value": 40
           }
-        ]
+        ],
+        "kind": "flow",
+        "camera": {
+          "yaw": -22,
+          "zoom": 1.1,
+          "focus": [
+            "resolver",
+            "root"
+          ]
+        }
       },
       {
         "id": "s4",
@@ -266,7 +322,16 @@
             "variable": "waitMs",
             "value": 80
           }
-        ]
+        ],
+        "kind": "flow",
+        "camera": {
+          "yaw": -22,
+          "zoom": 1.1,
+          "focus": [
+            "resolver",
+            "tld"
+          ]
+        }
       },
       {
         "id": "s5",
@@ -301,7 +366,16 @@
             "variable": "waitMs",
             "value": 130
           }
-        ]
+        ],
+        "kind": "flow",
+        "callout": {
+          "tone": "warning",
+          "text": "Each extra server asked adds waiting time. This is why the first lookup is the slow one."
+        },
+        "camera": {
+          "yaw": 24,
+          "zoom": 1.05
+        }
       },
       {
         "id": "s6",
@@ -323,9 +397,40 @@
             "type": "set",
             "variable": "waitMs",
             "value": 140
+          },
+          {
+            "type": "note",
+            "target": "resolver",
+            "title": "The answer",
+            "lines": [
+              "An address made of numbers",
+              "kept for a while"
+            ],
+            "tone": "purple"
           }
-        ]
+        ],
+        "kind": "result",
+        "callout": {
+          "tone": "tip",
+          "text": "A cached answer skips the whole chain: that is why a site loads faster the second time."
+        },
+        "camera": {
+          "yaw": 0,
+          "zoom": 1
+        }
       }
     ]
-  }
+  },
+  "zones": [
+    {
+      "id": "dnsNet",
+      "label": "The DNS system",
+      "tone": "orange",
+      "members": [
+        "root",
+        "tld",
+        "auth"
+      ]
+    }
+  ]
 }

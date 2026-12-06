@@ -1,6 +1,13 @@
 /* Generated from scene.schema.json by scripts/gen-types.mjs. Do not edit; run npm run schema:types. */
 
 /**
+ * A colour role, not a colour: neutral, green, orange, purple, blue or red. Use the same tone for the same kind of thing across the scene.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "tone".
+ */
+export type Tone = ("neutral" | "green" | "orange" | "purple" | "blue" | "red")
+/**
  * This interface was referenced by `Scene`'s JSON-Schema
  * via the `definition` "id".
  */
@@ -28,7 +35,7 @@ export type Category = ("success" | "information" | "warning" | "critical" | "ne
  * This interface was referenced by `Scene`'s JSON-Schema
  * via the `definition` "action".
  */
-export type Action = (ShowAction | HideAction | HighlightAction | FlowAction | SetAction)
+export type Action = (ShowAction | HideAction | HighlightAction | FlowAction | SetAction | NoteAction)
 
 /**
  * A learning scene: what exists, what the simulation computes, and what the learner can change.
@@ -46,6 +53,19 @@ objectives?: string[]
 stage?: {
 projection?: ("flat" | "isometric")
 grid?: boolean
+/**
+ * What each tone means in this scene.
+ * 
+ * @maxItems 6
+ */
+legend?: {
+tone: Tone
+label: string
+}[]
+/**
+ * Degrees the scene is turned when it first appears.
+ */
+yaw?: number
 }
 /**
  * @maxItems 200
@@ -121,6 +141,10 @@ comparisons?: Id
 moves?: Id
 }
 }
+/**
+ * @maxItems 6
+ */
+zones?: Zone[]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -176,14 +200,21 @@ outputs: {
 export interface Entity {
 id: Id
 type: "entity"
-variant: ("block" | "cylinder" | "machine")
+/**
+ * The shape: block (a plain box), machine (a taller box for a server or runtime), cylinder (a database or storage), monitor (a screen or tool), person (a user), cloud (an outside service).
+ */
+variant: ("block" | "cylinder" | "machine" | "monitor" | "person" | "cloud")
 label: string
-icon?: string
+/**
+ * A small symbol drawn on the shape.
+ */
+icon?: ("brain" | "database" | "search" | "code" | "cpu" | "server" | "user" | "users" | "cloud" | "globe" | "lock" | "mail" | "file-text" | "gauge" | "wrench" | "shield" | "bell" | "key" | "wifi" | "zap" | "clock" | "bot" | "message-square" | "network" | "hard-drive" | "settings" | "check" | "x" | "alert-triangle" | "play" | "send" | "layers" | "package" | "credit-card" | "smartphone" | "laptop" | "router" | "book-open" | "flask-conical" | "calculator")
 position?: Position
 /**
  * Variable whose value is shown as this entity's status.
  */
 stateRef?: string
+tone?: Tone
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -238,6 +269,7 @@ label?: string
  * Simulation event that sends a packet along this connector.
  */
 flowOn?: ("arrival" | "start" | "departure" | "drop")
+tone?: Tone
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -286,6 +318,10 @@ variableRef: Id
 format?: ("integer" | "decimal" | "percent" | "seconds")
 precision?: number
 thresholds?: Threshold[]
+/**
+ * hud puts the number on the drawing itself, top right, like a gauge on a dashboard.
+ */
+placement?: ("panel" | "hud")
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -547,6 +583,35 @@ narration: string
  * @maxItems 12
  */
 actions: Action[]
+/**
+ * What this scene is for; shown as a small label.
+ */
+kind?: ("setup" | "concept" | "flow" | "problem" | "fix" | "result" | "recap")
+/**
+ * One boxed takeaway: idea (key idea), tip, or warning (watch out).
+ */
+callout?: {
+tone: ("idea" | "tip" | "warning")
+text: string
+}
+/**
+ * Where the view goes when this step starts. The learner can still turn it.
+ */
+camera?: {
+yaw?: number
+tilt?: number
+zoom?: number
+/**
+ * Elements to bring to the middle.
+ * 
+ * @maxItems 8
+ */
+focus?: Id[]
+}
+/**
+ * How long the step stays up in guided mode if there is no voice; by default it follows the length of the narration.
+ */
+seconds?: number
 }
 /**
  * Reveal elements, metric cards, gauges or charts. Connectors appear by themselves once both ends are visible.
@@ -618,4 +683,37 @@ export interface SetAction {
 type: "set"
 variable: Id
 value: (number | boolean)
+}
+/**
+ * Pin a small card to an element during this step only: a title and up to four short lines (a result, a request, a table row).
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "noteAction".
+ */
+export interface NoteAction {
+type: "note"
+target: Id
+title?: string
+/**
+ * @maxItems 4
+ */
+lines?: string[]
+tone?: Tone
+cue?: string
+}
+/**
+ * A dashed region on the ground around some elements (a platform, a network, a trust boundary). It appears once all its members are visible.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "zone".
+ */
+export interface Zone {
+id: Id
+label: string
+tone?: Tone
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+members: Id[]
 }

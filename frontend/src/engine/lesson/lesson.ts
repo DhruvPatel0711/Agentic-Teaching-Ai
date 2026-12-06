@@ -17,7 +17,45 @@ export interface LessonState {
   highlight: { ids: ReadonlySet<string>; effect: Effect } | null
   values: Readonly<Record<string, number | boolean>>
   flows: readonly { connector: string; count: number }[] // to play when the step is entered
+  /** Small cards pinned to elements during this step. */
+  notes: readonly Note[]
+  kind?: StepKind
+  callout?: { tone: 'idea' | 'tip' | 'warning'; text: string }
+  camera?: Step['camera']
+  /** What this step changed, in words: things that appeared and numbers that moved. */
+  changes: readonly string[]
+  /** How long the step stays up in guided mode when nothing is spoken; undefined = from the narration. */
+  seconds?: number
 }
+
+type Step = NonNullable<Scene['timeline']>['steps'][number]
+export type StepKind = NonNullable<Step['kind']>
+export interface Note {
+  target: string
+  title?: string
+  lines: readonly string[]
+  tone: string
+}
+
+/** A name a learner would recognise for an id: the element's label, a card's label, a panel's title. */
+export function labelOf(scene: Scene, id: string): string {
+  const o = scene.overlays ?? {}
+  return (
+    scene.elements.find((e) => e.id === id)?.label ??
+    scene.zones?.find((z) => z.id === id)?.label ??
+    [...(o.metricCards ?? []), ...(o.gauges ?? [])].find((m) => m.id === id)?.label ??
+    [...(o.plots ?? []), ...(o.tables ?? []), ...(o.arrays ?? []), ...(o.graphs ?? []), ...(o.charts ?? []), ...(o.lists ?? []), ...(o.codes ?? []), ...(o.workCharts ?? [])].find((p) => p.id === id)?.title ??
+    o.equations?.find((q) => q.id === id)?.label ??
+    id
+  )
+}
+
+function variableLabel(scene: Scene, id: string): string {
+  const o = scene.overlays ?? {}
+  return [...(o.metricCards ?? []), ...(o.gauges ?? [])].find((m) => m.variableRef === id)?.label ?? id
+}
+
+const shown = (v: number | boolean) => (typeof v === 'number' ? String(Number(v.toFixed(2))) : v ? 'on' : 'off')
 
 /** Cues: while the narration is read aloud, an action with a `cue` waits until the voice reaches that phrase. */
 export interface Cues {
@@ -35,12 +73,16 @@ export function lessonStateAt(scene: Scene, index: number, cues?: Cues): LessonS
   const values: Record<string, number | boolean> = {}
   let highlight: LessonState['highlight'] = null
   let flows: { connector: string; count: number }[] = []
+  let notes: Note[] = []
+  let before: { visible: Set<string>; values: Record<string, number | boolean> } = { visible: new Set(), values: {} }
 
   for (let i = 0; i <= last; i++) {
     const now = i === last
     if (now) {
       highlight = null
       flows = []
+      notes = []
+      before = { visible: new Set(visible), values: { ...values } }
     }
     for (const a of steps[i].actions) {
       if (a.type === 'show') a.targets.forEach((t) => visible.add(t))
@@ -49,10 +91,20 @@ export function lessonStateAt(scene: Scene, index: number, cues?: Cues): LessonS
       else if (now && a.type === 'highlight' && ready(a.cue, cues)) {
         highlight = { ids: new Set(a.targets), effect: a.effect ?? 'outline' }
       } else if (now && a.type === 'flow' && ready(a.cue, cues)) flows.push({ connector: a.connector, count: a.count ?? 1 })
+      else if (now && a.type === 'note' && ready(a.cue, cues)) notes.push({ target: a.target, title: a.title, lines: a.lines ?? [], tone: a.tone ?? 'neutral' })
     }
   }
   const step = steps[last]
-  return { index: last, total: steps.length, title: step?.title, narration: step?.narration ?? '', visible, highlight, values, flows }
+  const changes: string[] = []
+  for (const id of visible) if (!before.visible.has(id)) changes.push(`${labelOf(scene, id)} appears`)
+  for (const [id, v] of Object.entries(values)) {
+    const was = before.values[id] ?? scene.variables.find((x) => x.id === id)?.initialValue
+    if (was !== v) changes.push(`${variableLabel(scene, id)}: ${was === undefined ? '' : `${shown(was)} → `}${shown(v)}`)
+  }
+  return {
+    index: last, total: steps.length, title: step?.title, narration: step?.narration ?? '', visible, highlight, values, flows,
+    notes, kind: step?.kind, callout: step?.callout, camera: step?.camera, changes, seconds: step?.seconds,
+  }
 }
 
 /**
@@ -66,6 +118,7 @@ export function visibleIds(scene: Scene, state: LessonState | null): ReadonlySet
   for (const r of scene.relations ?? []) {
     if (state.visible.has(r.source) && state.visible.has(r.target)) ids.add(r.id)
   }
+  for (const z of scene.zones ?? []) if (z.members.every((m) => state.visible.has(m))) ids.add(z.id)
   for (const l of scene.overlays?.labels ?? []) if (state.visible.has(l.target)) ids.add(l.id)
   for (const s of scene.overlays?.statuses ?? []) if (s.target && state.visible.has(s.target)) ids.add(s.id)
   return ids
@@ -192,7 +245,7 @@ export class LessonPlayer {
   /** Every cue phrase of the current step, with where it sits in the narration. */
   cuePhrases(): string[] {
     const step = this.scene.timeline?.steps[this.index]
-    return [...new Set((step?.actions ?? []).flatMap((a) => (a.type === 'highlight' || a.type === 'flow') && a.cue ? [a.cue] : []))]
+    return [...new Set((step?.actions ?? []).flatMap((a) => (a.type === 'highlight' || a.type === 'flow' || a.type === 'note') && a.cue ? [a.cue] : []))]
   }
 
   /** Outline these elements (the ones already on screen) until the learner moves to another step. */

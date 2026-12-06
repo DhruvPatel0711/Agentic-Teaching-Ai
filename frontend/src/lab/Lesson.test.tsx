@@ -71,25 +71,6 @@ test('without a browser voice there is no read-aloud option', () => {
   expect(screen.queryByLabelText(/Read each step aloud/)).not.toBeInTheDocument()
 })
 
-test('read-aloud says nothing until switched on, then reads each step as it appears', () => {
-  const spoken: string[] = []
-  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(text: string) { this.text = text } })
-  const synth = { cancel: vi.fn(), speak: vi.fn((u: { text: string }) => spoken.push(u.text)) }
-  vi.stubGlobal('speechSynthesis', synth)
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
-
-  render(<Lab name="dns" />)
-  expect(spoken).toEqual([]) // a page never starts talking by itself
-  fireEvent.click(screen.getByLabelText(/Read each step aloud/))
-  expect(spoken).toHaveLength(1)
-  expect(spoken[0]).toMatch(/You type example.com/)
-  act(() => fireEvent.click(screen.getByRole('button', { name: /Next/ })))
-  expect(spoken).toHaveLength(2)
-  expect(spoken[1]).toMatch(/asks a resolver/)
-  fireEvent.click(screen.getByLabelText(/Read each step aloud/)) // off again
-  expect(synth.cancel).toHaveBeenCalled()
-})
-
 test('switching between the queue lab and a lesson keeps each one working', () => {
   const { unmount } = render(<Lab name="queueing" />)
   expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
@@ -140,24 +121,91 @@ test('a detour from the tutor adds steps to the lesson on screen and reports the
   expect(screen.getByText(/Step 4 of 7 · Nothing remembered/)).toBeInTheDocument()
 })
 
-test('read-aloud marks the word being spoken, releases the cued highlight at its phrase, and ends cleanly', () => {
-  type U = { text: string; onstart?: () => void; onboundary?: (e: { charIndex: number }) => void; onend?: () => void }
-  let last: U | undefined
-  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(t: string) { this.text = t; last = this as unknown as U } })
+type U = { text: string; rate: number; onstart?: () => void; onboundary?: (e: { charIndex: number }) => void; onend?: () => void }
+function fakeVoice() {
+  const spoken: U[] = []
+  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; rate = 1; constructor(t: string) { this.text = t; spoken.push(this as unknown as U) } })
   const synth = { cancel: vi.fn(), speak: vi.fn() }
   vi.stubGlobal('speechSynthesis', synth)
   Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
+  return { spoken, synth }
+}
 
+test('a page never talks by itself; Play narrates the scene, and at its end guided mode moves on', () => {
+  vi.useFakeTimers()
+  const { spoken } = fakeVoice()
+  render(<Lab name="dns" />)
+  expect(spoken).toEqual([]) // nothing until asked
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+  expect(spoken).toHaveLength(1)
+  expect(spoken[0].text).toMatch(/You type example.com/)
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+  act(() => { spoken[0].onend?.(); vi.advanceTimersByTime(700) }) // the voice finished: a short pause, then the next scene
+  expect(screen.getByText(stepText(2))).toBeInTheDocument()
+  expect(spoken).toHaveLength(2)
+  expect(spoken[1].text).toMatch(/asks a resolver/)
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+  act(() => { vi.advanceTimersByTime(5000) })
+  expect(screen.getByText(stepText(2))).toBeInTheDocument() // paused: it stays
+  vi.useRealTimers()
+})
+
+test('guided mode off narrates one scene and stops; speed changes the speaking rate; muting silences', () => {
+  vi.useFakeTimers()
+  const { spoken } = fakeVoice()
+  render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('switch', { name: /Guided mode/ })) // off
+  fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '1.5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+  expect(spoken[0].rate).toBe(1.5)
+  act(() => { spoken[0].onend?.(); vi.advanceTimersByTime(2000) })
+  expect(screen.getByText(stepText(1))).toBeInTheDocument() // stayed on the first scene
+  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument() // and stopped
+  fireEvent.click(screen.getByRole('button', { name: 'Narration voice on' })) // mute
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+  expect(spoken).toHaveLength(1) // no new speech
+  vi.useRealTimers()
+})
+
+test('while the voice reads, the spoken word is marked and the cued highlight waits for its words', () => {
+  const { spoken } = fakeVoice()
   const { container } = render(<Lab name="dns" />)
   fireEvent.click(screen.getByRole('button', { name: 'Go to step 3' }))
-  expect(container.querySelectorAll('.halo')).toHaveLength(1) // not reading yet: the outline is there at once
-  fireEvent.click(screen.getByLabelText(/Read each step aloud/)) // now the highlight waits for its words
+  expect(container.querySelectorAll('.halo')).toHaveLength(1) // not playing: the outline is there at once
+  fireEvent.click(screen.getByRole('button', { name: 'Play' })) // now the highlight waits for its words
   expect(container.querySelectorAll('.halo')).toHaveLength(0)
-  const text = last!.text
-  act(() => { last!.onstart?.(); last!.onboundary?.({ charIndex: 0 }) })
-  expect(container.querySelector('mark.spoken')?.textContent).toBe('This')
-  act(() => last!.onboundary?.({ charIndex: text.toLowerCase().indexOf('a root server') }))
+  const u = spoken.at(-1)!
+  act(() => { u.onstart?.(); u.onboundary?.({ charIndex: 0 }) })
+  expect(container.querySelector('.explain mark.spoken')?.textContent).toBe('This')
+  act(() => u.onboundary?.({ charIndex: u.text.toLowerCase().indexOf('a root server') }))
   expect(container.querySelectorAll('.halo')).toHaveLength(1) // the voice reached "a root server"
-  act(() => last!.onend?.())
+  act(() => u.onend?.())
   expect(container.querySelector('mark.spoken')).toBeNull()
+})
+
+test('captions can be shown over the stage, and the keys work: space plays, F toggles full screen when available', () => {
+  fakeVoice()
+  const { container } = render(<Lab name="dns" />)
+  expect(container.querySelector('.captions')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Captions' }))
+  expect(container.querySelector('.captions')).toHaveTextContent(/You type example.com/)
+  fireEvent.keyDown(document.body, { key: ' ' })
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+  fireEvent.keyDown(document.body, { key: ' ' })
+  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+})
+
+test('the scene list tab shows every step with its kind and jumps to it', () => {
+  render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('tab', { name: /Scenes/ }))
+  fireEvent.click(screen.getByRole('button', { name: /The server that knows/ }))
+  expect(screen.getByText(stepText(5))).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'Explain' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('what changed in a scene is listed in words', () => {
+  render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 2' }))
+  expect(screen.getByText('Resolver (your internet provider) appears')).toBeInTheDocument()
+  expect(screen.getByText(/Time waiting: 0 → 10/)).toBeInTheDocument()
 })

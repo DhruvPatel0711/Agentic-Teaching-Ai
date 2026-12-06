@@ -49,6 +49,7 @@ export function ValueTable({ table, scene, store }: { table: NonNullable<Overlay
 
 /** Sliders and number boxes straight on the variables (no clock to pause). */
 export function StoreControls({ controls, store }: { controls: NonNullable<Overlays['controls']>; store: VariableStore }) {
+  if (!controls.some((c) => c.kind === 'slider' || c.kind === 'number')) return null
   return (
     <div className="controls">
       {controls.filter((c) => c.kind === 'slider' || c.kind === 'number').map((c) => (

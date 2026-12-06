@@ -58,6 +58,35 @@
         "grid": {
           "type": "boolean",
           "default": true
+        },
+        "legend": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tone",
+              "label"
+            ],
+            "properties": {
+              "tone": {
+                "$ref": "#/$defs/tone"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              }
+            }
+          },
+          "description": "What each tone means in this scene."
+        },
+        "yaw": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Degrees the scene is turned when it first appears."
         }
       }
     },
@@ -249,6 +278,13 @@
           },
           "description": "Output variables that receive the running counts, so cards and gauges can show them."
         }
+      }
+    },
+    "zones": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "$ref": "#/$defs/zone"
       }
     }
   },
@@ -472,8 +508,12 @@
           "enum": [
             "block",
             "cylinder",
-            "machine"
-          ]
+            "machine",
+            "monitor",
+            "person",
+            "cloud"
+          ],
+          "description": "The shape: block (a plain box), machine (a taller box for a server or runtime), cylinder (a database or storage), monitor (a screen or tool), person (a user), cloud (an outside service)."
         },
         "label": {
           "type": "string",
@@ -481,8 +521,49 @@
           "maxLength": 60
         },
         "icon": {
-          "type": "string",
-          "maxLength": 40
+          "enum": [
+            "brain",
+            "database",
+            "search",
+            "code",
+            "cpu",
+            "server",
+            "user",
+            "users",
+            "cloud",
+            "globe",
+            "lock",
+            "mail",
+            "file-text",
+            "gauge",
+            "wrench",
+            "shield",
+            "bell",
+            "key",
+            "wifi",
+            "zap",
+            "clock",
+            "bot",
+            "message-square",
+            "network",
+            "hard-drive",
+            "settings",
+            "check",
+            "x",
+            "alert-triangle",
+            "play",
+            "send",
+            "layers",
+            "package",
+            "credit-card",
+            "smartphone",
+            "laptop",
+            "router",
+            "book-open",
+            "flask-conical",
+            "calculator"
+          ],
+          "description": "A small symbol drawn on the shape."
         },
         "position": {
           "$ref": "#/$defs/position"
@@ -490,6 +571,9 @@
         "stateRef": {
           "$ref": "#/$defs/id",
           "description": "Variable whose value is shown as this entity's status."
+        },
+        "tone": {
+          "$ref": "#/$defs/tone"
         }
       }
     },
@@ -624,6 +708,9 @@
             "drop"
           ],
           "description": "Simulation event that sends a packet along this connector."
+        },
+        "tone": {
+          "$ref": "#/$defs/tone"
         }
       }
     },
@@ -724,6 +811,14 @@
           "items": {
             "$ref": "#/$defs/threshold"
           }
+        },
+        "placement": {
+          "enum": [
+            "panel",
+            "hud"
+          ],
+          "default": "panel",
+          "description": "hud puts the number on the drawing itself, top right, like a gauge on a dashboard."
         }
       }
     },
@@ -953,6 +1048,77 @@
           "items": {
             "$ref": "#/$defs/action"
           }
+        },
+        "kind": {
+          "enum": [
+            "setup",
+            "concept",
+            "flow",
+            "problem",
+            "fix",
+            "result",
+            "recap"
+          ],
+          "description": "What this scene is for; shown as a small label."
+        },
+        "callout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tone",
+            "text"
+          ],
+          "properties": {
+            "tone": {
+              "enum": [
+                "idea",
+                "tip",
+                "warning"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "description": "One boxed takeaway: idea (key idea), tip, or warning (watch out)."
+        },
+        "camera": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "yaw": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "tilt": {
+              "type": "number",
+              "minimum": 0.25,
+              "maximum": 0.9
+            },
+            "zoom": {
+              "type": "number",
+              "minimum": 0.6,
+              "maximum": 2.5
+            },
+            "focus": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "$ref": "#/$defs/id"
+              },
+              "description": "Elements to bring to the middle."
+            }
+          },
+          "description": "Where the view goes when this step starts. The learner can still turn it."
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 60,
+          "description": "How long the step stays up in guided mode if there is no voice; by default it follows the length of the narration."
         }
       }
     },
@@ -972,6 +1138,9 @@
         },
         {
           "$ref": "#/$defs/setAction"
+        },
+        {
+          "$ref": "#/$defs/noteAction"
         }
       ],
       "discriminator": {
@@ -1019,7 +1188,8 @@
             "$ref": "#/$defs/id"
           }
         }
-      }
+      },
+      "description": ""
     },
     "highlightAction": {
       "type": "object",
@@ -1455,6 +1625,85 @@
         }
       },
       "description": "How much work each sorting algorithm needs as the list grows."
+    },
+    "tone": {
+      "enum": [
+        "neutral",
+        "green",
+        "orange",
+        "purple",
+        "blue",
+        "red"
+      ],
+      "description": "A colour role, not a colour: neutral, green, orange, purple, blue or red. Use the same tone for the same kind of thing across the scene."
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "members"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "tone": {
+          "$ref": "#/$defs/tone"
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      },
+      "description": "A dashed region on the ground around some elements (a platform, a network, a trust boundary). It appears once all its members are visible."
+    },
+    "noteAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "target"
+      ],
+      "description": "Pin a small card to an element during this step only: a title and up to four short lines (a result, a request, a table row).",
+      "properties": {
+        "type": {
+          "const": "note"
+        },
+        "target": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "tone": {
+          "$ref": "#/$defs/tone"
+        },
+        "cue": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        }
+      }
     }
   }
 }

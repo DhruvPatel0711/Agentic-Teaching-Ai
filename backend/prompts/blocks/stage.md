@@ -1,3 +1,6 @@
-Block stage (a diagram)
-- `elements`: 3 to 6 items, each an `entity` (variant block or machine) or a `crowd`, with a short `label` and a `position` x, y on a grid from 0 to 10. Spread them out so lines do not cross things.
-- `relations`: connectors between declared elements, at most ONE between any two elements. Keep labels under 20 characters or leave them out.
+Block stage (a diagram the learner can turn and zoom)
+- `elements`: 3 to 7 items, each an `entity` or a `crowd`, with a short `label` and a `position` x, y on a grid from 0 to 10. Spread them out so lines do not cross things, and leave the middle open.
+- Choose each entity's `variant` for what it IS: `person` (a user), `monitor` (a screen, app or tool), `machine` (a server, runtime or service), `block` (a plain component), `cylinder` (a database or storage), `cloud` (an outside service). Give it an `icon` (a symbol on it) when one fits: brain, database, search, code, cpu, server, user, users, cloud, globe, lock, mail, file-text, gauge, wrench, shield, bell, key, wifi, zap, clock, bot, message-square, network, hard-drive, settings, check, x, alert-triangle, play, send, layers, package, credit-card, smartphone, laptop, router, book-open, flask-conical, calculator.
+- `tone` is a colour role (neutral, green, orange, purple, blue, red). Use one tone per KIND of thing and keep it across the scene, and explain the tones in `stage.legend` (2 to 4 items: tone and a short label). Red is for failure or danger only.
+- `relations`: connectors between declared elements, at most ONE between any two elements, with a `tone` (the kind of traffic) and a short `label` under 20 characters (a request, a result).
+- `zones`: optional dashed regions around elements that belong together (a platform, a pool, a trust boundary), each with `label`, `tone` and `members`; a zone appears by itself once all its members are shown.

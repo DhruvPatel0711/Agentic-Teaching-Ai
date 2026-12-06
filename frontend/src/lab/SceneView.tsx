@@ -1,18 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { HOME, between, drag, panBy, same, target, zoomAt, type Camera } from '../engine/camera/camera'
 import { CATEGORY_SYMBOL, formatValue, rate } from '../engine/format/format'
 import { elementPositions } from '../engine/layout/layout'
-import { project, type Point, type View } from '../engine/projection/projection'
+import type { Note } from '../engine/lesson/lesson'
+import { depth, project, type Point, type View } from '../engine/projection/projection'
 import type { Scene, Threshold } from '../engine/schema/types.generated'
 import type { VariableStore } from '../engine/variables/store'
+import { GLYPHS } from './glyphs'
 import { useNumber, usePrefersReducedMotion, useStoreVersion, useVariable } from './hooks'
+import { cardSize, footprint, textWidth, visibleSides } from './stage3d'
 
 type El = Scene['elements'][number]
+type Entity = Extract<El, { type: 'entity' }>
 
 const PACKET_MS = 650
 const MAX_PACKETS = 60
 const MAX_STAGGER = 6 // a burst of hundreds must not queue up for minutes (found by benchmark D)
 const MAX_SLOTS = 20
 const MAX_FIGURES = 12
+const DEG = Math.PI / 180
+const TWEEN_MS = 700
 
 interface Packet {
   key: number
@@ -27,6 +34,14 @@ export interface PacketSource {
   subscribe(send: (connectorIds: string[]) => void): () => void
 }
 
+/** A view a lesson step asks for. */
+export interface CameraPreset {
+  yaw?: number
+  tilt?: number
+  zoom?: number
+  focus?: readonly string[]
+}
+
 interface Props {
   scene: Scene
   store: VariableStore
@@ -37,39 +52,179 @@ interface Props {
   /** Selecting an element (click, or Enter / Space when focused) tells the page which one. */
   selected?: string | null
   onSelect?: (id: string | null) => void
+  /** Where the lesson step wants the camera; the learner can still turn the scene. */
+  camera?: CameraPreset | null
+  /** Small cards pinned to elements during this step. */
+  notes?: readonly Note[]
+  /** Drawn over the stage: numbers, legend and so on. */
+  children?: ReactNode
 }
 
-export function SceneView({ scene, store, packets: source, visible = null, highlight = null, selected = null, onSelect }: Props) {
+/** The default height of each shape, in world units; connectors and notes attach to it. */
+const HEIGHT: Record<string, number> = { block: 0.8, machine: 1.3, cylinder: 1.0, monitor: 1.1, person: 0.9, cloud: 1.0 }
+const heightOf = (e: El) => (e.type === 'entity' ? (HEIGHT[e.variant] ?? 0.8) : 0.6)
+const DEFAULT_TONE: Record<string, string> = { block: 'neutral', machine: 'green', cylinder: 'blue', monitor: 'neutral', person: 'orange', cloud: 'blue' }
+const toneOf = (e: El) => (e.type === 'entity' ? (e.tone ?? DEFAULT_TONE[e.variant] ?? 'neutral') : 'neutral')
+
+export function SceneView({ scene, store, packets: source, visible = null, highlight = null, selected = null, onSelect, camera: preset = null, notes = [], children }: Props) {
   const shown = (id: string) => visible === null || visible.has(id)
   const projection = scene.stage?.projection ?? 'isometric'
-  const view: View = useMemo(
-    () => ({ projection, scale: projection === 'flat' ? 64 : 34, heightScale: 30 }),
-    [projection],
-  )
+  const reduced = usePrefersReducedMotion()
+  const baseScale = projection === 'flat' ? 64 : 34
 
-  // Where each element is on screen. Elements without a position are spread along a row.
-  const at = useMemo(() => {
-    const map = new Map<string, { world: { x: number; y: number }; screen: Point }>()
-    const positions = elementPositions(scene)
-    scene.elements.forEach((e, i) => {
-      const world = positions.get(e.id) ?? { x: i * 4, y: 2 }
-      map.set(e.id, { world, screen: project(world, view) })
-    })
-    return map
-  }, [scene, view])
+  // ---- where things are on the ground ---------------------------------------------------------
+  const positions = useMemo(() => elementPositions(scene), [scene])
+  const pivot = useMemo(() => {
+    const ps = scene.elements.map((e) => positions.get(e.id) ?? { x: 0, y: 0 })
+    return { x: ps.reduce((a, p) => a + p.x, 0) / Math.max(ps.length, 1), y: ps.reduce((a, p) => a + p.y, 0) / Math.max(ps.length, 1) }
+  }, [scene, positions])
 
+  // ---- the camera -------------------------------------------------------------------------------
+  const base: Camera = useMemo(() => ({ ...HOME, yaw: scene.stage?.yaw ?? 0 }), [scene])
+  const [cam, setCam] = useState<Camera>(base)
+  const camRef = useRef(cam)
+  useEffect(() => {
+    camRef.current = cam
+  }, [cam])
+  const goal = useMemo(() => target(base, preset ?? undefined), [base, preset])
+
+  const viewFor = (c: Camera): View => ({
+    projection,
+    scale: baseScale,
+    heightScale: 30,
+    yaw: projection === 'flat' ? 0 : c.yaw * DEG,
+    pivot,
+    tilt: c.tilt,
+  })
+  const view = viewFor(cam)
+
+  // The picture's frame is centred on the pivot and wide enough for the scene seen from every
+  // side, so turning never clips it and the scene always sits in the middle.
   const frame = useMemo(() => {
-    const pts = [...at.values()].map((p) => p.screen)
-    const pad = 90
-    const minX = Math.min(...pts.map((p) => p.x)) - pad
-    const maxX = Math.max(...pts.map((p) => p.x)) + pad
-    const minY = Math.min(...pts.map((p) => p.y)) - pad - 20
-    const maxY = Math.max(...pts.map((p) => p.y)) + pad
-    return { minX, minY, w: maxX - minX, h: maxY - minY }
-  }, [at])
+    const c = project({ ...pivot, z: 0 }, { projection, scale: baseScale, heightScale: 30, pivot, tilt: 0.5 })
+    let halfW = 80
+    let up = 70
+    let down = 60
+    for (let yaw = 0; yaw < 360; yaw += 15) {
+      const v: View = { projection, scale: baseScale, heightScale: 30, yaw: yaw * DEG, pivot, tilt: 0.5 }
+      for (const e of scene.elements) {
+        const w = positions.get(e.id) ?? { x: 0, y: 0 }
+        const foot = project(w, v)
+        const top = project({ ...w, z: 1.7 }, v)
+        halfW = Math.max(halfW, Math.abs(foot.x - c.x) + 70)
+        up = Math.max(up, c.y - top.y + 30)
+        down = Math.max(down, foot.y - c.y + 90)
+      }
+      if (projection === 'flat') break
+    }
+    const half = Math.max(up, down) // symmetric, so the middle of the frame is the middle of the scene
+    return { minX: c.x - halfW, minY: c.y - half, w: halfW * 2, h: half * 2, cx: c.x, cy: c.y }
+  }, [scene, positions, pivot, projection, baseScale])
+
+  const at = new Map<string, { world: { x: number; y: number }; screen: Point; depth: number }>()
+  scene.elements.forEach((e) => {
+    const world = positions.get(e.id) ?? { x: 0, y: 0 }
+    at.set(e.id, { world, screen: project(world, view), depth: depth(world, view) })
+  })
+
+  // A step's view: glide there (or jump when motion is reduced). Focus brings its elements to the middle.
+  const presetKey = JSON.stringify(preset)
+  useEffect(() => {
+    let end = goal
+    if (preset?.focus?.length) {
+      const gv = viewFor(goal)
+      const ps = preset.focus.flatMap((id) => (positions.has(id) ? [project(positions.get(id)!, gv)] : []))
+      if (ps.length) {
+        const fx = ps.reduce((a, p) => a + p.x, 0) / ps.length
+        const fy = ps.reduce((a, p) => a + p.y, 0) / ps.length
+        // 60% of the way: the focus is brought towards the middle but the rest of the scene stays in view
+        end = { ...goal, panX: -0.6 * goal.zoom * (fx - frame.cx), panY: -0.6 * goal.zoom * (fy - frame.cy) }
+      }
+    }
+    if (reduced) {
+      setCam(end)
+      return
+    }
+    const from = camRef.current
+    if (same(from, end)) return
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - t0) / TWEEN_MS)
+      setCam(between(from, end, t))
+      if (t < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a step view is applied once per change of the step's view
+  }, [presetKey, scene, reduced])
+
+  // ---- the learner moves the view -------------------------------------------------------------------
+  const svg = useRef<SVGSVGElement>(null)
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const gesture = useRef({ moved: 0, pinch: 0 })
+  const unit = () => {
+    const r = svg.current?.getBoundingClientRect()
+    return r && r.width > 0 ? frame.w / r.width : 1
+  }
+  const fromCentre = (clientX: number, clientY: number) => {
+    const r = svg.current!.getBoundingClientRect()
+    const k = frame.w / r.width
+    return { x: (clientX - r.left - r.width / 2) * k, y: (clientY - r.top - r.height / 2) * k }
+  }
+  const onPointerDown = (e: React.PointerEvent) => {
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    gesture.current = { moved: 0, pinch: 0 }
+    svg.current?.setPointerCapture?.(e.pointerId)
+  }
+  const onPointerMove = (e: React.PointerEvent) => {
+    const prev = pointers.current.get(e.pointerId)
+    if (!prev) return
+    const dx = e.clientX - prev.x
+    const dy = e.clientY - prev.y
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    gesture.current.moved += Math.abs(dx) + Math.abs(dy)
+    if (pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()]
+      const d = Math.hypot(a.x - b.x, a.y - b.y)
+      if (gesture.current.pinch > 0 && d > 0) setCam((c) => zoomAt(c, d / gesture.current.pinch, fromCentre((a.x + b.x) / 2, (a.y + b.y) / 2)))
+      gesture.current.pinch = d
+      return
+    }
+    if (gesture.current.moved < 4 && !same(camRef.current, cam)) return
+    if (e.shiftKey || e.buttons === 2 || e.buttons === 4) setCam((c) => panBy(c, dx * unit(), dy * unit()))
+    else setCam((c) => drag(c, dx, dy))
+  }
+  const onPointerUp = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId)
+    gesture.current.pinch = 0
+    svg.current?.releasePointerCapture?.(e.pointerId)
+  }
+  useEffect(() => {
+    const el = svg.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      setCam((c) => zoomAt(c, Math.exp(-e.deltaY * 0.0015), fromCentre(e.clientX, e.clientY)))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fromCentre only reads the frame, which changes with the scene
+  }, [frame.w])
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return
+    const step = e.shiftKey ? 5 : 15
+    if (e.shiftKey && e.key.startsWith('Arrow')) {
+      e.preventDefault()
+      setCam((c) => drag(c, e.key === 'ArrowLeft' ? -step / 0.4 : e.key === 'ArrowRight' ? step / 0.4 : 0, e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0))
+    } else if (e.key === '+' || e.key === '=') setCam((c) => zoomAt(c, 1.15, { x: 0, y: 0 }))
+    else if (e.key === '-') setCam((c) => zoomAt(c, 1 / 1.15, { x: 0, y: 0 }))
+    else if (e.key === '0') setCam(goal)
+  }
+  const dirty = !same(cam, goal) && !(preset?.focus?.length)
+  const dragged = () => gesture.current.moved >= 4
 
   // ---- packets: a dot travels along a connector when the matching event happens ------------
-  const reduced = usePrefersReducedMotion()
   const [packets, setPackets] = useState<Packet[]>([])
   const [now, setNow] = useState(0)
   useEffect(() => {
@@ -90,7 +245,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
   const moving = packets.length > 0
   useEffect(() => {
     if (!moving) return
-    let frame = 0
+    let frameId = 0
     const loop = () => {
       const t = performance.now()
       setNow(t)
@@ -98,92 +253,156 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
         const alive = old.filter((p) => t - p.born < PACKET_MS)
         return alive.length === old.length ? old : alive
       })
-      frame = requestAnimationFrame(loop)
+      frameId = requestAnimationFrame(loop)
     }
-    frame = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(frame)
+    frameId = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(frameId)
   }, [moving])
 
-  const ordered = [...scene.elements].sort(
-    (a, b) => (at.get(a.id)?.screen.y ?? 0) - (at.get(b.id)?.screen.y ?? 0),
-  )
+  const ordered = [...scene.elements].sort((a, b) => (at.get(a.id)?.depth ?? 0) - (at.get(b.id)?.depth ?? 0))
+  const anchor = (id: string) => {
+    const e = scene.elements.find((x) => x.id === id)
+    const a = at.get(id)
+    if (!e || !a) return null
+    return project({ ...a.world, z: heightOf(e) * 0.5 }, view)
+  }
+  const toneOfRelation = (r: NonNullable<Scene['relations']>[number]) => r.tone ?? 'neutral'
 
   return (
-    <svg
-      className={`scene${highlight?.effect === 'spotlight' && highlight.ids.size > 0 ? ' spot' : ''}`}
-      viewBox={`${frame.minX} ${frame.minY} ${frame.w} ${frame.h}`}
-      role="group"
-      aria-labelledby="scene-title scene-desc"
-    >
-      <title id="scene-title">{scene.metadata.title}</title>
-      <SceneDescription scene={scene} store={store} visible={visible} />
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-          <path d="M0,0 L10,5 L0,10 z" className="arrow-head" />
-        </marker>
-      </defs>
+    <div className={`stage3d${dirty ? ' moved' : ''}`}>
+      <svg
+        ref={svg}
+        className={`scene${highlight?.effect === 'spotlight' && highlight.ids.size > 0 ? ' spot' : ''}`}
+        preserveAspectRatio="xMidYMid meet"
+        viewBox={`${frame.minX} ${frame.minY} ${frame.w} ${frame.h}`}
+        role="group"
+        aria-labelledby="scene-title scene-desc"
+        tabIndex={0}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={() => setCam(goal)}
+        onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={onKeyDown}
+      >
+        <title id="scene-title">{scene.metadata.title}</title>
+        <SceneDescription scene={scene} store={store} visible={visible} />
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" className="arrow-head" />
+          </marker>
+        </defs>
+        <g transform={`translate(${frame.cx + cam.panX} ${frame.cy + cam.panY}) scale(${cam.zoom}) translate(${-frame.cx} ${-frame.cy})`}>
+          {scene.stage?.grid !== false && <Grid at={at} view={view} />}
 
-      {scene.stage?.grid !== false && <Grid at={at} view={view} />}
+          {(scene.zones ?? []).filter((z) => shown(z.id)).map((z) => {
+            const pts = footprint(z.members.flatMap((m) => (positions.has(m) ? [[positions.get(m)!.x, positions.get(m)!.y] as const] : [])), 1.1)
+            if (pts.length < 3) return null
+            const screen = pts.map(([x, y]) => project({ x, y }, view))
+            const low = screen.reduce((a, p) => (p.y > a.y ? p : a), screen[0])
+            return (
+              <g key={z.id} className={`zone tone-${z.tone ?? 'neutral'}`}>
+                <polygon points={screen.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} />
+                <text x={low.x} y={low.y + 16} textAnchor="middle">{z.label}</text>
+              </g>
+            )
+          })}
 
-      {(scene.relations ?? []).filter((r) => shown(r.id)).map((r) => {
-        const a = at.get(r.source)?.screen
-        const b = at.get(r.target)?.screen
-        if (!a || !b) return null
-        const [p, q] = shorten(a, b, 34)
-        return (
-          <g key={r.id}>
-            <line className="connector" x1={p.x} y1={p.y} x2={q.x} y2={q.y} markerEnd="url(#arrow)" />
-            {r.label && <text className="connector-label" x={(p.x + q.x) / 2} y={(p.y + q.y) / 2 - 8}>{r.label}</text>}
-          </g>
-        )
-      })}
+          {(scene.relations ?? []).filter((r) => shown(r.id)).map((r) => {
+            const a = anchor(r.source)
+            const b = anchor(r.target)
+            if (!a || !b) return null
+            const [p, q] = shorten(a, b, 30)
+            const mx = (p.x + q.x) / 2
+            const my = (p.y + q.y) / 2
+            const w = r.label ? textWidth(r.label, 11) + 14 : 0
+            return (
+              <g key={r.id} className={`link tone-${toneOfRelation(r)}`}>
+                <line className="connector" x1={p.x} y1={p.y} x2={q.x} y2={q.y} markerEnd="url(#arrow)" />
+                {r.label && (
+                  <g className="connector-chip" transform={`translate(${mx} ${my})`}>
+                    <rect x={-w / 2} y={-9} width={w} height={18} rx={9} />
+                    <text className="connector-label" y={4}>{r.label}</text>
+                  </g>
+                )}
+              </g>
+            )
+          })}
 
-      {ordered.filter((e) => shown(e.id)).map((e) => {
-        const place = at.get(e.id)!
-        const lit = highlight?.ids.has(e.id) ?? false
-        return (
-          <g
-            key={e.id}
-            className={`item${lit ? ' hl' : ''}${selected === e.id ? ' selected' : ''}`}
-            role={onSelect ? 'button' : undefined}
-            tabIndex={onSelect ? 0 : undefined}
-            aria-label={onSelect ? `${e.label}. Select to learn about it.` : undefined}
-            aria-pressed={onSelect ? selected === e.id : undefined}
-            onClick={onSelect ? () => onSelect(selected === e.id ? null : e.id) : undefined}
-            onKeyDown={
-              onSelect
-                ? (ev) => {
-                    if (ev.key === 'Enter' || ev.key === ' ') {
-                      ev.preventDefault()
-                      onSelect(selected === e.id ? null : e.id)
-                    }
-                  }
-                : undefined
-            }
-            transform={`translate(${place.screen.x} ${place.screen.y})`}>
-            {lit && <ellipse className="halo" cx={0} cy={6} rx={58} ry={31} />}
-            {onSelect && <ellipse className="halo-sel" cx={0} cy={6} rx={62} ry={34} />}
-            <Shape el={e} view={view} world={place.world} store={store} />
-            <Decorations el={e} scene={scene} store={store} visible={visible} />
-          </g>
-        )
-      })}
+          {ordered.filter((e) => shown(e.id)).map((e) => {
+            const place = at.get(e.id)!
+            const lit = highlight?.ids.has(e.id) ?? false
+            return (
+              <g
+                key={e.id}
+                className={`item${lit ? ' hl' : ''}${selected === e.id ? ' selected' : ''}`}
+                role={onSelect ? 'button' : undefined}
+                tabIndex={onSelect ? 0 : undefined}
+                aria-label={onSelect ? `${e.label}. Select to learn about it.` : undefined}
+                aria-pressed={onSelect ? selected === e.id : undefined}
+                onClick={onSelect ? () => { if (!dragged()) onSelect(selected === e.id ? null : e.id) } : undefined}
+                onKeyDown={
+                  onSelect
+                    ? (ev) => {
+                        if (ev.key === 'Enter' || ev.key === ' ') {
+                          ev.preventDefault()
+                          onSelect(selected === e.id ? null : e.id)
+                        }
+                      }
+                    : undefined
+                }
+                transform={`translate(${place.screen.x} ${place.screen.y})`}
+              >
+                {lit && <ellipse className="halo" cx={0} cy={6} rx={58} ry={31} />}
+                {onSelect && <ellipse className="halo-sel" cx={0} cy={6} rx={62} ry={34} />}
+                <Shape el={e} view={view} world={place.world} store={store} />
+                <Decorations el={e} scene={scene} store={store} visible={visible} />
+              </g>
+            )
+          })}
 
-      {packets.map((pk) => {
-        const r = scene.relations?.find((x) => x.id === pk.connectorId)
-        const a = r && at.get(r.source)?.screen
-        const b = r && at.get(r.target)?.screen
-        if (!a || !b || !shown(pk.connectorId)) return null
-        if (now < pk.born) return null // waiting its turn
-        const [p, q] = shorten(a, b, 34)
-        const t = Math.min(1, (now - pk.born) / PACKET_MS)
-        return <circle key={pk.key} className="packet" r={5} cx={p.x + (q.x - p.x) * t} cy={p.y + (q.y - p.y) * t} />
-      })}
-    </svg>
+          {packets.map((pk) => {
+            const r = scene.relations?.find((x) => x.id === pk.connectorId)
+            const a = r && anchor(r.source)
+            const b = r && anchor(r.target)
+            if (!a || !b || !shown(pk.connectorId)) return null
+            if (now < pk.born) return null // waiting its turn
+            const [p, q] = shorten(a, b, 30)
+            const t = Math.min(1, (now - pk.born) / PACKET_MS)
+            return <circle key={pk.key} className={`packet tone-${r ? toneOfRelation(r) : 'neutral'}`} r={5} cx={p.x + (q.x - p.x) * t} cy={p.y + (q.y - p.y) * t} />
+          })}
+
+          {notes.filter((n) => shown(n.target)).map((n, i) => {
+            const el = scene.elements.find((e) => e.id === n.target)
+            const a = at.get(n.target)
+            if (!el || !a) return null
+            const top = project({ ...a.world, z: heightOf(el) + 0.4 }, view)
+            const { w, h } = cardSize(n.title, n.lines)
+            return (
+              <g key={`${n.target}${i}`} className={`note tone-${n.tone}`} transform={`translate(${top.x} ${top.y})`}>
+                <line x1={0} y1={0} x2={0} y2={-4} />
+                <rect x={-w / 2} y={-h - 4} width={w} height={h} rx={8} />
+                {n.title && <text className="note-title" x={-w / 2 + 10} y={-h + 14}>{n.title}</text>}
+                {n.lines.map((l, k) => (
+                  <text key={k} className="note-line" x={-w / 2 + 10} y={-h + 14 + (n.title ? 18 : 0) + k * 15 + (n.title ? 0 : 0)}>{l}</text>
+                ))}
+              </g>
+            )
+          })}
+        </g>
+      </svg>
+      <div className="stage-hint" aria-hidden="true">drag to turn · shift-drag to move · scroll to zoom · double-click to reset</div>
+      {dirty && (
+        <button type="button" className="reset-view" onClick={() => setCam(goal)}>
+          Reset view
+        </button>
+      )}
+      {children}
+    </div>
   )
 }
 
-/** Shorten a line by `gap` at both ends so it does not run into the shapes. */
 function shorten(a: Point, b: Point, gap: number): [Point, Point] {
   const dx = b.x - a.x
   const dy = b.y - a.y
@@ -216,30 +435,92 @@ function Grid({ at, view }: { at: Map<string, { world: { x: number; y: number } 
 // ---- shapes ----------------------------------------------------------------------------------
 
 function Shape({ el, view, world, store }: { el: El; view: View; world: { x: number; y: number }; store: VariableStore }) {
-  if (el.type === 'entity') return <Box el={el} view={view} world={world} />
+  if (el.type === 'entity') return <Solid el={el} view={view} world={world} />
   if (el.type === 'crowd') return <Crowd el={el} store={store} />
   return <QueueSlots el={el} store={store} />
 }
 
-/** A box seen from above-front (isometric) or a plain rounded rectangle (flat). Drawn around (0,0). */
-function Box({ el, view, world }: { el: Extract<El, { type: 'entity' }>; view: View; world: { x: number; y: number } }) {
-  const height = el.variant === 'machine' ? 1.3 : 0.8
-  const half = 0.55
+/** A symbol on a shape, drawn upright so it stays readable however the scene is turned. */
+function Glyph({ name, y, size = 18 }: { name?: string; y: number; size?: number }) {
+  const Icon = name ? GLYPHS[name] : undefined
+  if (!Icon) return null
+  return <Icon className="glyph" x={-size / 2} y={y - size / 2} width={size} height={size} strokeWidth={1.6} aria-hidden="true" />
+}
+
+function Solid({ el, view, world }: { el: Entity; view: View; world: { x: number; y: number } }) {
+  const tone = `tone-${toneOf(el)}`
   const origin = project(world, view)
   const p = (dx: number, dy: number, z = 0) => {
     const q = project({ x: world.x + dx, y: world.y + dy, z }, view)
     return `${(q.x - origin.x).toFixed(1)},${(q.y - origin.y).toFixed(1)}`
   }
-  const cls = `shape ${el.variant}`
+  const topY = (z: number) => project({ ...world, z }, view).y - origin.y
+  const height = HEIGHT[el.variant] ?? 0.8
+
   if (view.projection === 'flat') {
-    const s = view.scale * half
-    return <rect className={`${cls} top`} x={-s} y={-s} width={2 * s} height={2 * s} rx={8} />
+    const s = view.scale * 0.55
+    return (
+      <g className={`shape ${el.variant} ${tone}`}>
+        <rect className="top" x={-s} y={-s} width={2 * s} height={2 * s} rx={8} />
+        <Glyph name={el.icon} y={0} size={22} />
+      </g>
+    )
   }
+
+  if (el.variant === 'person') {
+    return (
+      <g className={`shape person ${tone}`}>
+        <ellipse className="shadow" cx={0} cy={4} rx={13} ry={5} />
+        <rect className="body" x={-9} y={-24} width={18} height={26} rx={8} />
+        <circle className="head" cx={0} cy={-33} r={8} />
+        <Glyph name={el.icon} y={-12} size={12} />
+      </g>
+    )
+  }
+
+  if (el.variant === 'cloud') {
+    return (
+      <g className={`shape cloud ${tone}`} transform="translate(0 -18)">
+        <path className="top" d="M-26,10 a12,12 0 0 1 4,-23 a16,16 0 0 1 30,-4 a13,13 0 0 1 20,14 a10,10 0 0 1 -4,13 z" />
+        <Glyph name={el.icon} y={-2} size={20} />
+      </g>
+    )
+  }
+
+  if (el.variant === 'cylinder') {
+    const rx = 0.5 * view.scale * Math.SQRT2
+    const ry = rx * (view.tilt ?? 0.5)
+    const top = topY(height)
+    return (
+      <g className={`shape cylinder ${tone}`}>
+        <path className="side-left" d={`M${-rx},${top} L${-rx},0 A${rx},${ry} 0 0 0 ${rx},0 L${rx},${top} Z`} />
+        <path className="band" d={`M${-rx},${top * 0.62} A${rx},${ry} 0 0 0 ${rx},${top * 0.62}`} />
+        <path className="band" d={`M${-rx},${top * 0.3} A${rx},${ry} 0 0 0 ${rx},${top * 0.3}`} />
+        <ellipse className="top" cx={0} cy={top} rx={rx} ry={ry} />
+        <Glyph name={el.icon} y={top} size={16} />
+      </g>
+    )
+  }
+
+  // block, machine and monitor are boxes; a monitor is thin and shows its symbol upright on the face
+  const monitor = el.variant === 'monitor'
+  const half = monitor ? 0.62 : 0.55
+  const halfDepth = monitor ? 0.14 : 0.55
+  const sides = visibleSides(view, half, halfDepth)
   return (
-    <g className={cls}>
-      <polygon className="side-left" points={[p(-half, half), p(half, half), p(half, half, height), p(-half, half, height)].join(' ')} />
-      <polygon className="side-right" points={[p(half, -half), p(half, half), p(half, half, height), p(half, -half, height)].join(' ')} />
-      <polygon className="top" points={[p(-half, -half, height), p(half, -half, height), p(half, half, height), p(-half, half, height)].join(' ')} />
+    <g className={`shape ${el.variant} ${tone}`}>
+      {sides.map((s, i) => (
+        <polygon
+          key={i}
+          className={s.shade === 'left' ? 'side-left' : 'side-right'}
+          points={[p(s.from[0], s.from[1]), p(s.to[0], s.to[1]), p(s.to[0], s.to[1], height), p(s.from[0], s.from[1], height)].join(' ')}
+        />
+      ))}
+      <polygon
+        className="top"
+        points={[p(-half, -halfDepth, height), p(half, -halfDepth, height), p(half, halfDepth, height), p(-half, halfDepth, height)].join(' ')}
+      />
+      <Glyph name={el.icon} y={monitor ? topY(height * 0.55) : topY(height)} size={monitor ? 20 : 18} />
     </g>
   )
 }

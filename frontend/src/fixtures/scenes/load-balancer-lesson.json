@@ -8,79 +8,365 @@
       "Understand why a failed server does not take the whole site down"
     ]
   },
-  "stage": { "projection": "isometric", "grid": true },
+  "stage": {
+    "projection": "isometric",
+    "grid": true,
+    "legend": [
+      {
+        "tone": "orange",
+        "label": "visitors' requests"
+      },
+      {
+        "tone": "purple",
+        "label": "balanced traffic"
+      },
+      {
+        "tone": "green",
+        "label": "servers"
+      }
+    ]
+  },
   "variables": [
-    { "id": "requests", "type": "integer", "initialValue": 0, "unit": "requests", "role": "input",
-      "constraints": { "min": 0, "max": 12 }, "description": "Requests sent through the balancer so far." },
-    { "id": "healthy", "type": "integer", "initialValue": 3, "unit": "servers", "role": "input",
-      "constraints": { "min": 0, "max": 3 }, "description": "How many servers are answering." }
+    {
+      "id": "requests",
+      "type": "integer",
+      "initialValue": 0,
+      "unit": "requests",
+      "role": "input",
+      "constraints": {
+        "min": 0,
+        "max": 12
+      },
+      "description": "Requests sent through the balancer so far."
+    },
+    {
+      "id": "healthy",
+      "type": "integer",
+      "initialValue": 3,
+      "unit": "servers",
+      "role": "input",
+      "constraints": {
+        "min": 0,
+        "max": 3
+      },
+      "description": "How many servers are answering."
+    }
   ],
   "elements": [
-    { "id": "users", "type": "entity", "variant": "block", "label": "Visitors", "position": { "x": 0, "y": 4 } },
-    { "id": "balancer", "type": "entity", "variant": "machine", "label": "Load balancer", "position": { "x": 4, "y": 4 } },
-    { "id": "a", "type": "entity", "variant": "machine", "label": "Server A", "position": { "x": 8, "y": 0 } },
-    { "id": "b", "type": "entity", "variant": "machine", "label": "Server B", "position": { "x": 8, "y": 4 } },
-    { "id": "c", "type": "entity", "variant": "machine", "label": "Server C", "position": { "x": 8, "y": 8 } }
+    {
+      "id": "users",
+      "type": "entity",
+      "variant": "person",
+      "label": "Visitors",
+      "position": {
+        "x": 0,
+        "y": 4
+      },
+      "icon": "users",
+      "tone": "orange"
+    },
+    {
+      "id": "balancer",
+      "type": "entity",
+      "variant": "machine",
+      "label": "Load balancer",
+      "position": {
+        "x": 4,
+        "y": 4
+      },
+      "icon": "network",
+      "tone": "purple"
+    },
+    {
+      "id": "a",
+      "type": "entity",
+      "variant": "machine",
+      "label": "Server A",
+      "position": {
+        "x": 8,
+        "y": 0
+      },
+      "icon": "server",
+      "tone": "green"
+    },
+    {
+      "id": "b",
+      "type": "entity",
+      "variant": "machine",
+      "label": "Server B",
+      "position": {
+        "x": 8,
+        "y": 4
+      },
+      "icon": "server",
+      "tone": "green"
+    },
+    {
+      "id": "c",
+      "type": "entity",
+      "variant": "machine",
+      "label": "Server C",
+      "position": {
+        "x": 8,
+        "y": 8
+      },
+      "icon": "server",
+      "tone": "green"
+    }
   ],
   "relations": [
-    { "id": "toBalancer", "source": "users", "target": "balancer", "direction": "directed", "label": "requests" },
-    { "id": "toA", "source": "balancer", "target": "a", "direction": "directed" },
-    { "id": "toB", "source": "balancer", "target": "b", "direction": "directed" },
-    { "id": "toC", "source": "balancer", "target": "c", "direction": "directed" }
+    {
+      "id": "toBalancer",
+      "source": "users",
+      "target": "balancer",
+      "direction": "directed",
+      "label": "requests",
+      "tone": "orange"
+    },
+    {
+      "id": "toA",
+      "source": "balancer",
+      "target": "a",
+      "direction": "directed",
+      "tone": "purple"
+    },
+    {
+      "id": "toB",
+      "source": "balancer",
+      "target": "b",
+      "direction": "directed",
+      "tone": "purple"
+    },
+    {
+      "id": "toC",
+      "source": "balancer",
+      "target": "c",
+      "direction": "directed",
+      "tone": "purple"
+    }
   ],
   "overlays": {
     "metricCards": [
-      { "id": "mRequests", "label": "Requests handled", "variableRef": "requests", "format": "integer" },
-      { "id": "mHealthy", "label": "Servers answering", "variableRef": "healthy", "format": "integer",
-        "thresholds": [ { "upTo": 1, "category": "critical", "label": "Danger" }, { "upTo": 2, "category": "warning", "label": "Reduced" }, { "upTo": 3, "category": "success", "label": "Full strength" } ] }
+      {
+        "id": "mRequests",
+        "label": "Requests handled",
+        "variableRef": "requests",
+        "format": "integer",
+        "placement": "hud"
+      },
+      {
+        "id": "mHealthy",
+        "label": "Servers answering",
+        "variableRef": "healthy",
+        "format": "integer",
+        "thresholds": [
+          {
+            "upTo": 1,
+            "category": "critical",
+            "label": "Danger"
+          },
+          {
+            "upTo": 2,
+            "category": "warning",
+            "label": "Reduced"
+          },
+          {
+            "upTo": 3,
+            "category": "success",
+            "label": "Full strength"
+          }
+        ],
+        "placement": "hud"
+      }
     ]
   },
   "timeline": {
     "steps": [
       {
-        "id": "s1", "title": "One address, many machines",
+        "id": "s1",
+        "title": "One address, many machines",
         "narration": "Thousands of visitors open the same website. One machine could not answer them all, so the site runs on several servers. Visitors only ever know one address.",
-        "actions": [ { "type": "show", "targets": ["users", "balancer"] }, { "type": "highlight", "targets": ["balancer"] } ]
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "users",
+              "balancer"
+            ]
+          },
+          {
+            "type": "highlight",
+            "targets": [
+              "balancer"
+            ]
+          }
+        ],
+        "kind": "setup",
+        "camera": {
+          "zoom": 1.1
+        }
       },
       {
-        "id": "s2", "title": "The balancer receives every request",
+        "id": "s2",
+        "title": "The balancer receives every request",
         "narration": "That address belongs to the load balancer. It sits in front and receives every request first. Its only job is to decide which server should handle each one.",
         "actions": [
-          { "type": "flow", "connector": "toBalancer", "count": 3 },
-          { "type": "show", "targets": ["mRequests"] },
-          { "type": "set", "variable": "requests", "value": 3 }
-        ]
+          {
+            "type": "flow",
+            "connector": "toBalancer",
+            "count": 3
+          },
+          {
+            "type": "show",
+            "targets": [
+              "mRequests"
+            ]
+          },
+          {
+            "type": "set",
+            "variable": "requests",
+            "value": 3
+          }
+        ],
+        "kind": "flow",
+        "callout": {
+          "tone": "idea",
+          "text": "The balancer is the only address visitors ever see."
+        }
       },
       {
-        "id": "s3", "title": "Taking turns",
+        "id": "s3",
+        "title": "Taking turns",
         "narration": "The simplest rule is round robin: first request to Server A, second to Server B, third to Server C, then back to A. Each server gets an equal share of the work.",
         "actions": [
-          { "type": "show", "targets": ["a", "b", "c", "mHealthy"] },
-          { "type": "flow", "connector": "toA" },
-          { "type": "flow", "connector": "toB" },
-          { "type": "flow", "connector": "toC" },
-          { "type": "highlight", "targets": ["a", "b", "c"] },
-          { "type": "set", "variable": "requests", "value": 6 }
-        ]
+          {
+            "type": "show",
+            "targets": [
+              "a",
+              "b",
+              "c",
+              "mHealthy"
+            ]
+          },
+          {
+            "type": "flow",
+            "connector": "toA"
+          },
+          {
+            "type": "flow",
+            "connector": "toB"
+          },
+          {
+            "type": "flow",
+            "connector": "toC"
+          },
+          {
+            "type": "highlight",
+            "targets": [
+              "a",
+              "b",
+              "c"
+            ]
+          },
+          {
+            "type": "set",
+            "variable": "requests",
+            "value": 6
+          }
+        ],
+        "kind": "concept",
+        "camera": {
+          "yaw": -18
+        }
       },
       {
-        "id": "s4", "title": "A server fails",
+        "id": "s4",
+        "title": "A server fails",
         "narration": "Now Server B breaks. The balancer keeps checking each server and notices that B no longer answers. It stops sending requests to B.",
         "actions": [
-          { "type": "highlight", "targets": ["b"], "effect": "spotlight" },
-          { "type": "set", "variable": "healthy", "value": 2 }
-        ]
+          {
+            "type": "highlight",
+            "targets": [
+              "b"
+            ],
+            "effect": "spotlight"
+          },
+          {
+            "type": "set",
+            "variable": "healthy",
+            "value": 2
+          },
+          {
+            "type": "note",
+            "target": "b",
+            "title": "Health check failed",
+            "lines": [
+              "no answer for 3 tries"
+            ],
+            "tone": "red"
+          }
+        ],
+        "kind": "problem",
+        "callout": {
+          "tone": "warning",
+          "text": "One failed server must not take the site down."
+        },
+        "camera": {
+          "yaw": -18,
+          "focus": [
+            "b"
+          ]
+        }
       },
       {
-        "id": "s5", "title": "The site keeps working",
+        "id": "s5",
+        "title": "The site keeps working",
         "narration": "New requests go only to Server A and Server C. Visitors notice nothing, except that the two remaining servers are each a little busier. This is why big sites use a load balancer: it adds capacity and survives failures.",
         "actions": [
-          { "type": "flow", "connector": "toA", "count": 2 },
-          { "type": "flow", "connector": "toC", "count": 2 },
-          { "type": "highlight", "targets": ["a", "c"] },
-          { "type": "set", "variable": "requests", "value": 10 }
-        ]
+          {
+            "type": "flow",
+            "connector": "toA",
+            "count": 2
+          },
+          {
+            "type": "flow",
+            "connector": "toC",
+            "count": 2
+          },
+          {
+            "type": "highlight",
+            "targets": [
+              "a",
+              "c"
+            ]
+          },
+          {
+            "type": "set",
+            "variable": "requests",
+            "value": 10
+          }
+        ],
+        "kind": "fix",
+        "callout": {
+          "tone": "tip",
+          "text": "Health checks plus a pool let the site lose servers and keep serving."
+        },
+        "camera": {
+          "yaw": 10
+        }
       }
     ]
-  }
+  },
+  "zones": [
+    {
+      "id": "farm",
+      "label": "Server pool",
+      "tone": "green",
+      "members": [
+        "a",
+        "b",
+        "c"
+      ]
+    }
+  ]
 }
