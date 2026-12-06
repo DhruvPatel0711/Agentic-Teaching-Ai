@@ -22,6 +22,7 @@ class TurnResult:
     text: str = ""
     sources: list[dict] = field(default_factory=list)
     activity: list[dict] = field(default_factory=list)
+    lesson: dict | None = None  # scene the Visualizer built for this reply
     provider: str | None = None
     model: str | None = None
     fallback_used: bool = False
@@ -122,6 +123,8 @@ async def run_turn(
                 segment = ""
             elif kind == "activity":
                 result.activity.append({"agent": event["agent"], "text": event["text"]})
+            elif kind == "lesson":
+                result.lesson = event["scene"]
             elif kind == "sources":
                 result.sources = event["items"]
             elif kind == "model":

@@ -41,6 +41,7 @@ class Message(Base):
     fallback_used: Mapped[bool] = mapped_column(default=False)
     sources: Mapped[Any | None] = mapped_column(JSONB)  # cited chunks for RAG answers
     activity: Mapped[Any | None] = mapped_column(JSONB)  # what the agents did for this reply
+    lesson: Mapped[Any | None] = mapped_column(JSONB)  # animated lesson scene shown with the reply
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")

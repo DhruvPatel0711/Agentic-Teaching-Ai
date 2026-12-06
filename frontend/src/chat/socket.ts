@@ -1,4 +1,6 @@
 // Messages the backend sends over the WebSocket (and the REST shapes the UI reads).
+import type { Scene } from '../engine/schema/types.generated'
+
 export type ServerEvent =
   | { type: 'conversation'; id: string }
   | { type: 'token'; text: string }
@@ -12,6 +14,7 @@ export type ServerEvent =
   | { type: 'status'; text: string }
   | { type: 'activity'; agent: string; text: string }
   | { type: 'reset' }
+  | { type: 'lesson'; scene: Scene }
   | { type: 'sources'; items: Source[] }
   | { type: 'error'; message: string }
 
@@ -33,6 +36,7 @@ export type ChatMessage = {
   fallback_used?: boolean
   sources?: Source[] | null
   activity?: ActivityStep[] | null
+  lesson?: Scene | null
 }
 
 export type ActivityStep = { agent: string; text: string }

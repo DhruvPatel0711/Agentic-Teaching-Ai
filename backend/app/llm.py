@@ -1,5 +1,6 @@
 """Model routing: each task has an ordered list of models; fall back on failure; log every call."""
 
+import json
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -42,6 +43,7 @@ ROUTES: dict[str, list[Route]] = {
     "rag_answer": _BIG,
     "rag_rewrite": _HELPER,
     "rag_grade": _HELPER,
+    "lesson_scene": _BIG,
 }
 
 
@@ -179,7 +181,9 @@ async def stream_chat(
 async def complete_structured[T: BaseModel](
     task: str,
     messages: list[BaseMessage],
-    schema: type[T],
+    schema: type[T]
+    | dict
+    | Callable[[Route], dict],  # or a JSON Schema (per route); result is then a dict
     *,
     prompt_name: str | None = None,
     prompt_hash: str | None = None,
@@ -198,8 +202,11 @@ async def complete_structured[T: BaseModel](
         parsed: T | None = None
         error: str | None = None
         try:
+            wanted = schema(route) if callable(schema) and not isinstance(schema, type) else schema
             model = (build or build_model)(route).with_structured_output(
-                schema, method="json_schema", include_raw=True
+                wanted,  # ty: ignore[invalid-argument-type]
+                method="json_schema",
+                include_raw=True,
             )
             out = cast(dict, await model.ainvoke(messages))  # include_raw=True -> dict
             raw = out.get("raw")
@@ -211,11 +218,18 @@ async def complete_structured[T: BaseModel](
             errors.append(f"{route.provider}/{route.model}: {error}")
         await _log(
             task, agent, route, prompt_name, prompt_hash, log_input,
-            parsed.model_dump_json() if parsed else None, raw, start, i > 0, error,
+            _dump(parsed),
+            raw, start, i > 0, error,
         )  # fmt: skip
         if parsed is not None:
             return parsed, route, i > 0
     raise RuntimeError("all models failed: " + " | ".join(errors))
+
+
+def _dump(parsed) -> str | None:
+    if parsed is None:
+        return None
+    return json.dumps(parsed) if isinstance(parsed, dict) else parsed.model_dump_json()
 
 
 async def _log(

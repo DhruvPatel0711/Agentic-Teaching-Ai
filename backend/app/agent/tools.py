@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.agent import assessor
 from app.agent.state import TutorState
+from app.lessons.generate import generate_lesson
 from app.rag.answer import retrieve
 from app.rag.parse import parse_url
 
@@ -33,6 +34,10 @@ class StartQuizArgs(BaseModel):
 
 class GradeAnswerArgs(BaseModel):
     answer: str = Field(description="The learner's answer, copied as they wrote it")
+
+
+class CreateLessonArgs(BaseModel):
+    topic: str = Field(description="The one idea to teach, e.g. 'how a TCP handshake works'")
 
 
 class NoArgs(BaseModel):
@@ -68,7 +73,14 @@ PROFILE = _tool(
     "Look up what is known about the learner (level, goals, past mistakes).",
     NoArgs,
 )
-ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE]
+LESSON = _tool(
+    "create_lesson",
+    "Build a short animated, narrated step-by-step lesson that the learner plays below your "
+    "reply. Use it only when the learner asks to see or be shown something, or accepts your "
+    "offer. Good for processes and systems (how X works); not for definitions or opinions.",
+    CreateLessonArgs,
+)
+ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, LESSON]
 
 
 @dataclass
@@ -106,6 +118,7 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "start_quiz": _start_quiz,
         "grade_answer": _grade_answer,
         "get_learner_profile": _get_profile,
+        "create_lesson": _create_lesson,
     }
     handler = handlers.get(name)
     if handler is None:
@@ -231,3 +244,27 @@ async def _grade_answer(args: dict, ctx: ToolContext) -> ToolOutcome:
 async def _get_profile(args: dict, ctx: ToolContext) -> ToolOutcome:
     ctx.activity("tutor", "Checked your learner profile")
     return ToolOutcome("No learner profile exists yet. Teach at a general level and adapt.")
+
+
+async def _create_lesson(args: dict, ctx: ToolContext) -> ToolOutcome:
+    topic = str(args.get("topic", "")).strip()
+    if not topic:
+        return ToolOutcome("create_lesson needs a topic.")
+    ctx.activity("tutor", f"Asked the Visualizer for a lesson on {topic}")
+    ctx.status("Drawing the lesson…")
+    result = await generate_lesson(topic)
+    if result.scene is None:
+        ctx.activity("visualizer", "Could not make a valid lesson; explaining in words instead")
+        return ToolOutcome(
+            "The lesson could not be built. Explain the topic clearly in words instead, and "
+            "do not mention a lesson player."
+        )
+    steps = len(result.scene["timeline"]["steps"])
+    fixed = " after one fix" if result.attempts > 1 else ""
+    ctx.activity("visualizer", f"Built a {steps}-step lesson{fixed}")
+    ctx.emit({"type": "lesson", "scene": result.scene})
+    return ToolOutcome(
+        f"A {steps}-step animated lesson on this topic now appears below your reply, with its "
+        "own narration. Introduce it in one or two sentences and invite the learner to step "
+        "through it. Do not repeat the steps.",
+    )

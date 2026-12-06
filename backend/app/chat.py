@@ -33,6 +33,7 @@ class MessageOut(BaseModel):
     fallback_used: bool
     sources: list[dict] | None
     activity: list[dict] | None
+    lesson: dict | None
     created_at: datetime
 
 
@@ -126,6 +127,7 @@ async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str
             agent="tutor",
             sources=result.sources or None,
             activity=result.activity or None,
+            lesson=result.lesson,
             provider=result.provider,
             model=result.model,
             fallback_used=result.fallback_used,

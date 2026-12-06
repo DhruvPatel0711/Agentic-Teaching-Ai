@@ -3,6 +3,7 @@ import { Markdown } from './chat/Markdown'
 import type { Source } from './chat/socket'
 import { useChat } from './chat/useChat'
 import { Activity } from './chat/Activity'
+import { LessonBody } from './lab/Lesson'
 import { Materials } from './materials/Materials'
 import { PassageViewer } from './materials/PassageViewer'
 
@@ -60,6 +61,7 @@ export default function App() {
               ) : (
                 <p>{m.content}</p>
               )}
+              {m.lesson && <LessonBody scene={m.lesson} />}
               {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
               {m.fallback_used && (
                 <small className="badge">Answered by {m.model} (fallback)</small>

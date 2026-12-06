@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Scene } from '../engine/schema/types.generated'
 import {
   fetchConversations,
   fetchMessages,
@@ -20,6 +21,7 @@ export function useChat() {
   const [status, setStatus] = useState<string | null>(null)
   const pendingSources = useRef<Source[] | null>(null)
   const pendingActivity = useRef<ActivityStep[]>([])
+  const pendingLesson = useRef<Scene | null>(null)
   const ws = useRef<WebSocket | null>(null)
   const activeRef = useRef<string | null>(null)
   useEffect(() => {
@@ -39,6 +41,9 @@ export function useChat() {
       } else if (e.type === 'activity') {
         pendingActivity.current = [...pendingActivity.current, { agent: e.agent, text: e.text }]
         setStatus(e.text)
+      } else if (e.type === 'lesson') {
+        pendingLesson.current = e.scene
+        setMessages((m) => m.map((x) => (x.id === 'streaming' ? { ...x, lesson: e.scene } : x)))
       } else if (e.type === 'sources') {
         pendingSources.current = e.items
       } else if (e.type === 'reset') {
@@ -59,6 +64,7 @@ export function useChat() {
               content: e.text,
               sources: pendingSources.current,
               activity: pendingActivity.current,
+              lesson: pendingLesson.current,
             },
           ]
         })
@@ -73,6 +79,7 @@ export function useChat() {
         setStreaming(false)
         setStatus(null)
         pendingSources.current = null
+        pendingLesson.current = null
         pendingActivity.current = []
         refreshList()
       } else if (e.type === 'error') {
@@ -81,6 +88,7 @@ export function useChat() {
         setStatus(null)
         pendingSources.current = null
         pendingActivity.current = []
+        pendingLesson.current = null
       }
     },
     [refreshList],
