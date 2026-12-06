@@ -17,7 +17,8 @@ export default function App() {
   const bottom = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' })
+    // the home screen starts at the top; a conversation follows the newest message
+    if (chat.messages.length > 0) bottom.current?.scrollIntoView({ block: 'end' })
   }, [chat.messages, chat.status])
 
   const lastLesson = chat.messages.findLast((m) => m.lesson)

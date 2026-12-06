@@ -21,7 +21,7 @@ export function Gallery() {
               return (
                 <li key={k}>
                   <a href={LAB_SCENES[k].href}>
-                    <Icon size={22} aria-hidden="true" />
+                    <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
                     <span><strong>{LAB_SCENES[k].label}</strong><small>{LAB_SCENES[k].blurb}</small></span>
                   </a>
                 </li>

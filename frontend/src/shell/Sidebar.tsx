@@ -55,7 +55,7 @@ export function Sidebar({
           </button>
         </div>
         <button type="button" className="new" onClick={() => choose(null)}>
-          <Plus size={16} aria-hidden="true" /> New conversation
+          <Plus size={16} strokeWidth={1.5} aria-hidden="true" /> New conversation
         </button>
         <nav aria-label="Conversations" className="convos">
           <ul>
@@ -70,8 +70,8 @@ export function Sidebar({
           </ul>
         </nav>
         <nav aria-label="More" className="places">
-          <a href="#/profile"><Brain size={16} aria-hidden="true" /> What the tutor knows about me</a>
-          <a href="#/gallery"><FlaskConical size={16} aria-hidden="true" /> Visual lab</a>
+          <a href="#/profile"><Brain size={16} strokeWidth={1.5} aria-hidden="true" /> What the tutor knows about me</a>
+          <a href="#/gallery"><FlaskConical size={16} strokeWidth={1.5} aria-hidden="true" /> Visual lab</a>
         </nav>
         <Materials />
         <div className="foot">

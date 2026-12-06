@@ -27,10 +27,10 @@ Status pairs are used by metric cards, gauges and chips, always with the rating 
 Contrast (WCAG ratios, measured): `--ink` on `--bg` 16.1; `--muted` on `--bg` 5.4 and on `--panel` 4.9; every status colour on its `-bg` is at least 4.5 (success 4.5, information 4.6, warning 5.0, critical 5.5, neutral 4.8).
 
 ## Type
-System UI stack. Body 16 px, line height 1.5. Chat answers use the same size; headings in lessons use the step title style (600 weight). Numbers in metric cards are larger (about 28 px) with the unit small beside them.
+Instrument Sans (variable, self-hosted) for the interface; Newsreader only for the large page headlines (home, profile, gallery, lab), weight 400. Body 15 px on a 1.5 line, weights 400 and 500 only: hierarchy comes from size and colour, never from bold. Three text roles: `--ink`, `--ink-2`, `--muted` (muted is at least 4.5:1 on every surface, light and dark). Labels are sentence case, no uppercase tracking. Numbers use tabular figures.
 
 ## Shape and space
-Radius: `--radius-sm` 6 (chips, code), `--radius-md` 8 (inputs, buttons), `--radius-lg` 10 (cards, scene), `--radius-pill` (badges).
+Radius: `--radius-sm` 6 (keycaps, tags), `--radius-md` 8 (inputs, buttons, rows), `--radius-lg` 12 (cards, scenes), `--radius-xl` 16 (the message box, the home preview). An inner radius is the outer one minus the padding between them (the 16 px message box holds 8 px buttons). Pills only for status dots.
 Space steps: 4, 8, 12, 16, 24 (`--space-1` to `--space-5`).
 
 ## Patterns
@@ -38,6 +38,9 @@ Space steps: 4, 8, 12, 16, 24 (`--space-1` to `--space-5`).
 - **Lessons:** scene on top, narration and step buttons beside or below, metric cards under. The current step is `aria-current="step"`.
 - **Chat:** user bubble tinted with `--accent-tint`; assistant text on the page; tools' activity folded into one line.
 - **Cards for tool results** (quiz question, grade) use `--surface` with a `--line` border and a status chip.
+
+## Quiet chrome, rich moments
+The frame (sidebar, rows, buttons, borders) uses the warm paper ramp, hairlines at 11% of the ink colour, and one green accent for the primary action and the thing being learned. Colour and detail go into the visual the tutor draws: on the home screen a working graph, in chat the scene, plot, bars or graph. Hover is a surface step, never movement; the only motion is a quick press and the typing dots.
 
 ## Not allowed
 Purple gradients, glass blur, glow effects, colour-only status, text under 12 px, motion that cannot be turned off.

@@ -36,6 +36,7 @@ export function Composer({
   }, [])
 
   return (
+    <div className="composer-wrap">
     <form
       className="composer"
       onSubmit={(e) => {
@@ -53,7 +54,7 @@ export function Composer({
             onSend()
           }
         }}
-        placeholder="Ask anything…  (Enter to send, Shift+Enter for a new line, / to focus)"
+        placeholder="Ask anything"
         rows={1}
         aria-label="Message"
       />
@@ -62,5 +63,7 @@ export function Composer({
         <ArrowUp size={18} aria-hidden="true" />
       </button>
     </form>
+    <p className="keys" aria-hidden="true"><kbd>Enter</kbd> send <kbd>Shift</kbd><kbd>Enter</kbd> new line <kbd>/</kbd> focus</p>
+    </div>
   )
 }

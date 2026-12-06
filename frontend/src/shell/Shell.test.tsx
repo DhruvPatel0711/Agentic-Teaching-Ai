@@ -51,7 +51,7 @@ test('the colour choice is applied to the page and remembered', () => {
 test('a starter card sends its question', () => {
   const pick = vi.fn()
   render(<Starters onPick={pick} />)
-  fireEvent.click(screen.getByRole('button', { name: /Watch merge sort/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Merge sort/ }))
   expect(pick).toHaveBeenCalledWith('Show me how merge sort works step by step.')
 })
 

@@ -2,21 +2,23 @@
    Documented in ../../DESIGN.md. Warm paper palette, one green accent. */
 :root {
   /* surfaces and text */
-  --bg: #faf7f2;
-  --panel: #f1ece3;
-  --surface: #ffffff;
-  --scene-bg: #fffdf8;
-  --ink: #1d1b19;
-  --muted: #6b655d;
-  --line: #ddd5c8;
-  --line-soft: #ece4d6;
+  --bg: #f7f4ee;
+  --panel: #f1ede4;
+  --surface: #fdfbf7;
+  --scene-bg: #fdfbf7;
+  --ink: #1f1b16;
+  --ink-2: #5e554a;
+  --raised: #efe9df;
+  --muted: #6b6256;
+  --line: color-mix(in srgb, var(--ink) 11%, transparent);
+  --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
 
   /* accent (one) and its tints */
   --accent: #2f6f4f;
   --accent-tint: #e7efe9;
   --accent-soft: #eef5f0;
   --accent-mid: #9cc5ad;
-  --user: var(--accent-tint);
+  --user: var(--raised);
 
   /* status: a strong colour for text and borders, a pale one for backgrounds; always with a word or symbol */
   --success: #2f7a4f; --success-bg: #e3f2e9;
@@ -35,9 +37,13 @@
   --axis: #b9b0a1;
 
   /* shape */
+  --font-ui: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Newsreader Variable', Newsreader, Georgia, serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-pill: 999px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
   --focus-ring: 2px solid var(--accent);
@@ -49,12 +55,13 @@
 /* Dark theme: follows the system unless the learner chose one (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-  --bg: #1a1815; --panel: #23201c; --surface: #2a2621; --scene-bg: #211e1a;
-  --ink: #ece6dc; --muted: #a79f93; --line: #3d372f; --line-soft: #2f2b25;
-  --accent: #6fbf94; --accent-tint: #243a2e; --accent-soft: #1f2f27; --accent-mid: #3d6a52; --on-accent: #0f1a14;
+  --bg: #161513; --panel: #12110f; --surface: #1c1a18; --scene-bg: #1c1a18; --raised: #262421;
+  --ink: #efe9de; --ink-2: #aaa398; --muted: #988f84; --line: color-mix(in srgb, var(--ink) 11%, transparent); --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
+  --user: var(--raised);
+  --accent: #6fbf94; --accent-tint: #223629; --accent-soft: #1d2b23; --accent-mid: #3d6a52; --on-accent: #0f1a14;
   --success: #5fc489; --success-bg: #1d3326; --information: #6aa8e6; --information-bg: #1c2d42;
   --warning: #e0a64a; --warning-bg: #3a2d14; --critical: #ef7b7b; --critical-bg: #3d2020;
-  --neutral: #a79f93; --neutral-bg: #2e2a25; --error-text: #f08a8a;
+  --neutral: #988f84; --neutral-bg: #2a2723; --error-text: #f08a8a;
   --mark-bg: #3a3416; --mark-line: #6b5f1f;
   --stroke: #9a9183; --block-top: #3a342c; --block-left: #302b24; --block-right: #28241e;
   --machine-left: #2c4a3a; --machine-right: #25402f; --track: #3a352e; --axis: #6b655d;
@@ -62,12 +69,13 @@
   }
 }
 :root[data-theme='dark'] {
-  --bg: #1a1815; --panel: #23201c; --surface: #2a2621; --scene-bg: #211e1a;
-  --ink: #ece6dc; --muted: #a79f93; --line: #3d372f; --line-soft: #2f2b25;
-  --accent: #6fbf94; --accent-tint: #243a2e; --accent-soft: #1f2f27; --accent-mid: #3d6a52; --on-accent: #0f1a14;
+  --bg: #161513; --panel: #12110f; --surface: #1c1a18; --scene-bg: #1c1a18; --raised: #262421;
+  --ink: #efe9de; --ink-2: #aaa398; --muted: #988f84; --line: color-mix(in srgb, var(--ink) 11%, transparent); --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
+  --user: var(--raised);
+  --accent: #6fbf94; --accent-tint: #223629; --accent-soft: #1d2b23; --accent-mid: #3d6a52; --on-accent: #0f1a14;
   --success: #5fc489; --success-bg: #1d3326; --information: #6aa8e6; --information-bg: #1c2d42;
   --warning: #e0a64a; --warning-bg: #3a2d14; --critical: #ef7b7b; --critical-bg: #3d2020;
-  --neutral: #a79f93; --neutral-bg: #2e2a25; --error-text: #f08a8a;
+  --neutral: #988f84; --neutral-bg: #2a2723; --error-text: #f08a8a;
   --mark-bg: #3a3416; --mark-line: #6b5f1f;
   --stroke: #9a9183; --block-top: #3a342c; --block-left: #302b24; --block-right: #28241e;
   --machine-left: #2c4a3a; --machine-right: #25402f; --track: #3a352e; --axis: #6b655d;
