@@ -6,12 +6,16 @@
   },
   "variables": [],
   "elements": [],
+  "trace": {
+    "kind": "graph",
+    "algorithm": "dijkstra",
+    "graph": "g"
+  },
   "overlays": {
     "graphs": [
       {
         "id": "g",
         "title": "Cheapest route from A to every other place",
-        "algorithm": "dijkstra",
         "start": "A",
         "nodes": [
           {
@@ -88,6 +92,24 @@
             "weight": 2
           }
         ]
+      }
+    ],
+    "lists": [
+      {
+        "id": "w",
+        "title": "Waiting (closest first)",
+        "list": "waiting"
+      },
+      {
+        "id": "v",
+        "title": "Visited in order",
+        "list": "visited"
+      }
+    ],
+    "codes": [
+      {
+        "id": "code",
+        "title": "Pseudocode"
       }
     ]
   }

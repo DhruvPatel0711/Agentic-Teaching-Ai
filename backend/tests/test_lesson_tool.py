@@ -1,121 +1,129 @@
+import json
+
 from app.agent import tools
 from app.agent.tools import ToolContext, run_tool
-from app.lessons.generate import LessonResult
-from app.lessons.schema import lesson_schema
+from app.lessons import blocks
+from app.lessons.generate import LessonResult, Plan, missing_for
 
 
-def _ctx(events):
-    return ToolContext(state={}, emit=events.append)  # ty: ignore[invalid-argument-type]
+def _ctx(events, state=None):
+    return ToolContext(state=state or {}, emit=events.append)  # ty: ignore[invalid-argument-type]
 
 
-async def test_create_lesson_emits_the_scene(monkeypatch):
-    scene = {"timeline": {"steps": [{}, {}, {}]}, "elements": [{"id": "a", "label": "A"}]}
+# ---- the create_visual tool --------------------------------------------------------------
+
+
+async def test_create_visual_emits_the_scene_and_remembers_its_elements(monkeypatch):
+    scene = {"elements": [{"id": "a", "label": "A"}], "timeline": {"steps": [{}, {}, {}]}}
 
     async def fake(topic):
-        return LessonResult(scene=scene, attempts=2)
+        return LessonResult(scene=scene, attempts=2, blocks=["stage", "steps"])
 
-    monkeypatch.setattr(tools, "generate_lesson", fake)
+    monkeypatch.setattr(tools, "generate_visual", fake)
     events: list[dict] = []
-    out = await run_tool("create_lesson", {"topic": "tcp"}, _ctx(events))
+    out = await run_tool("create_visual", {"topic": "tcp"}, _ctx(events))
     assert {"type": "lesson", "scene": scene} in events
-    assert "3-step" in out.content
-    assert any("after one fix" in e.get("text", "") for e in events)
+    assert out.updates == {"lesson_elements": [{"id": "a", "label": "A"}]}
+    activity = " ".join(e.get("text", "") for e in events)
+    assert "stage + steps" in activity and "after one fix" in activity  # the plan is visible
 
 
-async def test_failed_lesson_falls_back_to_words(monkeypatch):
+async def test_failed_visual_falls_back_to_words(monkeypatch):
     async def fake(topic):
-        return LessonResult(scene=None, attempts=2)
+        return LessonResult(scene=None, attempts=2, blocks=["plot"])
 
-    monkeypatch.setattr(tools, "generate_lesson", fake)
+    monkeypatch.setattr(tools, "generate_visual", fake)
     events: list[dict] = []
-    out = await run_tool("create_lesson", {"topic": "tcp"}, _ctx(events))
+    out = await run_tool("create_visual", {"topic": "x"}, _ctx(events))
     assert not any(e["type"] == "lesson" for e in events)
     assert "in words" in out.content
-
-
-def test_lesson_schema_is_smaller_and_self_contained():
-    s = lesson_schema("groq")
-    assert "simulation" not in s["properties"]
-    assert "timeline" in s["required"]
-    assert "step" in s["$defs"]
 
 
 async def test_highlight_only_accepts_known_elements():
     state = {"lesson_elements": [{"id": "a", "label": "Server A"}]}
     events: list[dict] = []
-    ctx = ToolContext(state=state, emit=events.append)  # ty: ignore[invalid-argument-type]
-    out = await run_tool("highlight_in_lesson", {"ids": ["a", "zzz"]}, ctx)
+    out = await run_tool("highlight_in_lesson", {"ids": ["a", "zzz"]}, _ctx(events, state))
     assert {"type": "highlight", "ids": ["a"]} in events
-    bad = await run_tool("highlight_in_lesson", {"ids": ["zzz"]}, ctx)
+    bad = await run_tool("highlight_in_lesson", {"ids": ["zzz"]}, _ctx(events, state))
     assert "Valid ids" in bad.content and "Highlighted" in out.content
 
 
-async def test_create_explorer_emits_the_scene(monkeypatch):
-    scene = {"overlays": {"plots": [{}], "controls": [{}]}}
-
-    async def fake(topic, kind):
-        assert kind == "math"
-        return LessonResult(scene=scene, attempts=1)
-
-    monkeypatch.setattr(tools, "generate_scene", fake)
-    events: list[dict] = []
-    out = await run_tool("create_explorer", {"topic": "parabolas"}, _ctx(events))
-    assert {"type": "lesson", "scene": scene} in events
-    assert "interactive graph" in out.content
+# ---- blocks: what the model is shown depends on what the question needs --------------------
 
 
-async def test_failed_explorer_falls_back_to_words(monkeypatch):
-    async def fake(topic, kind):
-        return LessonResult(scene=None, attempts=2)
-
-    monkeypatch.setattr(tools, "generate_scene", fake)
-    events: list[dict] = []
-    out = await run_tool("create_explorer", {"topic": "parabolas"}, _ctx(events))
-    assert not any(e["type"] == "lesson" for e in events)
-    assert "in words" in out.content
+def _props(blocks_):
+    return blocks.compose_schema(blocks_, "groq")["properties"]
 
 
-def test_math_schema_keeps_only_what_an_explorer_needs():
-    from app.lessons.schema import math_schema
-
-    s = math_schema("groq")
-    assert set(s["properties"]) == {
-        "schemaVersion",
-        "metadata",
-        "variables",
-        "elements",
-        "overlays",
-    }
-    assert set(s["properties"]["overlays"]["properties"]) == {
-        "plots",
-        "equations",
-        "tables",
+def test_each_block_brings_only_its_own_parts():
+    diagram = _props(["stage", "steps"])
+    assert "timeline" in diagram and "trace" not in diagram
+    assert set(diagram["overlays"]["properties"]) == {"labels", "statuses", "metricCards"}
+    sorting = _props(["array"])
+    assert "trace" in sorting and "timeline" not in sorting
+    assert sorting["elements"]["maxItems"] == 0  # no stage, so no elements
+    assert set(sorting["overlays"]["properties"]) == {
+        "arrays",
+        "lists",
+        "codes",
+        "workCharts",
         "controls",
         "metricCards",
     }
-    assert "simulation" not in s["properties"] and "timeline" not in s["properties"]
+    graph = _props(["graph"])
     assert (
-        "role" in s["$defs"]["variable"]["properties"]
-    )  # derived values (vertex, roots) are allowed
+        "graphs" in graph["overlays"]["properties"]
+        and "arrays" not in graph["overlays"]["properties"]
+    )
 
 
-async def test_algorithm_demo_emits_the_scene(monkeypatch):
-    scene = {"overlays": {"sorts": [{}]}}
-
-    async def fake(topic, kind):
-        assert kind == "dsa"
-        return LessonResult(scene=scene, attempts=1)
-
-    monkeypatch.setattr(tools, "generate_scene", fake)
-    events: list[dict] = []
-    out = await run_tool("create_algorithm_demo", {"topic": "bubble sort"}, _ctx(events))
-    assert {"type": "lesson", "scene": scene} in events
-    assert "visualiser" in out.content
+def test_blocks_combine_and_steps_never_stand_alone():
+    both = _props(["steps", "plot", "array"])
+    assert "timeline" in both and "trace" in both
+    assert {"plots", "arrays"} <= set(both["overlays"]["properties"])
+    assert blocks.normalize(["steps"]) == ["stage", "steps"]
+    assert blocks.normalize(["nonsense"]) == ["stage", "steps"]
+    assert blocks.normalize(["graph", "plot", "plot"]) == ["plot", "graph"]
 
 
-def test_dsa_schema_is_tiny_and_only_allows_sorts():
-    from app.lessons.schema import dsa_schema
+def test_variable_roles_are_only_offered_where_derived_numbers_exist():
+    plain = blocks.compose_schema(["stage", "steps"])["$defs"]["variable"]["properties"]
+    assert "role" not in plain and "expression" not in plain
+    math = blocks.compose_schema(["plot"])["$defs"]["variable"]["properties"]
+    assert "role" in math and "expression" in math
 
-    s = dsa_schema("groq")
-    assert set(s["properties"]["overlays"]["properties"]) == {"sorts", "graphs"}
-    assert "sortDemo" in s["$defs"]
+
+def test_schema_stays_small_enough_for_the_free_tier():
+    for combo in (["stage", "steps"], ["plot"], ["array"], ["graph"], ["steps", "plot", "array"]):
+        tokens = len(json.dumps(blocks.compose_schema(combo), separators=(",", ":"))) // 4
+        assert tokens < 3200, (combo, tokens)
+
+
+def test_prompt_has_only_the_rules_and_examples_of_the_chosen_blocks():
+    diagram = blocks.compose_prompt(["stage", "steps"])
+    assert "Block stage" in diagram and "Block steps" in diagram
+    assert "Block plot" not in diagram and "Block array" not in diagram
+    assert "How your browser finds a website" in diagram  # the DNS example
+    sorting = blocks.compose_prompt(["array"])
+    assert "Block array" in sorting and "bubble" in sorting and "Block stage" not in sorting
+    mixed = blocks.compose_prompt(["steps", "plot", "array"])
+    assert "Why sorting gets expensive" in mixed  # the mixed example shows blocks composing
+
+
+def test_every_block_example_exists_and_is_json():
+    for b in blocks.BLOCKS.values():
+        if b.example:
+            json.loads((blocks.FIXTURES / f"{b.example}.json").read_text(encoding="utf-8"))
+    json.loads((blocks.FIXTURES / f"{blocks.MIXED_EXAMPLE}.json").read_text(encoding="utf-8"))
+
+
+# ---- what the schema cannot demand ------------------------------------------------------------
+
+
+def test_missing_parts_are_named_for_the_repair():
+    assert "too few steps" in missing_for(["steps"], {"timeline": {"steps": [{}]}})
+    assert "plot" in missing_for(["plot"], {"overlays": {}})
+    assert "sort trace" in missing_for(["array"], {"overlays": {"arrays": [{}]}})
+    assert "graph trace" in missing_for(["graph"], {"trace": {"kind": "sort"}})
+    assert missing_for(["array"], {"trace": {"kind": "sort"}, "overlays": {"arrays": [{}]}}) is None
+    assert Plan(blocks=["plot"], title="t", idea="i").blocks == ["plot"]

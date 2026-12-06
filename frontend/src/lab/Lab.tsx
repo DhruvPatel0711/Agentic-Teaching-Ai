@@ -1,19 +1,8 @@
 import { useMemo, useState } from 'react'
-import { rate } from '../engine/format/format'
-import { SimulationRunner } from '../engine/simulation/runner'
 import type { Scene } from '../engine/schema/types.generated'
 import { validateScene, type ValidationIssue } from '../engine/validate/validate'
-import type { VariableStore } from '../engine/variables/store'
-import { Controls } from './Controls'
-import { useAnimationLoop, useVariable } from './hooks'
-import { Inspector } from './Inspector'
-import { MathBody } from './MathBody'
-import { GraphBody } from './GraphBody'
-import { SortBody } from './SortBody'
-import { LessonBody } from './Lesson'
-import { Chart, Gauge, MetricCard } from './Panels'
 import { LAB_SCENES, type LabSceneName } from './scenes'
-import { SceneView, type PacketSource } from './SceneView'
+import { SceneBody } from './SceneBody'
 
 /** The visual lab: a scene file drives everything on this page. */
 export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
@@ -59,7 +48,7 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
         )}
       </header>
 
-      <LabBody scene={scene} />
+      <SceneBody scene={scene} />
 
       <details className="editor">
         <summary>Scene file: edit it and apply</summary>
@@ -87,65 +76,6 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
           {issues.length === 0 && applied !== 'none' && <li className="ok">No problems found.</li>}
         </ul>
       </details>
-    </div>
-  )
-}
-
-export function LabBody({ scene, resumeKey, pointAt }: { scene: Scene; resumeKey?: string; pointAt?: { ids: string[]; n: number } | null }) {
-  // A scene with lesson steps is played as a lesson; one with a simulation runs live.
-  if (scene.timeline) return <LessonBody scene={scene} resumeKey={resumeKey} pointAt={pointAt} />
-  if (scene.overlays?.sorts?.length) return <SortBody scene={scene} />
-  if (scene.overlays?.graphs?.length) return <GraphBody scene={scene} />
-  if (!scene.simulation && scene.overlays?.plots?.length) return <MathBody scene={scene} />
-  return <SimulationBody scene={scene} />
-}
-
-function SimulationBody({ scene }: { scene: Scene }) {
-  const [selected, setSelected] = useState<string | null>(null)
-  const runner = useMemo(() => new SimulationRunner(scene), [scene])
-  useAnimationLoop(runner)
-  const packets: PacketSource = useMemo(
-    () => ({
-      subscribe: (send) =>
-        runner.onEvents((events) => {
-          const ids: string[] = []
-          for (const ev of events) for (const r of scene.relations ?? []) if (r.flowOn === ev.kind) ids.push(r.id)
-          if (ids.length > 0) send(ids)
-        }),
-    }),
-    [runner, scene],
-  )
-  const o = scene.overlays ?? {}
-  return (
-    <div className="lab-grid">
-      <section className="lab-main">
-        <SceneView scene={scene} store={runner.store} packets={packets} selected={selected} onSelect={setSelected} />
-        <Inspector scene={scene} store={runner.store} selected={selected} onClose={() => setSelected(null)} />
-        {o.charts?.map((c) => <Chart key={c.id} chart={c} store={runner.store} />)}
-      </section>
-      <aside className="lab-side">
-        <Controls controls={o.controls ?? []} scene={scene} runner={runner} />
-        <div className="metrics">
-          {o.metricCards?.map((m) => <MetricCard key={m.id} card={m} store={runner.store} />)}
-        </div>
-        <div className="gauges">
-          {o.gauges?.map((g) => <Gauge key={g.id} gauge={g} store={runner.store} />)}
-        </div>
-      </aside>
-      <Announcer scene={scene} store={runner.store} />
-    </div>
-  )
-}
-
-/** Tells screen readers when a status changes (for example the server becomes saturated). */
-function Announcer({ scene, store }: { scene: Scene; store: VariableStore }) {
-  const first = scene.overlays?.statuses?.[0]
-  const value = useVariable(store, first?.variableRef)
-  const r = first ? rate(value, first.thresholds) : null
-  const target = scene.elements.find((e) => e.id === first?.target)
-  return (
-    <div className="sr-only" aria-live="polite" role="status">
-      {r && target ? `${target.label}: ${r.label}` : ''}
     </div>
   )
 }

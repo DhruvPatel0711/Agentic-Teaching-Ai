@@ -6,12 +6,16 @@
   },
   "variables": [],
   "elements": [],
+  "trace": {
+    "kind": "graph",
+    "algorithm": "inorder",
+    "graph": "g"
+  },
   "overlays": {
     "graphs": [
       {
         "id": "g",
         "title": "Visiting every node of a search tree",
-        "algorithm": "inorder",
         "directed": true,
         "start": "F",
         "nodes": [
@@ -79,6 +83,31 @@
             "side": "right"
           }
         ]
+      }
+    ],
+    "lists": [
+      {
+        "id": "c",
+        "title": "Call stack",
+        "list": "calls"
+      },
+      {
+        "id": "v",
+        "title": "Output order",
+        "list": "visited"
+      }
+    ],
+    "codes": [
+      {
+        "id": "code",
+        "title": "Pseudocode"
+      }
+    ],
+    "controls": [
+      {
+        "id": "kAlg",
+        "kind": "algorithm",
+        "label": "Walk"
       }
     ]
   }

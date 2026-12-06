@@ -114,12 +114,14 @@ async def test_the_quadratic_explorer_passes_in_the_backend_too():
 async def test_the_sorting_fixture_passes_and_a_bad_list_is_refused():
     scene = json.loads((SCENES / "bubble-sort.json").read_text(encoding="utf-8"))
     assert (await validate_scene(scene)).ok
-    scene["overlays"]["sorts"][0]["values"] = [5]
+    scene["trace"]["values"] = [5]
     assert not (await validate_scene(scene)).ok
 
 
 @needs_checker
-@pytest.mark.parametrize("name", ["graph-bfs", "graph-dijkstra", "tree-inorder"])
+@pytest.mark.parametrize(
+    "name", ["graph-bfs", "graph-dijkstra", "tree-inorder", "sorting-cost-lesson"]
+)
 async def test_the_graph_fixtures_pass_in_the_backend_too(name):
     report = await validate_scene(json.loads((SCENES / f"{name}.json").read_text(encoding="utf-8")))
     assert report.ok and report.issues == []

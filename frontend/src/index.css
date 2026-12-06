@@ -233,14 +233,14 @@ button.cite:hover { background: var(--accent); color: white; }
 .sortfig { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3); }
 .sortfig figcaption { font-weight: 600; margin-bottom: var(--space-2); }
 .sortfig svg { width: 100%; height: auto; }
-.sort .bar rect { fill: var(--block-left); stroke: var(--stroke); stroke-width: 1.5; }
-.sort .bar.compare rect { fill: var(--information-bg); stroke: var(--information); stroke-width: 3; }
-.sort .bar.moved rect { fill: var(--warning-bg); stroke: var(--warning); stroke-width: 3; stroke-dasharray: 5 3; }
-.sort .bar.done rect { fill: var(--success-bg); stroke: var(--success); stroke-width: 2; }
-.sort .bar-value { font-size: 14px; font-weight: 600; fill: var(--ink); }
-.sort .bar-index { font-size: 11px; fill: var(--muted); }
-.sort .bar-tag { font-size: 11px; fill: var(--ink); }
-.sort .range { fill: var(--accent-mid); }
+.sortfig .bar rect { fill: var(--block-left); stroke: var(--stroke); stroke-width: 1.5; }
+.sortfig .bar.compare rect { fill: var(--information-bg); stroke: var(--information); stroke-width: 3; }
+.sortfig .bar.moved rect { fill: var(--warning-bg); stroke: var(--warning); stroke-width: 3; stroke-dasharray: 5 3; }
+.sortfig .bar.done rect { fill: var(--success-bg); stroke: var(--success); stroke-width: 2; }
+.sortfig .bar-value { font-size: 14px; font-weight: 600; fill: var(--ink); }
+.sortfig .bar-index { font-size: 11px; fill: var(--muted); }
+.sortfig .bar-tag { font-size: 11px; fill: var(--ink); }
+.sortfig .range { fill: var(--accent-mid); }
 .predict { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .predict p { flex-basis: 100%; margin: 0; }
 .predict-result { margin: 0; }
@@ -249,11 +249,11 @@ button.cite:hover { background: var(--accent); color: white; }
 .codebox ol { list-style: none; margin: 0; padding: 0; }
 .codebox li { padding: 3px var(--space-3); border-left: 4px solid transparent; white-space: pre; overflow-x: auto; }
 .codebox li.now { background: var(--accent-tint); border-left-color: var(--accent); font-weight: 600; }
-.sort .bar.pivot rect { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 3; }
+.sortfig .bar.pivot rect { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 3; }
 .calls { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 @media (max-width: 700px) { .calls { grid-template-columns: 1fr; } }
 .calls section, .workchart { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3); margin: 0; }
-.calls h3 { margin: 0 0 var(--space-2); font-size: 0.95rem; }
+
 .stack, .rtree { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
 .stack li, .rtree li { padding: 2px 6px; border-left: 4px solid transparent; }
 .stack li.top, .rtree li.now { background: var(--accent-tint); border-left-color: var(--accent); font-weight: 600; }
@@ -271,3 +271,6 @@ button.cite:hover { background: var(--accent); color: white; }
 .gnode-label { font-size: 14px; font-weight: 700; fill: var(--ink); }
 .gdist { font-size: 12px; font-weight: 600; fill: var(--ink); }
 .mini { margin: var(--space-2) 0 var(--space-1); font-size: 0.9rem; }
+.listpanel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3); }
+.listpanel h2.mini { margin: 0 0 var(--space-2); font-size: 0.95rem; }
+.tracenote { display: flex; flex-direction: column; gap: var(--space-2); }

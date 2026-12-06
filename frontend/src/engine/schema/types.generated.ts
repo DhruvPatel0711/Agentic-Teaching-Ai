@@ -41,7 +41,7 @@ kit?: ("systems" | "mathematics" | "algorithms")
 /**
  * @maxItems 10
  */
-objectives?: []|[string]|[string, string]|[string, string, string]|[string, string, string, string]|[string, string, string, string, string]|[string, string, string, string, string, string]|[string, string, string, string, string, string, string]|[string, string, string, string, string, string, string, string]|[string, string, string, string, string, string, string, string, string]|[string, string, string, string, string, string, string, string, string, string]
+objectives?: string[]
 }
 stage?: {
 projection?: ("flat" | "isometric")
@@ -73,17 +73,54 @@ tables?: ValueTable[]
 /**
  * @maxItems 2
  */
-sorts?: []|[SortDemo]|[SortDemo, SortDemo]
+graphs?: GraphPanel[]
+/**
+ * @maxItems 2
+ */
+arrays?: ArrayPanel[]
+/**
+ * @maxItems 4
+ */
+lists?: ListPanel[]
 /**
  * @maxItems 1
  */
-graphs?: []|[GraphDemo]
+codes?: CodePanel[]
+/**
+ * @maxItems 1
+ */
+workCharts?: WorkChartPanel[]
 }
 /**
  * @maxItems 20
  */
-scenarios?: []|[Scenario]|[Scenario, Scenario]|[Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]
+scenarios?: Scenario[]
 timeline?: Timeline
+trace?: {
+/**
+ * sort: a sorting algorithm on a list of numbers. graph: a search, shortest path or tree walk on a graph panel.
+ */
+kind: ("sort" | "graph")
+algorithm: ("bubble" | "selection" | "insertion" | "merge" | "quick" | "heap" | "bfs" | "dfs" | "dijkstra" | "preorder" | "inorder" | "postorder")
+/**
+ * For sort: the starting list. The learner can change it.
+ * 
+ * @minItems 2
+ * @maxItems 16
+ */
+values?: number[]
+/**
+ * For graph: the id of the graph panel to run on.
+ */
+graph?: string
+/**
+ * Output variables that receive the running counts, so cards and gauges can show them.
+ */
+outputs?: {
+comparisons?: Id
+moves?: Id
+}
+}
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -224,7 +261,7 @@ variableRef: Id
 /**
  * @minItems 1
  */
-thresholds: [Threshold, ...(Threshold)[]]
+thresholds: Threshold[]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -275,47 +312,11 @@ variant?: "line"
  * @minItems 1
  * @maxItems 4
  */
-series: [{
+series: {
 id: Id
 label: string
 variableRef: Id
-}]|[{
-id: Id
-label: string
-variableRef: Id
-}, {
-id: Id
-label: string
-variableRef: Id
-}]|[{
-id: Id
-label: string
-variableRef: Id
-}, {
-id: Id
-label: string
-variableRef: Id
-}, {
-id: Id
-label: string
-variableRef: Id
-}]|[{
-id: Id
-label: string
-variableRef: Id
-}, {
-id: Id
-label: string
-variableRef: Id
-}, {
-id: Id
-label: string
-variableRef: Id
-}, {
-id: Id
-label: string
-variableRef: Id
-}]
+}[]
 yMin?: number
 yMax?: number
 windowSeconds?: number
@@ -326,7 +327,7 @@ windowSeconds?: number
  */
 export interface Control {
 id: Id
-kind: ("slider" | "number" | "toggle" | "action" | "scenario")
+kind: ("slider" | "number" | "toggle" | "action" | "scenario" | "algorithm" | "values")
 label: string
 /**
  * For slider, number and toggle: the input variable to change.
@@ -352,11 +353,11 @@ yMax: number
  * @minItems 1
  * @maxItems 4
  */
-curves: [Curve]|[Curve, Curve]|[Curve, Curve, Curve]|[Curve, Curve, Curve, Curve]
+curves: Curve[]
 /**
  * @maxItems 6
  */
-points?: []|[PlotPoint]|[PlotPoint, PlotPoint]|[PlotPoint, PlotPoint, PlotPoint]|[PlotPoint, PlotPoint, PlotPoint, PlotPoint]|[PlotPoint, PlotPoint, PlotPoint, PlotPoint, PlotPoint]|[PlotPoint, PlotPoint, PlotPoint, PlotPoint, PlotPoint, PlotPoint]
+points?: PlotPoint[]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -410,47 +411,30 @@ curve: Id
  * @minItems 1
  * @maxItems 15
  */
-xs: [number]|[number, number]|[number, number, number]|[number, number, number, number]|[number, number, number, number, number]|[number, number, number, number, number, number]|[number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+xs: number[]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
- * via the `definition` "sortDemo".
+ * via the `definition` "graphPanel".
  */
-export interface SortDemo {
+export interface GraphPanel {
 id: Id
 title: string
-algorithm: ("bubble" | "selection" | "insertion" | "merge" | "quick" | "heap")
-/**
- * The starting list. The learner can change it.
- * 
- * @minItems 2
- * @maxItems 16
- */
-values: [number, number]|[number, number, number]|[number, number, number, number]|[number, number, number, number, number]|[number, number, number, number, number, number]|[number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
-}
-/**
- * This interface was referenced by `Scene`'s JSON-Schema
- * via the `definition` "graphDemo".
- */
-export interface GraphDemo {
-id: Id
-title: string
-algorithm: ("bfs" | "dfs" | "dijkstra" | "preorder" | "inorder" | "postorder")
 directed?: boolean
 /**
- * The node the algorithm starts from (the root of a tree).
+ * The node a search starts from, or the root of a tree.
  */
 start: string
 /**
  * @minItems 2
  * @maxItems 12
  */
-nodes: [GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]
+nodes: GraphNode[]
 /**
  * @minItems 1
  * @maxItems 30
  */
-edges: [GraphEdge, ...(GraphEdge)[]]
+edges: GraphEdge[]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -479,6 +463,48 @@ weight?: number
 side?: ("left" | "right")
 }
 /**
+ * A row of cells that shows the array of a trace model: values, which are being compared or moved, which are final.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "arrayPanel".
+ */
+export interface ArrayPanel {
+id: Id
+title: string
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "listPanel".
+ */
+export interface ListPanel {
+id: Id
+title: string
+/**
+ * Which list of the trace model to show: queue or waiting (what comes next), calls (the call stack), tree (the recursion tree so far), visited (visit or output order).
+ */
+list: ("queue" | "waiting" | "calls" | "tree" | "visited")
+}
+/**
+ * The pseudocode of the trace model with the running line marked.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "codePanel".
+ */
+export interface CodePanel {
+id: Id
+title: string
+}
+/**
+ * How much work each sorting algorithm needs as the list grows.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "workChartPanel".
+ */
+export interface WorkChartPanel {
+id: Id
+title: string
+}
+/**
  * This interface was referenced by `Scene`'s JSON-Schema
  * via the `definition` "scenario".
  */
@@ -504,7 +530,7 @@ export interface Timeline {
  * @minItems 1
  * @maxItems 30
  */
-steps: [Step, ...(Step)[]]
+steps: Step[]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -520,7 +546,7 @@ narration: string
 /**
  * @maxItems 12
  */
-actions: []|[Action]|[Action, Action]|[Action, Action, Action]|[Action, Action, Action, Action]|[Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action, Action, Action, Action, Action]
+actions: Action[]
 }
 /**
  * Reveal elements, metric cards, gauges or charts. Connectors appear by themselves once both ends are visible.
@@ -534,7 +560,7 @@ type: "show"
  * @minItems 1
  * @maxItems 20
  */
-targets: [Id]|[Id, Id]|[Id, Id, Id]|[Id, Id, Id, Id]|[Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]
+targets: Id[]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -546,7 +572,7 @@ type: "hide"
  * @minItems 1
  * @maxItems 20
  */
-targets: [Id]|[Id, Id]|[Id, Id, Id]|[Id, Id, Id, Id]|[Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]
+targets: Id[]
 }
 /**
  * Draw attention to elements during this step only.
@@ -560,7 +586,7 @@ type: "highlight"
  * @minItems 1
  * @maxItems 20
  */
-targets: [Id]|[Id, Id]|[Id, Id, Id]|[Id, Id, Id, Id]|[Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]
+targets: Id[]
 effect?: ("outline" | "spotlight")
 }
 /**

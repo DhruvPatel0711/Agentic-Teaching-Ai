@@ -29,10 +29,10 @@ test('breadth-first search marks the current node, the queue and the visit order
   expect(screen.getByText(/Start at A/)).toBeInTheDocument()
   step()
   expect(screen.getByText(/Take A from the front/)).toBeInTheDocument()
-  expect(screen.getByText(/Visited in order: A$/)).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Visited in order' })).toHaveTextContent('A')
   step()
   expect(screen.getByText(/B is new: mark it/)).toBeInTheDocument()
-  expect(screen.getByText(/Queue: B/)).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Queue' })).toHaveTextContent('B')
   fireEvent.click(screen.getByRole('button', { name: /Back/ }))
   expect(screen.getByText(/Take A from the front/)).toBeInTheDocument()
 })
@@ -66,7 +66,7 @@ test('graphs have no automatic accessibility violations', async () => {
   for (const name of ['graph', 'dijkstra', 'tree'] as const) {
     const { container, unmount } = render(<Lab name={name} />)
     const r = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
-    expect(r.violations.map((v) => `${name} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    expect(r.violations.map((v) => `${name} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')} ${v.nodes[0]?.html.slice(0, 120)}`)).toEqual([])
     unmount()
   }
 })

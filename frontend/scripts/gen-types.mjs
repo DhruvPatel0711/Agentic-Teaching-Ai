@@ -13,6 +13,7 @@ export async function generate() {
     bannerComment:
       '/* Generated from scene.schema.json by scripts/gen-types.mjs. Do not edit; run npm run schema:types. */',
     unreachableDefinitions: true,
+    ignoreMinAndMaxItems: true,
     additionalProperties: false,
     format: false,
     style: { singleQuote: true, semi: false, printWidth: 100 },

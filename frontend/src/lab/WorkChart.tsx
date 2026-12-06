@@ -1,42 +1,7 @@
-import { ALGORITHMS, NAMES, WORK_SIZES, recursionTree, workByAlgorithm, type Algorithm, type Step } from '../engine/algorithms/sort'
+import { ALGORITHMS, NAMES, WORK_SIZES, workByAlgorithm, type Algorithm } from '../engine/algorithms/sort'
 
 const DASH = ['', '8 5', '2 5', '10 4 2 4', '3 3', '14 4']
 const COLOR = ['var(--accent)', 'var(--information)', 'var(--warning)', 'var(--critical)', 'var(--neutral)', 'var(--ink)']
-
-/** The calls that are open right now, and the tree of every call made so far (merge and quick sort). */
-export function CallPanels({ steps, index }: { steps: readonly Step[]; index: number }) {
-  const step = steps[Math.min(index, steps.length - 1)]
-  const tree = recursionTree(steps, index)
-  if (tree.nodes.length === 0) return null
-  return (
-    <div className="calls">
-      <section aria-label="Call stack">
-        <h3>Call stack</h3>
-        {step.stack.length === 0 ? (
-          <p className="hint">No call is open.</p>
-        ) : (
-          <ol className="stack">
-            {[...step.stack].reverse().map((c, i) => (
-              <li key={`${c}${i}`} className={i === 0 ? 'top' : ''}>
-                <code>{c}</code>{i === 0 ? ' ← running' : ''}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-      <section aria-label="Recursion tree">
-        <h3>Recursion tree so far</h3>
-        <ul className="rtree">
-          {tree.nodes.map((n) => (
-            <li key={n.path} style={{ paddingLeft: `${n.depth * 16}px` }} className={n.path === tree.active ? 'now' : ''} aria-current={n.path === tree.active ? 'step' : undefined}>
-              <code>{n.label}</code>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
-  )
-}
 
 /** How much work each algorithm does as lists grow. Computed by really running them. */
 export function WorkChart({ selected }: { selected: Algorithm }) {

@@ -81,7 +81,7 @@ test('quick sort marks the pivot and shows the call stack, the recursion tree an
   expect(screen.getByText(/as the pivot/)).toBeInTheDocument()
   expect(screen.getByText('◆ pivot')).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Call stack' })).toHaveTextContent('quickSort(0, 6)')
-  expect(screen.getByRole('region', { name: 'Recursion tree' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Recursion tree so far' })).toBeInTheDocument()
   expect(screen.getByRole('img', { name: /Work for lists of 4 to 32 items/ })).toBeInTheDocument()
 })
 

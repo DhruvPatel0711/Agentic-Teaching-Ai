@@ -8,11 +8,96 @@
       "Compare how much work different algorithms do on the same list"
     ]
   },
-  "variables": [],
+  "variables": [
+    {
+      "id": "cmp",
+      "type": "integer",
+      "initialValue": 0,
+      "role": "output",
+      "description": "Comparisons made so far."
+    },
+    {
+      "id": "mv",
+      "type": "integer",
+      "initialValue": 0,
+      "role": "output",
+      "description": "Times a value was moved or swapped."
+    }
+  ],
   "elements": [],
+  "trace": {
+    "kind": "sort",
+    "algorithm": "bubble",
+    "values": [
+      5,
+      3,
+      8,
+      1,
+      9,
+      2,
+      7
+    ],
+    "outputs": {
+      "comparisons": "cmp",
+      "moves": "mv"
+    }
+  },
   "overlays": {
-    "sorts": [
-      { "id": "demo", "title": "Sorting a short list", "algorithm": "bubble", "values": [5, 3, 8, 1, 9, 2, 7] }
+    "arrays": [
+      {
+        "id": "list",
+        "title": "Sorting a short list"
+      }
+    ],
+    "workCharts": [
+      {
+        "id": "work",
+        "title": "Work as the list grows"
+      }
+    ],
+    "lists": [
+      {
+        "id": "calls",
+        "title": "Call stack",
+        "list": "calls"
+      },
+      {
+        "id": "tree",
+        "title": "Recursion tree so far",
+        "list": "tree"
+      }
+    ],
+    "codes": [
+      {
+        "id": "code",
+        "title": "Pseudocode"
+      }
+    ],
+    "metricCards": [
+      {
+        "id": "mCmp",
+        "label": "Comparisons",
+        "variableRef": "cmp",
+        "format": "integer"
+      },
+      {
+        "id": "mMv",
+        "label": "Moves",
+        "variableRef": "mv",
+        "format": "integer"
+      }
+    ],
+    "controls": [
+      {
+        "id": "kAlg",
+        "kind": "algorithm",
+        "label": "Algorithm"
+      },
+      {
+        "id": "kVals",
+        "kind": "values",
+        "label": "List to sort"
+      }
     ]
   }
 }

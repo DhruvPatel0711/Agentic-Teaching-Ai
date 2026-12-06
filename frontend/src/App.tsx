@@ -5,7 +5,7 @@ import { useChat } from './chat/useChat'
 import { Activity } from './chat/Activity'
 import { MicButton } from './chat/MicButton'
 import { ReadAloud } from './chat/ReadAloud'
-import { LabBody } from './lab/Lab'
+import { SceneBody } from './lab/SceneBody'
 import { Materials } from './materials/Materials'
 import { PassageViewer } from './materials/PassageViewer'
 
@@ -65,7 +65,7 @@ export default function App() {
               ) : (
                 <p>{m.content}</p>
               )}
-              {m.lesson && <LabBody resumeKey={`lesson-step:${m.id}`} scene={m.lesson} pointAt={m === lastLesson ? chat.pointer : null} />}
+              {m.lesson && <SceneBody resumeKey={`lesson-step:${m.id}`} scene={m.lesson} pointAt={m === lastLesson ? chat.pointer : null} />}
               {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
               {m.role === 'assistant' && m.id !== 'streaming' && <ReadAloud text={m.content} />}
               {m.role === 'assistant' && !m.lesson && m.id !== 'streaming' && (

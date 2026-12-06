@@ -6,12 +6,16 @@
   },
   "variables": [],
   "elements": [],
+  "trace": {
+    "kind": "graph",
+    "algorithm": "bfs",
+    "graph": "g"
+  },
   "overlays": {
     "graphs": [
       {
         "id": "g",
         "title": "Finding every place reachable from A",
-        "algorithm": "bfs",
         "start": "A",
         "nodes": [
           {
@@ -81,6 +85,31 @@
             "to": "F"
           }
         ]
+      }
+    ],
+    "lists": [
+      {
+        "id": "q",
+        "title": "Queue",
+        "list": "queue"
+      },
+      {
+        "id": "v",
+        "title": "Visited in order",
+        "list": "visited"
+      }
+    ],
+    "codes": [
+      {
+        "id": "code",
+        "title": "Pseudocode"
+      }
+    ],
+    "controls": [
+      {
+        "id": "kAlg",
+        "kind": "algorithm",
+        "label": "Algorithm"
       }
     ]
   }

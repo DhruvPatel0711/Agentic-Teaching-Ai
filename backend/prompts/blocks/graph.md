@@ -1,0 +1,4 @@
+Block graph (a graph or tree algorithm, really run)
+- `trace`: `{"kind": "graph", "algorithm": <bfs|dfs|dijkstra|preorder|inorder|postorder>, "graph": <id of the graph panel>}`.
+- `overlays.graphs`: one panel with `start`, `nodes` (5 to 8, each `id`, a short `label`, and `x`, `y` from 0 to 10; spread them over the whole range so lines do not cross nodes) and `edges` (`from`, `to`, tried in the order listed). Dijkstra: every edge has a positive `weight` and the shortest route is not the one with fewest edges. Search: `start` reaches every node. Tree walks: `directed` true, `start` is the root, every edge has `side` "left" or "right" (at most one of each per node), a search tree with root at the top (y 0.5).
+- `overlays.lists`: bfs `queue` and `visited`; dfs `calls` and `visited`; dijkstra `waiting` and `visited`; tree walks `calls` and `visited`. `overlays.codes`: one item. `overlays.controls`: `{"kind": "algorithm"}` lets the learner switch algorithm.

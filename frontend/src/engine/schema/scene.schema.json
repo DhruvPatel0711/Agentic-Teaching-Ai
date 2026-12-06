@@ -143,18 +143,39 @@
             "$ref": "#/$defs/valueTable"
           }
         },
-        "sorts": {
+        "graphs": {
           "type": "array",
           "maxItems": 2,
           "items": {
-            "$ref": "#/$defs/sortDemo"
+            "$ref": "#/$defs/graphPanel"
           }
         },
-        "graphs": {
+        "arrays": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/arrayPanel"
+          }
+        },
+        "lists": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/listPanel"
+          }
+        },
+        "codes": {
           "type": "array",
           "maxItems": 1,
           "items": {
-            "$ref": "#/$defs/graphDemo"
+            "$ref": "#/$defs/codePanel"
+          }
+        },
+        "workCharts": {
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "$ref": "#/$defs/workChartPanel"
           }
         }
       }
@@ -168,6 +189,67 @@
     },
     "timeline": {
       "$ref": "#/$defs/timeline"
+    },
+    "trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "algorithm"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "sort",
+            "graph"
+          ],
+          "description": "sort: a sorting algorithm on a list of numbers. graph: a search, shortest path or tree walk on a graph panel."
+        },
+        "algorithm": {
+          "enum": [
+            "bubble",
+            "selection",
+            "insertion",
+            "merge",
+            "quick",
+            "heap",
+            "bfs",
+            "dfs",
+            "dijkstra",
+            "preorder",
+            "inorder",
+            "postorder"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "description": "For sort: the starting list. The learner can change it."
+        },
+        "graph": {
+          "$ref": "#/$defs/id",
+          "description": "For graph: the id of the graph panel to run on."
+        },
+        "outputs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "comparisons": {
+              "$ref": "#/$defs/id"
+            },
+            "moves": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "description": "Output variables that receive the running counts, so cards and gauges can show them."
+        }
+      }
     }
   },
   "$defs": {
@@ -767,7 +849,9 @@
             "number",
             "toggle",
             "action",
-            "scenario"
+            "scenario",
+            "algorithm",
+            "values"
           ]
         },
         "label": {
@@ -1170,47 +1254,6 @@
         }
       }
     },
-    "sortDemo": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "title",
-        "algorithm",
-        "values"
-      ],
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "algorithm": {
-          "enum": [
-            "bubble",
-            "selection",
-            "insertion",
-            "merge",
-            "quick",
-            "heap"
-          ]
-        },
-        "values": {
-          "type": "array",
-          "minItems": 2,
-          "maxItems": 16,
-          "items": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 99
-          },
-          "description": "The starting list. The learner can change it."
-        }
-      }
-    },
     "graphNode": {
       "type": "object",
       "additionalProperties": false,
@@ -1270,13 +1313,12 @@
         }
       }
     },
-    "graphDemo": {
+    "graphPanel": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "id",
         "title",
-        "algorithm",
         "start",
         "nodes",
         "edges"
@@ -1290,23 +1332,13 @@
           "minLength": 1,
           "maxLength": 80
         },
-        "algorithm": {
-          "enum": [
-            "bfs",
-            "dfs",
-            "dijkstra",
-            "preorder",
-            "inorder",
-            "postorder"
-          ]
-        },
         "directed": {
           "type": "boolean",
           "default": false
         },
         "start": {
           "$ref": "#/$defs/id",
-          "description": "The node the algorithm starts from (the root of a tree)."
+          "description": "The node a search starts from, or the root of a tree."
         },
         "nodes": {
           "type": "array",
@@ -1325,6 +1357,92 @@
           }
         }
       }
+    },
+    "arrayPanel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "description": "A row of cells that shows the array of a trace model: values, which are being compared or moved, which are final."
+    },
+    "listPanel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "list"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "list": {
+          "enum": [
+            "queue",
+            "waiting",
+            "calls",
+            "tree",
+            "visited"
+          ],
+          "description": "Which list of the trace model to show: queue or waiting (what comes next), calls (the call stack), tree (the recursion tree so far), visited (visit or output order)."
+        }
+      }
+    },
+    "codePanel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "description": "The pseudocode of the trace model with the running line marked."
+    },
+    "workChartPanel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "description": "How much work each sorting algorithm needs as the list grows."
     }
   }
 }

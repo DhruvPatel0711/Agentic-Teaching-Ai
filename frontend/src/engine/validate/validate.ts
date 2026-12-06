@@ -5,6 +5,7 @@
 import Ajv2020 from 'ajv/dist/2020'
 import type { ErrorObject } from 'ajv'
 import { CONSTANTS, dependencies, ExprError, parse } from '../expr/expr'
+import { listsFor } from '../trace/trace'
 import schema from '../schema/scene.schema.json'
 import type { Scene, Variable } from '../schema/types.generated'
 
@@ -72,6 +73,9 @@ function schemaIssue(e: ErrorObject): ValidationIssue {
   return { code: 'SCHEMA', severity: 'error', message, path: where, suggestion }
 }
 
+const SORTS = ['bubble', 'selection', 'insertion', 'merge', 'quick', 'heap']
+const TREE_WALKS = ['preorder', 'inorder', 'postorder']
+
 export function validateScene(input: unknown): ValidationResult {
   let data = input
   if (typeof input === 'string') {
@@ -130,7 +134,7 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
   scene.elements.forEach((e, i) => claim(e.id, `elements[${i}].id`))
   scene.relations?.forEach((r, i) => claim(r.id, `relations[${i}].id`))
   const o = scene.overlays ?? {}
-  for (const key of ['labels', 'statuses', 'metricCards', 'gauges', 'charts', 'controls', 'plots', 'equations', 'tables', 'sorts', 'graphs'] as const) {
+  for (const key of ['labels', 'statuses', 'metricCards', 'gauges', 'charts', 'controls', 'plots', 'equations', 'tables', 'arrays', 'graphs', 'lists', 'codes', 'workCharts'] as const) {
     o[key]?.forEach((x, i) => claim(x.id, `overlays.${key}[${i}].id`))
   }
   o.plots?.forEach((pl, i) => {
@@ -217,7 +221,7 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
     if (!curveIds.has(t.curve)) err('UNKNOWN_TARGET', `overlays.tables[${i}].curve`, `Table "${t.id}" uses curve "${t.curve}", which no plot defines.`, `Use one of: ${[...curveIds].join(', ') || '(no curves yet)'}.`, t.curve)
   })
 
-  // --- algorithms: graphs and trees ----------------------------------------------------------
+  // --- algorithms: the trace model and the panels that show it ---------------------------------
   o.graphs?.forEach((g, i) => {
     const base = `overlays.graphs[${i}]`
     const ids = new Set<string>()
@@ -233,17 +237,53 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
       node(e.from, `${base}.edges[${j}].from`)
       node(e.to, `${base}.edges[${j}].to`)
       if (e.from === e.to) err('UNKNOWN_TARGET', `${base}.edges[${j}]`, `An edge starts and ends at "${e.from}".`, 'Connect two different nodes.', e.from)
-      if (g.algorithm === 'dijkstra' && e.weight === undefined) err('BAD_RANGE', `${base}.edges[${j}].weight`, `Dijkstra needs a weight on every edge.`, 'Add "weight": a positive number.')
+      if (scene.trace?.graph === g.id && scene.trace.algorithm === 'dijkstra' && e.weight === undefined) err('BAD_RANGE', `${base}.edges[${j}].weight`, `Dijkstra needs a weight on every edge.`, 'Add "weight": a positive number.')
     })
-    if (['preorder', 'inorder', 'postorder'].includes(g.algorithm)) {
-      const seen = new Map<string, number>()
+    if (scene.trace?.graph === g.id && TREE_WALKS.includes(scene.trace.algorithm)) {
+      const seen = new Set<string>()
       g.edges.forEach((e, j) => {
         if (!e.side) err('BAD_RANGE', `${base}.edges[${j}].side`, `A tree edge needs "side": "left" or "right".`, 'Say which child it leads to.')
         const key = `${e.from}:${e.side}`
         if (e.side && seen.has(key)) err('DUPLICATE_ID', `${base}.edges[${j}]`, `Node "${e.from}" has two ${e.side} children.`, 'A binary tree node has at most one left and one right child.', e.from)
-        seen.set(key, j)
+        seen.add(key)
       })
     }
+  })
+  const tr = scene.trace
+  if (tr) {
+    const sorting = SORTS.includes(tr.algorithm)
+    if (tr.kind === 'sort' && !sorting) err('BAD_SIM_BINDING', 'trace.algorithm', `"${tr.algorithm}" is not a sorting algorithm.`, `Use one of: ${SORTS.join(', ')}.`)
+    if (tr.kind === 'graph' && sorting) err('BAD_SIM_BINDING', 'trace.algorithm', `"${tr.algorithm}" is a sorting algorithm, but the trace kind is graph.`, 'Use bfs, dfs, dijkstra, preorder, inorder or postorder.')
+    if (tr.kind === 'sort' && !tr.values) err('BAD_SIM_BINDING', 'trace.values', 'A sort trace needs "values".', 'Add 2 to 16 whole numbers.')
+    if (tr.kind === 'graph') {
+      if (!tr.graph) err('BAD_SIM_BINDING', 'trace.graph', 'A graph trace needs "graph".', 'Name the id of a graph panel in overlays.graphs.')
+      else if (!o.graphs?.some((g) => g.id === tr.graph)) err('UNKNOWN_TARGET', 'trace.graph', `No graph panel "${tr.graph}".`, `Use one of: ${(o.graphs ?? []).map((g) => g.id).join(', ') || '(add overlays.graphs)'}.`, tr.graph)
+    }
+    for (const [name, ref] of Object.entries(tr.outputs ?? {})) {
+      needVar(ref, `trace.outputs.${name}`)
+      const v = vars.get(ref)
+      if (v && roleOf(v) !== 'output') err('BAD_SIM_BINDING', `trace.outputs.${name}`, `"${ref}" has role "${roleOf(v)}" but trace outputs must be output variables.`, `Change the role of "${ref}" to "output".`, ref)
+    }
+  }
+  const needTrace = (items: { id: string }[] | undefined, key: string, wants: (t: NonNullable<Scene['trace']>) => boolean, why: string) =>
+    items?.forEach((x, i) => {
+      if (!tr) err('BAD_SIM_BINDING', `overlays.${key}[${i}]`, `Panel "${x.id}" shows a trace model, but the scene has no "trace".`, 'Add "trace".', x.id)
+      else if (!wants(tr)) err('BAD_SIM_BINDING', `overlays.${key}[${i}]`, `Panel "${x.id}" ${why}.`, 'Remove it, or change the trace.', x.id)
+    })
+  needTrace(o.arrays, 'arrays', (t) => t.kind === 'sort', 'needs a sorting trace')
+  needTrace(o.workCharts, 'workCharts', (t) => t.kind === 'sort', 'compares sorting algorithms')
+  needTrace(o.codes, 'codes', () => true, '')
+  o.graphs?.forEach((g, i) => { if (tr && tr.graph !== g.id && tr.kind === 'graph') err('BAD_SIM_BINDING', `overlays.graphs[${i}]`, `The trace runs on "${tr.graph}", not on "${g.id}".`, 'Have one graph panel, the one the trace names.', g.id) })
+  o.lists?.forEach((l, i) => {
+    const t = tr
+    if (!t) return err('BAD_SIM_BINDING', `overlays.lists[${i}]`, `List "${l.id}" shows a trace model, but the scene has no "trace".`, 'Add "trace".', l.id)
+    if (o.controls?.some((c) => c.kind === 'algorithm')) {
+      // the learner can switch algorithm, so any list of this family is fine; the panel stays hidden while the algorithm has no such list
+      const family = t.kind === 'sort' ? ['calls', 'tree'] : ['queue', 'waiting', 'calls', 'visited']
+      if (!family.includes(l.list)) err('BAD_SIM_BINDING', `overlays.lists[${i}].list`, `The "${l.list}" list does not exist for ${t.kind === 'sort' ? 'sorting' : 'graph'} algorithms.`, `Use one of: ${family.join(', ')}.`, l.id)
+      return
+    }
+    if (!listsFor(t.algorithm).includes(l.list)) err('BAD_SIM_BINDING', `overlays.lists[${i}].list`, `The "${l.list}" list does not exist for ${t.algorithm}.`, `${t.algorithm} has: ${listsFor(t.algorithm).join(', ') || 'no lists'}.`, l.id)
   })
 
   function checkThresholds(list: { upTo: number }[], path: string) {
@@ -321,7 +361,7 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
     }
   }
   scene.variables.forEach((v, i) => {
-    if (roleOf(v) === 'output' && !Object.values(sim?.outputs ?? {}).includes(v.id)) err('ROLE_MISMATCH', `variables[${i}].role`, `Output variable "${v.id}" is not produced by the simulation.`, 'Map it in simulation.outputs, or change its role.', v.id)
+    if (roleOf(v) === 'output' && !Object.values(sim?.outputs ?? {}).includes(v.id) && !Object.values(scene.trace?.outputs ?? {}).includes(v.id)) err('ROLE_MISMATCH', `variables[${i}].role`, `Output variable "${v.id}" is not produced by the simulation or the trace.`, 'Map it in simulation.outputs or trace.outputs, or change its role.', v.id)
   })
 
   // --- controls and scenarios ---------------------------------------------------------------
@@ -330,6 +370,9 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
     if (c.kind === 'action') {
       if (!c.action) err('BAD_CONTROL', path, `Action control "${c.id}" needs "action".`, 'Use start, pause, step or reset.', c.id)
       if (!sim) err('BAD_CONTROL', path, `Control "${c.id}" controls a simulation, but the scene has none.`, 'Add a "simulation".', c.id)
+    } else if (c.kind === 'algorithm' || c.kind === 'values') {
+      if (!scene.trace) err('BAD_CONTROL', path, `Control "${c.id}" changes the trace, but the scene has none.`, 'Add "trace".', c.id)
+      else if (c.kind === 'values' && scene.trace.kind !== 'sort') err('BAD_CONTROL', path, `Control "${c.id}" edits the list to sort, but the trace is not a sort.`, 'Remove it.', c.id)
     } else if (c.kind === 'scenario') {
       if (!scene.scenarios?.length) err('BAD_CONTROL', path, `Scenario control "${c.id}" needs scenarios.`, 'Add "scenarios".', c.id)
     } else {
@@ -362,7 +405,9 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
   if (scene.timeline) {
     const elementIds = new Set(scene.elements.map((e) => e.id))
     const relationIds = new Set((scene.relations ?? []).map((r) => r.id))
-    const panelIds = new Set([...(o.metricCards ?? []), ...(o.gauges ?? []), ...(o.charts ?? [])].map((x) => x.id))
+    const panelIds = new Set<string>(
+      [o.metricCards, o.gauges, o.charts, o.plots, o.equations, o.tables, o.arrays, o.graphs, o.lists, o.codes, o.workCharts].flatMap((list) => (list ?? []).map((x) => x.id)),
+    )
     const everShown = new Set<string>()
     const stepIds = new Set<string>()
     scene.timeline.steps.forEach((step, i) => {

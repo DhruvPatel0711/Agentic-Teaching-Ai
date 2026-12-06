@@ -79,10 +79,10 @@ export class LessonPlayer {
 
   readonly scene: Scene
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, store?: VariableStore) {
     this.scene = scene
     if (!scene.timeline) throw new Error('This scene has no lesson steps.')
-    this.store = new VariableStore(scene.variables)
+    this.store = store ?? new VariableStore(scene.variables)
     // what a variable goes back to when no step has set it yet
     this.settable = {}
     for (const step of scene.timeline.steps) {

@@ -1,23 +1,30 @@
-"""Topic -> a checked lesson scene: write, check, repair once; else give up (caller uses text)."""
+"""Question -> a checked scene built from blocks.
+
+Planner picks the blocks, Visualizer writes the scene from a schema and rules cut to those
+blocks, the checker validates it, one repair fixes what it reported, and (for narrated scenes)
+a Critic reads the teaching. If nothing valid comes out the caller explains in words.
+"""
 
 import json
 from dataclasses import dataclass, field
+from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.lessons.schema import dsa_schema, lesson_schema, math_schema
+from app.lessons.blocks import BLOCKS, compose_prompt, compose_schema, normalize
 from app.llm import Route, complete_structured
 from app.prompts import load_prompt
 from app.scenes import ValidationIssue, validate_scene
 
 MAX_REPAIRS = 1
 MIN_STEPS = 3
-KINDS = {
-    "lesson": ("lesson_scene", lesson_schema),
-    "math": ("math_scene", math_schema),
-    "dsa": ("dsa_scene", dsa_schema),
-}
+
+
+class Plan(BaseModel):
+    blocks: list[Literal["stage", "steps", "plot", "array", "graph"]] = Field(max_length=3)
+    title: str = Field(max_length=80)
+    idea: str = Field(max_length=300)
 
 
 class Critique(BaseModel):
@@ -32,6 +39,23 @@ class LessonResult:
     issues: list[ValidationIssue] = field(default_factory=list)  # left over from the last attempt
     route: Route | None = None
     critic_notes: list[str] = field(default_factory=list)  # problems the critic raised
+    blocks: list[str] = field(default_factory=list)  # what the Planner chose
+
+
+async def plan_visual(topic: str) -> Plan:
+    text, digest = load_prompt("compose_plan")
+    try:
+        plan, _, _ = await complete_structured(
+            "lesson_plan",
+            [SystemMessage(text), HumanMessage(f"Topic: {topic}")],
+            Plan,
+            prompt_name="compose_plan",
+            prompt_hash=digest,
+            agent="planner",
+        )
+        return plan
+    except RuntimeError:  # no plan is better than no answer: a narrated diagram suits most topics
+        return Plan(blocks=["stage", "steps"], title=topic[:60], idea=topic)
 
 
 async def _critique(scene: dict) -> list[str]:
@@ -58,42 +82,56 @@ def _issue_text(issues: list[ValidationIssue]) -> str:
     )
 
 
-async def generate_scene(topic: str, kind: str = "lesson") -> LessonResult:
-    """kind lesson: a stepped, narrated lesson. kind math: an interactive function explorer."""
-    prompt, make_schema = KINDS[kind]
-    system, system_hash = load_prompt(prompt)
+def missing_for(blocks: list[str], scene: dict) -> str | None:
+    """What a scene of these blocks must contain that the schema alone cannot demand."""
+    o = scene.get("overlays") or {}
+    if "steps" in blocks and len((scene.get("timeline") or {}).get("steps", [])) < MIN_STEPS:
+        return "The scene has too few steps. Write 4 to 7 steps."
+    if "plot" in blocks and not (o.get("plots") and o.get("controls")):
+        return "A plot block needs at least one plot and one slider in overlays."
+    if "array" in blocks and not (scene.get("trace", {}).get("kind") == "sort" and o.get("arrays")):
+        return "An array block needs a sort trace and an overlays.arrays panel."
+    if "graph" in blocks and not (
+        scene.get("trace", {}).get("kind") == "graph" and o.get("graphs")
+    ):
+        return "A graph block needs a graph trace and an overlays.graphs panel."
+    if "stage" in blocks and not scene.get("elements"):
+        return "A stage block needs elements."
+    return None
+
+
+async def generate_visual(topic: str, plan: Plan | None = None) -> LessonResult:
+    plan = plan or await plan_visual(topic)
+    blocks = normalize(list(plan.blocks))
+    system = compose_prompt(blocks)
     repair, repair_hash = load_prompt("lesson_repair")
-    messages: list = [SystemMessage(system), HumanMessage(f"Topic: {topic}")]
-    result = LessonResult(scene=None)
+    messages: list = [
+        SystemMessage(system),
+        HumanMessage(
+            f"Topic: {topic}\nTitle: {plan.title}\nWhat the learner should understand: {plan.idea}"
+        ),
+    ]
+    result = LessonResult(scene=None, blocks=blocks)
     for attempt in range(MAX_REPAIRS + 1):
         scene, route, _ = await complete_structured(
             "lesson_scene",
             messages,
-            lambda r: make_schema(r.provider),
-            prompt_name=prompt if attempt == 0 else "lesson_repair",
-            prompt_hash=system_hash if attempt == 0 else repair_hash,
+            lambda r: compose_schema(blocks, r.provider),
+            prompt_name="compose_scene" if attempt == 0 else "lesson_repair",
+            prompt_hash=None if attempt == 0 else repair_hash,
             agent="visualizer",
         )
         report = await validate_scene(scene)
         result.attempts, result.route, result.issues = attempt + 1, route, report.errors
         notes = _issue_text(report.errors) if not report.ok else ""
         if report.ok:
-            o = scene.get("overlays") or {}
-            steps = (
-                len(scene["timeline"]["steps"]) if kind == "lesson" else MIN_STEPS
-            )  # only lessons have steps
-            if kind == "dsa" and not (o.get("sorts") or o.get("graphs")):
-                notes = "- The scene needs overlays.sorts or overlays.graphs with one demo."
-                result.critic_notes = [notes]
-            elif kind == "math" and not (o.get("plots") and o.get("controls")):
-                notes = "- An explorer needs at least one plot and one slider in overlays."
-                result.critic_notes = [notes]
-            elif steps < MIN_STEPS:  # too thin to be a lesson
-                notes = f"- The lesson has only {steps} step(s). Write 4 to 7 steps."
+            gap = missing_for(blocks, scene)
+            if gap:
+                notes = f"- {gap}"
                 result.critic_notes = [notes]
             else:
                 result.scene = scene  # valid; accept it unless the critic finds a fixable problem
-                if attempt < MAX_REPAIRS and kind == "lesson":  # the critic reads narration
+                if attempt < MAX_REPAIRS and "steps" in blocks:  # the critic reads narration
                     problems = await _critique(scene)
                     notes = "\n".join(f"- {p}" for p in problems)
                     result.critic_notes = problems
@@ -107,4 +145,10 @@ async def generate_scene(topic: str, kind: str = "lesson") -> LessonResult:
 
 
 async def generate_lesson(topic: str) -> LessonResult:
-    return await generate_scene(topic, "lesson")
+    """A narrated diagram, without asking the Planner (kept for simple callers and tests)."""
+    return await generate_visual(
+        topic, Plan(blocks=["stage", "steps"], title=topic[:60], idea=topic)
+    )
+
+
+__all__ = ["BLOCKS", "LessonResult", "Plan", "generate_lesson", "generate_visual", "plan_visual"]

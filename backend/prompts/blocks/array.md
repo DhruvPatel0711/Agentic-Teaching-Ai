@@ -1,0 +1,4 @@
+Block array (a sorting algorithm, really run)
+- `trace`: `{"kind": "sort", "algorithm": <bubble|selection|insertion|merge|quick|heap>, "values": [6 to 9 whole numbers 1..99], "outputs": {"comparisons": "cmp", "moves": "mv"}}`. Choose the algorithm from the topic. Make `values` mixed up: no equal neighbours, not already sorted, not exactly reversed unless the topic asks for a worst or best case.
+- Declare the two output variables (`role: "output"`, type integer, `initialValue` 0) and show them as `metricCards` (Comparisons, Moves).
+- `overlays.arrays`: one item. `overlays.codes`: one item (the pseudocode with the running line). For merge or quick sort add `overlays.lists` with `list` "calls" and "tree". To compare algorithms add `overlays.workCharts` (one item). `overlays.controls`: `{"kind": "algorithm"}` and `{"kind": "values"}` let the learner switch algorithm and change the list.

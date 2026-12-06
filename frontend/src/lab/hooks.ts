@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { LessonPlayer, PlayerState } from '../engine/lesson/lesson'
 import type { SimulationRunner, RunnerState } from '../engine/simulation/runner'
+import type { TracePlayer, TraceState } from '../engine/trace/trace'
 import type { Value, VariableStore } from '../engine/variables/store'
 
 /** One variable's current value. Re-renders only when that variable changes. */
@@ -33,15 +34,20 @@ export function useRunnerState(runner: SimulationRunner): RunnerState {
   )
 }
 
-export function usePlayerState(player: LessonPlayer): PlayerState {
-  return useSyncExternalStore(
-    (fn) => player.subscribe(fn),
-    () => player.getState(),
-  )
+const nothing = () => () => {}
+
+/** The lesson's state, or null when the scene has no lesson steps. */
+export function usePlayerState(player: LessonPlayer | null): PlayerState | null {
+  return useSyncExternalStore(player ? (fn) => player.subscribe(fn) : nothing, () => player?.getState() ?? null)
 }
 
-/** Drives the simulation clock from the browser's animation frames. */
-export function useAnimationLoop(runner: SimulationRunner): void {
+/** The trace model's state, or null when the scene has none. */
+export function useTraceState(player: TracePlayer | null): TraceState | null {
+  return useSyncExternalStore(player ? (fn) => player.subscribe(fn) : nothing, () => player?.getState() ?? null)
+}
+
+/** Drives a clock (the simulation, or a trace player) from the browser's animation frames. */
+export function useAnimationLoop(runner: { tick(realSeconds: number): void }): void {
   useEffect(() => {
     let last = performance.now()
     let frame = 0

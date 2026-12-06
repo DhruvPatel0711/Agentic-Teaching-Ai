@@ -114,12 +114,12 @@ test('a part of the drawing can be selected with the keyboard and explained', ()
 })
 
 test('a lesson reopens at the step the learner had reached', async () => {
-  const { LessonBody } = await import('./Lesson')
+  const { SceneBody } = await import('./SceneBody')
   const scene = (await import('../fixtures/scenes/dns-lesson.json')).default as never
-  const first = render(<LessonBody scene={scene} resumeKey="t-resume" />)
+  const first = render(<SceneBody scene={scene} resumeKey="t-resume" />)
   fireEvent.click(screen.getByRole('button', { name: 'Go to step 4' }))
   first.unmount()
-  render(<LessonBody scene={scene} resumeKey="t-resume" />)
+  render(<SceneBody scene={scene} resumeKey="t-resume" />)
   expect(screen.getByText(stepText(4))).toBeInTheDocument()
   localStorage.removeItem('t-resume')
 })

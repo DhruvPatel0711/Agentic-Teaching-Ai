@@ -51,6 +51,7 @@ ROUTES: dict[str, list[Route]] = {
     "rag_grade": _HELPER,
     "lesson_scene": _BIG,
     "lesson_critic": _HELPER,
+    "lesson_plan": _HELPER,
 }
 
 

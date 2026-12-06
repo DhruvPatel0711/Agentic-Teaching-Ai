@@ -6,6 +6,7 @@ import quadratic from '../fixtures/scenes/quadratic-explorer.json'
 import graphBfs from '../fixtures/scenes/graph-bfs.json'
 import graphDijkstra from '../fixtures/scenes/graph-dijkstra.json'
 import treeInorder from '../fixtures/scenes/tree-inorder.json'
+import sortingCost from '../fixtures/scenes/sorting-cost-lesson.json'
 import queueing from '../fixtures/scenes/queueing-poc.json'
 
 // The scenes the lab can show, and the address for each.
@@ -18,6 +19,7 @@ export const LAB_SCENES = {
   graph: { label: 'Graph search', scene: graphBfs, href: '#/lab/graph' },
   dijkstra: { label: 'Shortest path', scene: graphDijkstra, href: '#/lab/dijkstra' },
   tree: { label: 'Tree walk', scene: treeInorder, href: '#/lab/tree' },
+  mixed: { label: 'Mixed: lesson + sort + plot', scene: sortingCost, href: '#/lab/mixed' },
   latency: { label: 'Latency lesson', scene: latencyLesson, href: '#/lab/latency' },
 } as const
 

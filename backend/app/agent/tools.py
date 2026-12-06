@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.agent import assessor
 from app.agent.state import TutorState
-from app.lessons.generate import generate_lesson, generate_scene
+from app.lessons.generate import generate_visual
 from app.rag.answer import retrieve
 from app.rag.parse import parse_url
 
@@ -36,23 +36,13 @@ class GradeAnswerArgs(BaseModel):
     answer: str = Field(description="The learner's answer, copied as they wrote it")
 
 
-class CreateLessonArgs(BaseModel):
-    topic: str = Field(description="The one idea to teach, e.g. 'how a TCP handshake works'")
-
-
 class HighlightArgs(BaseModel):
     ids: list[str] = Field(description="Element ids from the lesson's element list")
 
 
-class CreateExplorerArgs(BaseModel):
+class CreateVisualArgs(BaseModel):
     topic: str = Field(
-        description="The function or formula to explore, e.g. 'quadratic functions' or 'sine waves'"
-    )
-
-
-class CreateAlgorithmArgs(BaseModel):
-    topic: str = Field(
-        description="The algorithm to show, e.g. 'merge sort', 'breadth-first search' or 'Dijkstra'"
+        description="What to show, in the learner's words, e.g. 'how DNS works' or 'merge sort'"
     )
 
 
@@ -89,29 +79,6 @@ PROFILE = _tool(
     "Look up what is known about the learner (level, goals, past mistakes).",
     NoArgs,
 )
-LESSON = _tool(
-    "create_lesson",
-    "Build a short animated, narrated step-by-step lesson that the learner plays below your "
-    "reply. Use it only when the learner asks to see or be shown something, or accepts your "
-    "offer. Good for processes and systems (how X works); not for definitions or opinions.",
-    CreateLessonArgs,
-)
-EXPLORER = _tool(
-    "create_explorer",
-    "Build an interactive graph with sliders, a live equation and a value table, for a "
-    "mathematical function or formula (quadratics, sine waves, exponentials, lines). Use it when "
-    "the learner wants to see, play with or explore how a function changes with its numbers.",
-    CreateExplorerArgs,
-)
-ALGORITHM = _tool(
-    "create_algorithm_demo",
-    "Build a step-by-step visualiser of an algorithm: sorting (bubble, selection, insertion, "
-    "merge, quick, heap), graph search (breadth-first, depth-first), shortest paths (Dijkstra) "
-    "or binary tree traversal (pre-, in-, post-order). Shows each step, the pseudocode line "
-    "running, the stack or queue, and predictions. Use it when the learner wants to see or "
-    "watch how such an algorithm works.",
-    CreateAlgorithmArgs,
-)
 HIGHLIGHT = _tool(
     "highlight_in_lesson",
     "Point at parts of the animated lesson already shown to the learner (outline them on "
@@ -119,7 +86,15 @@ HIGHLIGHT = _tool(
     "are valid.",
     HighlightArgs,
 )
-ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, LESSON, EXPLORER, ALGORITHM, HIGHLIGHT]
+VISUAL = _tool(
+    "create_visual",
+    "Build an interactive visual for the learner, composed from blocks: a narrated diagram of a "
+    "system or process, a graph of a function with sliders, a sorting algorithm run step by "
+    "step, a graph or tree algorithm run step by step, or a mix. Use it when the learner asks to "
+    "see, watch, be shown, graph, play with or step through something, or accepts your offer.",
+    CreateVisualArgs,
+)
+ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, VISUAL, HIGHLIGHT]
 
 
 @dataclass
@@ -159,9 +134,7 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "start_quiz": _start_quiz,
         "grade_answer": _grade_answer,
         "get_learner_profile": _get_profile,
-        "create_lesson": _create_lesson,
-        "create_explorer": _create_explorer,
-        "create_algorithm_demo": _create_algorithm_demo,
+        "create_visual": _create_visual,
         "highlight_in_lesson": _highlight,
     }
     handler = handlers.get(name)
@@ -290,32 +263,6 @@ async def _get_profile(args: dict, ctx: ToolContext) -> ToolOutcome:
     return ToolOutcome("No learner profile exists yet. Teach at a general level and adapt.")
 
 
-async def _create_lesson(args: dict, ctx: ToolContext) -> ToolOutcome:
-    topic = str(args.get("topic", "")).strip()
-    if not topic:
-        return ToolOutcome("create_lesson needs a topic.")
-    ctx.activity("tutor", f"Asked the Visualizer for a lesson on {topic}")
-    ctx.status("Drawing the lesson…")
-    result = await generate_lesson(topic)
-    if result.scene is None:
-        ctx.activity("visualizer", "Could not make a valid lesson; explaining in words instead")
-        return ToolOutcome(
-            "The lesson could not be built. Explain the topic clearly in words instead, and "
-            "do not mention a lesson player."
-        )
-    steps = len(result.scene["timeline"]["steps"])
-    fixed = " after one fix" if result.attempts > 1 else ""
-    ctx.activity("visualizer", f"Built a {steps}-step lesson{fixed}")
-    ctx.emit({"type": "lesson", "scene": result.scene})
-    elements = [{"id": e["id"], "label": e.get("label", e["id"])} for e in result.scene["elements"]]
-    return ToolOutcome(
-        f"A {steps}-step animated lesson on this topic now appears below your reply, with its "
-        "own narration. Introduce it in one or two sentences and invite the learner to step "
-        "through it. Do not repeat the steps.",
-        {"lesson_elements": elements},
-    )
-
-
 async def _highlight(args: dict, ctx: ToolContext) -> ToolOutcome:
     known = {e["id"]: e["label"] for e in ctx.state.get("lesson_elements") or []}
     ids = [i for i in args.get("ids", []) if i in known]
@@ -329,47 +276,31 @@ async def _highlight(args: dict, ctx: ToolContext) -> ToolOutcome:
     return ToolOutcome("Highlighted on the learner's screen. Now explain what they are looking at.")
 
 
-async def _create_explorer(args: dict, ctx: ToolContext) -> ToolOutcome:
+async def _create_visual(args: dict, ctx: ToolContext) -> ToolOutcome:
     topic = str(args.get("topic", "")).strip()
     if not topic:
-        return ToolOutcome("create_explorer needs a topic.")
-    ctx.activity("tutor", f"Asked the Visualizer for a graph explorer on {topic}")
-    ctx.status("Drawing the graph…")
-    result = await generate_scene(topic, "math")
+        return ToolOutcome("create_visual needs a topic.")
+    ctx.activity("tutor", f"Asked the Visualizer for a visual on {topic}")
+    ctx.status("Choosing what to draw…")
+    result = await generate_visual(topic)
+    names = " + ".join(result.blocks)
     if result.scene is None:
-        ctx.activity("visualizer", "Could not make a valid explorer; explaining in words instead")
+        ctx.activity(
+            "visualizer", f"Could not make a valid visual ({names}); explaining in words instead"
+        )
         return ToolOutcome(
-            "The explorer could not be built. Explain the topic in words with a worked example "
-            "instead, and do not mention an explorer."
+            "The visual could not be built. Explain the topic clearly in words, with a worked "
+            "example, and do not mention a visual."
         )
     fixed = " after one fix" if result.attempts > 1 else ""
-    ctx.activity("visualizer", f"Built an interactive graph{fixed}")
+    ctx.activity("visualizer", f"Built a visual from {names}{fixed}")
     ctx.emit({"type": "lesson", "scene": result.scene})
+    elements = [
+        {"id": e["id"], "label": e.get("label", e["id"])} for e in result.scene.get("elements", [])
+    ]
     return ToolOutcome(
-        "An interactive graph with sliders, the live equation and a table now appears below your "
-        "reply. Introduce it in one or two sentences and suggest one thing to try (for example "
-        "'drag the slider and watch the vertex'). Do not repeat what is on the screen."
-    )
-
-
-async def _create_algorithm_demo(args: dict, ctx: ToolContext) -> ToolOutcome:
-    topic = str(args.get("topic", "")).strip()
-    if not topic:
-        return ToolOutcome("create_algorithm_demo needs a topic.")
-    ctx.activity("tutor", f"Asked the Visualizer for an algorithm demo of {topic}")
-    ctx.status("Setting up the visualiser…")
-    result = await generate_scene(topic, "dsa")
-    if result.scene is None:
-        ctx.activity("visualizer", "Could not make a valid demo; explaining in words instead")
-        return ToolOutcome(
-            "The visualiser could not be built. Explain the algorithm in words with a short "
-            "traced example instead, and do not mention a visualiser."
-        )
-    ctx.activity("visualizer", "Built a sorting visualiser")
-    ctx.emit({"type": "lesson", "scene": result.scene})
-    return ToolOutcome(
-        "A step-by-step algorithm visualiser now appears below your reply: the learner can step "
-        "forward and back, run it, change the list, switch algorithm and make predictions. "
-        "Introduce it in one or two sentences and suggest one thing to try. "
-        "Do not repeat what is on screen."
+        "The visual now appears below your reply, with its own controls and narration if it has "
+        "steps. Introduce it in one or two sentences and suggest one thing to try. Do not "
+        "repeat what is on the screen.",
+        {"lesson_elements": elements},
     )

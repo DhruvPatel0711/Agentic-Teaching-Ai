@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "Why sorting gets expensive as lists grow",
+    "kit": "algorithms",
+    "objectives": [
+      "Watch a real sort work, then see how its cost grows",
+      "Compare the cost of two growth rates on one graph"
+    ]
+  },
+  "variables": [
+    {
+      "id": "cmp",
+      "type": "integer",
+      "initialValue": 0,
+      "role": "output",
+      "description": "Comparisons made so far."
+    },
+    {
+      "id": "mv",
+      "type": "integer",
+      "initialValue": 0,
+      "role": "output",
+      "description": "Moves made so far."
+    },
+    {
+      "id": "n",
+      "type": "integer",
+      "initialValue": 8,
+      "unit": "items",
+      "role": "input",
+      "constraints": {
+        "min": 2,
+        "max": 24,
+        "step": 1
+      },
+      "description": "How many items are in the list."
+    },
+    {
+      "id": "slow",
+      "type": "number",
+      "initialValue": 64,
+      "role": "derived",
+      "expression": "n^2",
+      "description": "Work for a method that grows with n squared."
+    },
+    {
+      "id": "fast",
+      "type": "number",
+      "initialValue": 24,
+      "role": "derived",
+      "expression": "n*ln(n)/ln(2)",
+      "description": "Work for a method that grows with n log n."
+    }
+  ],
+  "elements": [],
+  "trace": {
+    "kind": "sort",
+    "algorithm": "bubble",
+    "values": [
+      5,
+      3,
+      8,
+      1,
+      9,
+      2,
+      7
+    ],
+    "outputs": {
+      "comparisons": "cmp",
+      "moves": "mv"
+    }
+  },
+  "overlays": {
+    "arrays": [
+      {
+        "id": "list",
+        "title": "A short list"
+      }
+    ],
+    "codes": [
+      {
+        "id": "code",
+        "title": "Pseudocode"
+      }
+    ],
+    "metricCards": [
+      {
+        "id": "mCmp",
+        "label": "Comparisons",
+        "variableRef": "cmp",
+        "format": "integer"
+      },
+      {
+        "id": "mSlow",
+        "label": "Work, n squared",
+        "variableRef": "slow",
+        "format": "integer"
+      },
+      {
+        "id": "mFast",
+        "label": "Work, n log n",
+        "variableRef": "fast",
+        "format": "integer"
+      }
+    ],
+    "plots": [
+      {
+        "id": "growth",
+        "title": "Work against list size",
+        "xMin": 1,
+        "xMax": 24,
+        "yMin": 0,
+        "yMax": 600,
+        "curves": [
+          {
+            "id": "quad",
+            "label": "n squared",
+            "expression": "x^2"
+          },
+          {
+            "id": "nlog",
+            "label": "n log n",
+            "expression": "x*ln(x)/ln(2)"
+          }
+        ],
+        "points": [
+          {
+            "id": "here",
+            "label": "Your list",
+            "xRef": "n",
+            "curve": "quad"
+          }
+        ]
+      }
+    ],
+    "workCharts": [
+      {
+        "id": "real",
+        "title": "Measured work"
+      }
+    ],
+    "controls": [
+      {
+        "id": "kN",
+        "kind": "slider",
+        "label": "List size",
+        "variableRef": "n"
+      },
+      {
+        "id": "kAlg",
+        "kind": "algorithm",
+        "label": "Algorithm"
+      }
+    ]
+  },
+  "timeline": {
+    "steps": [
+      {
+        "id": "s1",
+        "title": "A real sort",
+        "narration": "Here is a short list and a real bubble sort. Press Step or Run below to watch each comparison and swap. The counters count the work.",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "list",
+              "code",
+              "mCmp"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "title": "Work adds up",
+        "narration": "Every comparison is work. With only seven items the total is small. What happens when the list is ten times longer?",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "mSlow",
+              "mFast"
+            ]
+          },
+          {
+            "type": "set",
+            "variable": "n",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "title": "Two ways to grow",
+        "narration": "Drag the point along the curve or move the list size. A method whose work grows with n squared explodes; one that grows with n log n stays far lower.",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "growth"
+            ]
+          },
+          {
+            "type": "set",
+            "variable": "n",
+            "value": 22
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "title": "Measured, not guessed",
+        "narration": "This chart is not a formula: every algorithm was really run on lists of each size. Bubble sort climbs fastest, merge and heap sort stay low.",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "real"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

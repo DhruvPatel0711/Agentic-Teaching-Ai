@@ -1,0 +1,154 @@
+"""The building blocks the Visualizer composes from.
+
+Each block names the parts of the scene format it uses. A scene is made of the blocks the
+Planner chose for the question; the schema shown to the model and the rules it reads are cut to
+exactly those blocks, which keeps requests small and stops the model from reaching for things
+the question does not need. The real checker still validates the result against the full schema.
+"""
+
+import copy
+import json
+from dataclasses import dataclass
+
+from app.config import ROOT
+from app.lessons.schema import collect_refs
+from app.prompts import PROMPTS_DIR
+from app.scenes import schema_for
+
+FIXTURES = ROOT / "frontend" / "src" / "fixtures" / "scenes"
+
+
+@dataclass(frozen=True)
+class Block:
+    description: str
+    top: frozenset[str] = frozenset()  # top-level scene properties it needs
+    overlays: frozenset[str] = frozenset()  # overlay properties it needs
+    example: str | None = None  # a fixture shown to the model when this block is used
+    keeps_variable_roles: bool = False
+
+
+BLOCKS: dict[str, Block] = {
+    "stage": Block(
+        "a diagram of things and connections",
+        frozenset({"elements", "relations"}),
+        frozenset({"labels", "statuses"}),
+        "dns-lesson",
+    ),
+    "steps": Block("narrated steps that reveal other blocks", frozenset({"timeline"})),
+    "plot": Block(
+        "functions with sliders, equation, table",
+        overlays=frozenset({"plots", "equations", "tables", "controls"}),
+        example="quadratic-explorer",
+        keeps_variable_roles=True,
+    ),
+    "array": Block(
+        "a sorting algorithm run step by step",
+        frozenset({"trace"}),
+        frozenset({"arrays", "lists", "codes", "workCharts", "controls"}),
+        "bubble-sort",
+        True,
+    ),
+    "graph": Block(
+        "a graph or tree algorithm run step by step",
+        frozenset({"trace"}),
+        frozenset({"graphs", "lists", "codes", "controls"}),
+        "graph-dijkstra",
+        True,
+    ),
+}
+ALWAYS_OVERLAYS = frozenset({"metricCards"})
+KITS = {"stage": "systems", "plot": "mathematics", "array": "algorithms", "graph": "algorithms"}
+MIXED_EXAMPLE = "sorting-cost-lesson"  # shows narrated steps, a trace, numbers and a plot together
+
+
+def normalize(blocks: list[str]) -> list[str]:
+    """Known blocks only, in a fixed order, no repeats; narrated steps never stand alone."""
+    seen = [b for b in BLOCKS if b in set(blocks)]
+    if seen == ["steps"]:
+        seen.insert(0, "stage")
+    return seen or ["stage", "steps"]
+
+
+def compose_schema(blocks: list[str], provider: str = "groq") -> dict:
+    chosen = [BLOCKS[b] for b in normalize(blocks)]
+    top = {"schemaVersion", "metadata", "variables"}.union(*(b.top for b in chosen))
+    overlays = set(ALWAYS_OVERLAYS).union(*(b.overlays for b in chosen))
+    schema = copy.deepcopy(schema_for(provider))
+    props = schema["properties"]
+    for key in list(props):
+        if key not in top and key not in {"elements", "overlays"}:
+            del props[key]
+    ov = props["overlays"]["properties"]
+    for key in list(ov):
+        if key not in overlays:
+            del ov[key]
+    defs = schema["$defs"]
+    if "elements" in top:
+        defs["element"]["oneOf"] = [{"$ref": "#/$defs/entity"}, {"$ref": "#/$defs/crowd"}]
+    else:
+        props["elements"] = {"type": "array", "items": {"type": "object"}, "maxItems": 0}
+    if not any(b.keeps_variable_roles for b in chosen):  # narrated diagrams only use input numbers
+        for field_name in ("role", "mutable", "expression", "history"):
+            defs["variable"]["properties"].pop(field_name, None)
+    if "timeline" not in top:
+        props.pop("timeline", None)
+    required = ["schemaVersion", "metadata", "variables", "elements"]
+    required += [k for k in ("timeline", "trace") if k in top]
+    schema["required"] = required
+    keep: set[str] = set()
+    collect_refs([props, required], keep)
+    grew = True
+    while grew:
+        grew = False
+        for name in list(keep):
+            more: set[str] = set()
+            collect_refs(defs.get(name, {}), more)
+            if not more <= keep:
+                keep |= more
+                grew = True
+    schema["$defs"] = {k: v for k, v in defs.items() if k in keep}
+    return schema
+
+
+def _fixture(name: str) -> str:
+    return json.dumps(
+        json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8")),
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+
+
+def compose_prompt(blocks: list[str]) -> str:
+    names = normalize(blocks)
+    template = (PROMPTS_DIR / "compose_scene.md").read_text(encoding="utf-8")
+    rules = "\n\n".join(
+        (PROMPTS_DIR / "blocks" / f"{b}.md").read_text(encoding="utf-8").strip() for b in names
+    )
+    combined = (
+        "steps" in names and len(names) > 1 and any(b in names for b in ("plot", "array", "graph"))
+    )
+    if combined:
+        examples = [
+            ("narrated steps with a real sort, live numbers and a plot together", MIXED_EXAMPLE)
+        ]
+    else:
+        examples = [
+            (f"{b}: {BLOCKS[b].description}", BLOCKS[b].example) for b in names if BLOCKS[b].example
+        ]
+    shown = "\n\n".join(
+        f"Example of a valid scene ({what}). Copy the shape, not the content:\n{_fixture(name)}"
+        for what, name in examples
+        if name
+    )
+    return (
+        template.replace("BLOCK_NAMES", ", ".join(names))
+        .replace("BLOCK_RULES", rules)
+        .replace("EXAMPLES", shown)
+    )
+
+
+def kit_for(blocks: list[str]) -> str:
+    for b in normalize(blocks):
+        if b in KITS:
+            return KITS[b]
+    return "systems"

@@ -52,13 +52,13 @@ export class SimulationRunner {
   private stateListeners = new Set<() => void>()
   private eventListeners = new Set<(events: SimEvent[]) => void>()
 
-  constructor(scene: Scene, checkpointEvery = 50) {
+  constructor(scene: Scene, checkpointEvery = 50, store?: VariableStore) {
     this.scene = scene
     this.checkpointEvery = checkpointEvery
     if (!scene.simulation) throw new Error('This scene has no simulation.')
     this.sim = scene.simulation
     this.stepSeconds = this.sim.stepSeconds ?? 0.1
-    this.store = new VariableStore(scene.variables)
+    this.store = store ?? new VariableStore(scene.variables)
     this.model = new QueueModel(this.sim.seed ?? 1, this.stepSeconds)
     this.state = this.makeState()
     this.checkpoint()
