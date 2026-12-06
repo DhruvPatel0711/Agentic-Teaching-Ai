@@ -72,6 +72,8 @@ button.cite:hover { background: var(--accent); color: white; }
 .lab-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .lab-side { display: flex; flex-direction: column; gap: 14px; }
 @media (max-width: 900px) { .lab-grid { grid-template-columns: 1fr; } }
+/* On a phone the drawing keeps a readable size and scrolls sideways instead of shrinking its labels to nothing. */
+@media (max-width: 700px) { .lab-main { overflow-x: auto; } .lab-main > .scene { min-width: 460px; } }
 
 .scene { width: 100%; height: auto; max-height: 440px; background: var(--scene-bg); border: 1px solid var(--line); border-radius: 10px; }
 .scene .grid { stroke: var(--line-soft); stroke-width: 1; }
