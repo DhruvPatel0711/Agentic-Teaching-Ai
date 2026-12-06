@@ -3,6 +3,9 @@
 The look of the Tutor in one place. Tokens live in `src/design/tokens.css`; components use
 `var(--name)` and never raw colours. If a colour you need is missing, add a token first.
 
+## Themes
+Light is the default look; dark follows the system, or the learner's choice in the sidebar (stored in the browser, `data-theme` on `<html>`). Both are defined in `src/design/tokens.css` with the same names, so components never know which is active. Dark contrast measured: ink on background 14.3, muted 6.8, accent 8.1, each status colour at least 5.4 on its tint.
+
 ## Principles
 1. **Calm and readable.** A warm paper background, dark ink, one green accent. The lesson is the star.
 2. **Meaning never by colour alone.** Every status has a word or a symbol next to its colour (`✓ Healthy`, `⚠ Busy`, `✕ Overloaded`).

@@ -1,3 +1,4 @@
+import { Mic, Square } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 async function transcribe(blob: Blob): Promise<string> {
@@ -59,7 +60,8 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
         disabled={disabled || state === 'working'}
         aria-pressed={state === 'recording'}
       >
-        {state === 'recording' ? '● Stop' : state === 'working' ? 'Listening…' : 'Speak'}
+        {state === 'recording' ? <Square size={14} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+        <span className="sr-only">{state === 'recording' ? '● Stop' : state === 'working' ? 'Listening…' : 'Speak'}</span>
       </button>
       {error && <span role="alert" className="mic-error">{error}</span>}
     </>

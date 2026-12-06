@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Markdown } from './chat/Markdown'
-import { saveLesson, type Source } from './chat/socket'
-import { useChat } from './chat/useChat'
 import { Activity } from './chat/Activity'
-import { MicButton } from './chat/MicButton'
-import { ReadAloud } from './chat/ReadAloud'
+import { Composer } from './chat/Composer'
+import { Markdown } from './chat/Markdown'
+import { MessageActions } from './chat/MessageActions'
+import { saveLesson, type Source } from './chat/socket'
+import { Starters } from './chat/Starters'
+import { useChat } from './chat/useChat'
 import { SceneBody } from './lab/SceneBody'
-import { Materials } from './materials/Materials'
 import { PassageViewer } from './materials/PassageViewer'
+import { Sidebar } from './shell/Sidebar'
 
 export default function App() {
   const chat = useChat()
@@ -17,9 +18,10 @@ export default function App() {
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
-  }, [chat.messages])
+  }, [chat.messages, chat.status])
 
   const lastLesson = chat.messages.findLast((m) => m.lesson)
+  const waiting = chat.streaming && chat.messages.at(-1)?.role !== 'assistant'
 
   const submit = () => {
     const text = draft.trim()
@@ -30,35 +32,11 @@ export default function App() {
 
   return (
     <div className="app">
-      <aside className="sidebar">
-        <button className="new" onClick={() => chat.open(null)}>
-          New conversation
-        </button>
-        <ul>
-          {chat.conversations.map((c) => (
-            <li key={c.id}>
-              <button
-                className={c.id === chat.activeId ? 'active' : ''}
-                onClick={() => chat.open(c.id)}
-              >
-                {c.title}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <a className="lab-link" href="#/profile">What the tutor knows about me</a>
-        <a className="lab-link" href="#/lab">Visual lab: queues</a>
-        <Materials />
-        <p className={chat.connected ? 'status ok' : 'status down'}>
-          {chat.connected ? 'Connected' : 'Reconnecting…'}
-        </p>
-      </aside>
+      <Sidebar conversations={chat.conversations} activeId={chat.activeId} connected={chat.connected} onOpen={(id) => void chat.open(id)} />
 
       <main className="chat">
         <div className="messages" aria-live="polite">
-          {chat.messages.length === 0 && (
-            <p className="empty">Ask me anything you want to learn.</p>
-          )}
+          {chat.messages.length === 0 && <Starters disabled={chat.streaming} onPick={chat.send} />}
           {chat.messages.map((m) => (
             <article key={m.id} className={`msg ${m.role}`}>
               {m.role === 'assistant' ? (
@@ -66,54 +44,34 @@ export default function App() {
               ) : (
                 <p>{m.content}</p>
               )}
-              {m.lesson && <SceneBody resumeKey={`lesson-step:${m.id}`} scene={m.lesson} pointAt={m === lastLesson ? chat.pointer : null} detour={m === lastLesson ? chat.detour : null} onLessonChange={(s) => void saveLesson(m.id, s)} />}
+              {m.lesson && (
+                <SceneBody
+                  resumeKey={`lesson-step:${m.id}`}
+                  scene={m.lesson}
+                  pointAt={m === lastLesson ? chat.pointer : null}
+                  detour={m === lastLesson ? chat.detour : null}
+                  onLessonChange={(s) => void saveLesson(m.id, s)}
+                />
+              )}
               {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
-              {m.role === 'assistant' && m.id !== 'streaming' && <ReadAloud text={m.content} />}
-              {m.role === 'assistant' && !m.lesson && m.id !== 'streaming' && (
-                <button
-                  type="button"
-                  className="link-button"
-                  disabled={chat.streaming}
-                  onClick={() => chat.send('Show me that as an animated lesson.')}
-                >
-                  Show as animated lesson
-                </button>
+              {m.role === 'assistant' && m.id !== 'streaming' && (
+                <MessageActions text={m.content} canShow={!m.lesson} busy={chat.streaming} onShow={() => chat.send('Show me that as an interactive visual.')} />
               )}
-              {m.fallback_used && (
-                <small className="badge">Answered by {m.model} (fallback)</small>
-              )}
+              {m.fallback_used && <small className="badge">Answered by {m.model} (fallback)</small>}
             </article>
           ))}
-          {chat.status && <p className="muted msg">{chat.status}</p>}
+          {waiting && (
+            <div className="typing" role="status" aria-label={chat.status ?? 'The tutor is thinking'}>
+              <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+              <span className="muted">{chat.status ?? 'Thinking…'}</span>
+            </div>
+          )}
+          {!waiting && chat.status && <p className="muted msg">{chat.status}</p>}
           {chat.error && <p className="error" role="alert">{chat.error}</p>}
           <div ref={bottom} />
         </div>
 
-        <form
-          className="composer"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit()
-          }}
-        >
-          <textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                submit()
-              }
-            }}
-            placeholder="Type a question… (Enter to send, Shift+Enter for a new line)"
-            rows={2}
-            aria-label="Message"
-          />
-          <MicButton disabled={chat.streaming} onText={(t) => setDraft((d) => (d ? d + ' ' : '') + t)} />
-          <button type="submit" disabled={chat.streaming || !draft.trim()}>
-            {chat.streaming ? '…' : 'Send'}
-          </button>
-        </form>
+        <Composer value={draft} onChange={setDraft} onSend={submit} busy={chat.streaming} />
       </main>
       {cited && <PassageViewer source={cited} onClose={() => setCited(null)} />}
     </div>

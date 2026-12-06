@@ -30,14 +30,18 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
   return (
     <div className="lab">
       <header>
-        <a href="#/" className="back">← Back to chat</a>
-        <nav className="lab-tabs" aria-label="Scenes">
-          {(Object.keys(LAB_SCENES) as LabSceneName[]).map((k) => (
-            <a key={k} href={LAB_SCENES[k].href} aria-current={k === name ? 'page' : undefined} className={k === name ? 'current' : ''}>
-              {LAB_SCENES[k].label}
-            </a>
-          ))}
-        </nav>
+        <div className="lab-nav">
+          <a href="#/" className="back">← Back to chat</a>
+          <a href="#/gallery" className="back">All scenes</a>
+          <label className="scene-pick">
+            Scene
+            <select value={name} onChange={(e) => { location.hash = LAB_SCENES[e.target.value as LabSceneName].href }}>
+              {(Object.keys(LAB_SCENES) as LabSceneName[]).map((k) => (
+                <option key={k} value={k}>{LAB_SCENES[k].label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
         <h1>{scene.metadata.title}</h1>
         {scene.metadata.objectives && (
           <ul className="objectives">

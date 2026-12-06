@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import App from './App.tsx'
 import { LAB_SCENES } from './lab/scenes'
+import { Gallery } from './lab/Gallery'
 import { Profile } from './profile/Profile'
 import { Lab } from './lab/Lab.tsx'
 import type { LabSceneName } from './lab/scenes.ts'
@@ -15,6 +16,7 @@ export default function Root() {
     () => location.hash,
   )
   if (hash.startsWith('#/profile')) return <Profile />
+  if (hash.startsWith('#/gallery')) return <Gallery />
   if (!hash.startsWith('#/lab')) return <App />
   const name: LabSceneName =
     (Object.keys(LAB_SCENES) as LabSceneName[]).find((n) => n !== 'queueing' && hash.startsWith(LAB_SCENES[n].href)) ?? 'queueing'

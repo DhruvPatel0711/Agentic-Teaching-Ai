@@ -9,18 +9,18 @@ import treeInorder from '../fixtures/scenes/tree-inorder.json'
 import sortingCost from '../fixtures/scenes/sorting-cost-lesson.json'
 import queueing from '../fixtures/scenes/queueing-poc.json'
 
-// The scenes the lab can show, and the address for each.
+// The scenes the lab can show: an address, a name, a kit and one line saying what to try.
 export const LAB_SCENES = {
-  queueing: { label: 'Queue lab', scene: queueing, href: '#/lab' },
-  dns: { label: 'DNS lesson', scene: dnsLesson, href: '#/lab/dns' },
-  balancer: { label: 'Load balancer lesson', scene: loadBalancerLesson, href: '#/lab/balancer' },
-  quadratic: { label: 'Quadratic explorer', scene: quadratic, href: '#/lab/quadratic' },
-  sorting: { label: 'Sorting visualiser', scene: bubbleSort, href: '#/lab/sorting' },
-  graph: { label: 'Graph search', scene: graphBfs, href: '#/lab/graph' },
-  dijkstra: { label: 'Shortest path', scene: graphDijkstra, href: '#/lab/dijkstra' },
-  tree: { label: 'Tree walk', scene: treeInorder, href: '#/lab/tree' },
-  mixed: { label: 'Mixed: lesson + sort + plot', scene: sortingCost, href: '#/lab/mixed' },
-  latency: { label: 'Latency lesson', scene: latencyLesson, href: '#/lab/latency' },
+  queueing: { label: 'Queue lab', kit: 'Systems', blurb: 'Change how fast customers arrive and how fast they are served, and watch a line grow, overflow and recover. A real simulation you can replay.', scene: queueing, href: '#/lab' },
+  dns: { label: 'DNS lookup', kit: 'Systems', blurb: 'Follow one lookup from your browser to the server that knows the answer, with narrated steps.', scene: dnsLesson, href: '#/lab/dns' },
+  balancer: { label: 'Load balancer', kit: 'Systems', blurb: 'See how one address shares work between servers, and what happens when one fails.', scene: loadBalancerLesson, href: '#/lab/balancer' },
+  latency: { label: 'Latency and distance', kit: 'Systems', blurb: 'Why a far-away server feels slow, and how a nearby copy fixes it.', scene: latencyLesson, href: '#/lab/latency' },
+  quadratic: { label: 'Quadratic explorer', kit: 'Mathematics', blurb: 'Drag a, b and c and watch the parabola, its equation, roots and vertex change together.', scene: quadratic, href: '#/lab/quadratic' },
+  sorting: { label: 'Sorting visualiser', kit: 'Algorithms', blurb: 'Six sorting algorithms run for real, step by step, with pseudocode, counters and predictions.', scene: bubbleSort, href: '#/lab/sorting' },
+  graph: { label: 'Graph search', kit: 'Algorithms', blurb: 'Breadth-first and depth-first search on a small network, with the queue or call stack beside it.', scene: graphBfs, href: '#/lab/graph' },
+  dijkstra: { label: 'Shortest path', kit: 'Algorithms', blurb: "Dijkstra's algorithm finds the cheapest route; predict which place it picks next.", scene: graphDijkstra, href: '#/lab/dijkstra' },
+  tree: { label: 'Tree walk', kit: 'Algorithms', blurb: 'Visit every node of a binary search tree in pre-, in- or post-order.', scene: treeInorder, href: '#/lab/tree' },
+  mixed: { label: 'Why sorting gets expensive', kit: 'Mixed', blurb: 'A narrated lesson that mixes a real sort, live numbers and a plot of how cost grows.', scene: sortingCost, href: '#/lab/mixed' },
 } as const
 
 export type LabSceneName = keyof typeof LAB_SCENES
