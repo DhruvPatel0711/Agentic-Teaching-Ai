@@ -1,0 +1,142 @@
+import dns from '../../fixtures/scenes/dns-lesson.json'
+import type { Scene } from '../schema/types.generated'
+import { validateScene } from '../validate/validate'
+import { LessonPlayer, lessonStateAt, visibleIds } from './lesson'
+
+const scene = (): Scene => {
+  const r = validateScene(structuredClone(dns))
+  if (!r.ok) throw new Error(JSON.stringify(r.issues))
+  return r.scene
+}
+
+test('the DNS lesson is a valid scene with no warnings', () => {
+  const r = validateScene(dns)
+  expect(r.issues).toEqual([])
+  expect(r.ok).toBe(true)
+})
+
+test('what is visible grows as steps reveal things, and is worked out from the steps alone', () => {
+  const s = scene()
+  expect([...lessonStateAt(s, 0).visible]).toEqual(['browser'])
+  expect([...lessonStateAt(s, 1).visible].sort()).toEqual(['browser', 'mAsked', 'mWait', 'resolver'])
+  expect(lessonStateAt(s, 4).visible.has('auth')).toBe(true)
+  // asking for step 1 after step 4 gives the same as asking for it first: nothing is remembered
+  expect([...lessonStateAt(s, 1).visible].sort()).toEqual(['browser', 'mAsked', 'mWait', 'resolver'])
+})
+
+test('highlights and packets belong to one step only; set values hold on', () => {
+  const s = scene()
+  const four = lessonStateAt(s, 3)
+  expect([...four.highlight!.ids]).toEqual(['tld'])
+  expect(four.highlight!.effect).toBe('spotlight')
+  expect(four.flows).toEqual([{ connector: 'askTld', count: 1 }])
+  expect(four.values).toEqual({ waitMs: 80, asked: 2 })
+  expect(lessonStateAt(s, 5).flows).toEqual([{ connector: 'askResolver', count: 1 }])
+  expect(lessonStateAt(s, 0).flows).toEqual([]) // nothing carried over
+})
+
+test('connectors and labels appear with the things they belong to', () => {
+  const s = scene()
+  const early = visibleIds(s, lessonStateAt(s, 0))!
+  expect(early.has('askResolver')).toBe(false) // the resolver is not shown yet
+  const later = visibleIds(s, lessonStateAt(s, 1))!
+  expect(later.has('askResolver')).toBe(true)
+  expect(later.has('askRoot')).toBe(false) // the root server is still hidden
+  expect(visibleIds(s, null)).toBeNull() // no lesson: show everything
+})
+
+test('a step beyond the ends is clamped', () => {
+  const s = scene()
+  expect(lessonStateAt(s, -3).index).toBe(0)
+  expect(lessonStateAt(s, 99).index).toBe(5)
+})
+
+test('the player walks forward and back, and stays inside the lesson', () => {
+  const p = new LessonPlayer(scene())
+  expect(p.getState()).toMatchObject({ index: 0, atStart: true, atEnd: false, total: 6 })
+  p.back()
+  expect(p.getState().index).toBe(0)
+  for (let i = 0; i < 10; i++) p.next()
+  expect(p.getState()).toMatchObject({ index: 5, atEnd: true })
+  p.back()
+  expect(p.getState().index).toBe(4)
+})
+
+test('variables follow the steps, in both directions', () => {
+  const p = new LessonPlayer(scene())
+  expect(p.store.get('asked')).toBe(0)
+  p.goTo(4)
+  expect(p.store.get('asked')).toBe(3)
+  expect(p.store.get('waitMs')).toBe(130)
+  p.goTo(2)
+  expect(p.store.get('asked')).toBe(1)
+  p.goTo(0) // before any step set them: back to the starting values
+  expect(p.store.get('asked')).toBe(0)
+  expect(p.store.get('waitMs')).toBe(0)
+})
+
+test('entering a step sends its packets, also when going back or replaying', () => {
+  const p = new LessonPlayer(scene())
+  const sent: string[] = []
+  p.onFlow((flows) => sent.push(...flows.map((f) => f.connector)))
+  p.next() // step 2
+  p.next() // step 3
+  expect(sent).toEqual(['askResolver', 'askRoot'])
+  p.back() // returns to step 2
+  expect(sent.at(-1)).toBe('askResolver')
+  p.replay()
+  expect(sent.at(-1)).toBe('askResolver')
+  expect(sent).toHaveLength(4)
+  p.goTo(0) // step 1 has no packets
+  expect(sent).toHaveLength(4)
+})
+
+test('listeners hear about every change of step', () => {
+  const p = new LessonPlayer(scene())
+  const seen: number[] = []
+  p.subscribe(() => seen.push(p.getState().index))
+  p.next()
+  p.next()
+  p.back()
+  p.next() // same step as before going back, but a real move
+  expect(seen).toEqual([1, 2, 1, 2])
+  p.goTo(2) // already there: nothing to announce
+  expect(seen).toHaveLength(4)
+})
+
+test('a scene without steps cannot be played', () => {
+  const s = scene()
+  delete s.timeline
+  expect(() => new LessonPlayer(s)).toThrow(/no lesson steps/)
+})
+
+test('the checker catches bad steps', () => {
+  const bad = structuredClone(dns) as Record<string, any> // eslint-disable-line
+  bad.timeline.steps[1].actions.push({ type: 'show', targets: ['askRoot'] }) // a connector
+  bad.timeline.steps[2].actions.push({ type: 'highlight', targets: ['ghost'] })
+  bad.timeline.steps[2].actions.push({ type: 'flow', connector: 'browser' }) // not a connector
+  bad.timeline.steps[3].actions.push({ type: 'set', variable: 'asked', value: 99 }) // above max 6
+  bad.timeline.steps[4].id = 's1' // duplicate step id
+  const r = validateScene(bad)
+  const found = r.issues.map((i) => `${i.code} ${i.path}`)
+  expect(found).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(/^UNKNOWN_TARGET timeline.steps\[1\].actions\[\d+\].targets\[0\]/),
+      expect.stringMatching(/^UNKNOWN_TARGET timeline.steps\[2\].*targets\[0\]/),
+      expect.stringMatching(/^UNKNOWN_TARGET timeline.steps\[2\].*connector/),
+      expect.stringMatching(/^BAD_RANGE timeline.steps\[3\]/),
+      expect.stringMatching(/^DUPLICATE_ID timeline.steps\[4\].id/),
+    ]),
+  )
+  const connectorHint = r.issues.find((i) => i.path.startsWith('timeline.steps[1]'))!
+  expect(connectorHint.message).toMatch(/appear by themselves/)
+})
+
+test('an element no step ever shows is a warning', () => {
+  const s = structuredClone(dns) as Record<string, any> // eslint-disable-line
+  s.timeline.steps[4].actions = s.timeline.steps[4].actions.filter((a: any) => !(a.type === 'show')) // eslint-disable-line
+  const r = validateScene(s)
+  expect(r.ok).toBe(true)
+  expect(r.issues.map((i) => i.code)).toEqual(['NEVER_SHOWN'])
+  expect(r.issues[0].targetId).toBe('auth')
+})

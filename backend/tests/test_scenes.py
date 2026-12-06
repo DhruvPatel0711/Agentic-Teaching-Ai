@@ -73,3 +73,23 @@ def test_provider_schemas():
     for kept in ('"$defs"', '"oneOf"', '"const"', '"enum"', '"required"'):
         assert kept in gemini  # the structure that matters stays
     assert "maxItems" in json.dumps(full)  # and the original was not changed
+
+
+DNS = json.loads((SCENES / "dns-lesson.json").read_text(encoding="utf-8"))
+
+
+@needs_checker
+async def test_the_dns_lesson_passes_and_a_bad_step_is_explained():
+    assert (await validate_scene(DNS)).ok
+    broken = json.loads(json.dumps(DNS))
+    broken["timeline"]["steps"][1]["actions"].append({"type": "show", "targets": ["askRoot"]})
+    broken["timeline"]["steps"][2]["actions"].append(
+        {"type": "set", "variable": "asked", "value": 99}
+    )
+    report = await validate_scene(broken)
+    assert {(i.code, i.path.split(".actions")[0]) for i in report.errors} == {
+        ("UNKNOWN_TARGET", "timeline.steps[1]"),
+        ("BAD_RANGE", "timeline.steps[2]"),
+    }
+    hint = next(i for i in report.errors if i.code == "UNKNOWN_TARGET")
+    assert "appear by themselves" in hint.message  # tells the author how to fix it

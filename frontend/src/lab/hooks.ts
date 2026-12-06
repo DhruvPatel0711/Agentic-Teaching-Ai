@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { LessonPlayer, PlayerState } from '../engine/lesson/lesson'
 import type { SimulationRunner, RunnerState } from '../engine/simulation/runner'
 import type { Value, VariableStore } from '../engine/variables/store'
 
@@ -29,6 +30,13 @@ export function useRunnerState(runner: SimulationRunner): RunnerState {
   return useSyncExternalStore(
     (fn) => runner.subscribe(fn),
     () => runner.getState(),
+  )
+}
+
+export function usePlayerState(player: LessonPlayer): PlayerState {
+  return useSyncExternalStore(
+    (fn) => player.subscribe(fn),
+    () => player.getState(),
   )
 }
 

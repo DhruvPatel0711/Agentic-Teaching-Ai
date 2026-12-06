@@ -25,6 +25,7 @@ export type IssueCode =
   | 'BAD_SIM_BINDING'
   | 'BAD_SCENARIO'
   | 'UNUSED_VARIABLE'
+  | 'NEVER_SHOWN'
 
 export interface ValidationIssue {
   code: IssueCode
@@ -291,6 +292,48 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
       else if (typeof value === 'number' && (v.constraints?.min !== undefined && value < v.constraints.min || v.constraints?.max !== undefined && value > v.constraints.max)) err('BAD_SCENARIO', path, `Scenario "${s.id}": ${id} = ${value} is outside ${v.constraints?.min ?? '-∞'}..${v.constraints?.max ?? '∞'}.`, 'Use a value inside the range.', id)
     }
   })
+
+  // --- lesson timeline ----------------------------------------------------------------------
+  if (scene.timeline) {
+    const elementIds = new Set(scene.elements.map((e) => e.id))
+    const relationIds = new Set((scene.relations ?? []).map((r) => r.id))
+    const panelIds = new Set([...(o.metricCards ?? []), ...(o.gauges ?? []), ...(o.charts ?? [])].map((x) => x.id))
+    const everShown = new Set<string>()
+    const stepIds = new Set<string>()
+    scene.timeline.steps.forEach((step, i) => {
+      const path = `timeline.steps[${i}]`
+      if (stepIds.has(step.id)) err('DUPLICATE_ID', `${path}.id`, `Step id "${step.id}" is used twice.`, 'Give every step its own id.', step.id)
+      stepIds.add(step.id)
+      step.actions.forEach((a, j) => {
+        const where = `${path}.actions[${j}]`
+        if (a.type === 'show' || a.type === 'hide' || a.type === 'highlight') {
+          a.targets.forEach((t, k) => {
+            const allowed = a.type === 'highlight' ? elementIds.has(t) : elementIds.has(t) || panelIds.has(t)
+            if (allowed) {
+              if (a.type === 'show') everShown.add(t)
+              return
+            }
+            const why = relationIds.has(t)
+              ? `"${t}" is a connector. Connectors appear by themselves once both ends are visible.`
+              : `No ${a.type === 'highlight' ? 'element' : 'element, metric card, gauge or chart'} with id "${t}".`
+            err('UNKNOWN_TARGET', `${where}.targets[${k}]`, why, 'Use the id of an element' + (a.type === 'highlight' ? '.' : ', metric card, gauge or chart.'), t)
+          })
+        } else if (a.type === 'flow') {
+          if (!relationIds.has(a.connector)) err('UNKNOWN_TARGET', `${where}.connector`, `No connector with id "${a.connector}".`, 'Use the id of an entry in "relations".', a.connector)
+        } else {
+          const v = vars.get(a.variable)
+          used.add(a.variable)
+          if (!v) err('UNKNOWN_VARIABLE', `${where}.variable`, `No variable named "${a.variable}".`, 'Declare it in variables.', a.variable)
+          else if (roleOf(v) !== 'input') err('NOT_WRITABLE', `${where}.variable`, `A step can only set input variables; "${v.id}" is ${roleOf(v)}.`, 'Make it role "input", or set a different variable.', v.id)
+          else if ((typeof a.value === 'boolean') !== (v.type === 'boolean')) err('BAD_RANGE', `${where}.value`, `"${v.id}" is ${v.type}, not ${typeof a.value}.`, 'Match the variable type.', v.id)
+          else if (typeof a.value === 'number' && ((v.constraints?.min !== undefined && a.value < v.constraints.min) || (v.constraints?.max !== undefined && a.value > v.constraints.max))) err('BAD_RANGE', `${where}.value`, `${v.id} = ${a.value} is outside ${v.constraints?.min ?? '-∞'}..${v.constraints?.max ?? '∞'}.`, 'Use a value inside the range.', v.id)
+        }
+      })
+    })
+    scene.elements.forEach((e, i) => {
+      if (!everShown.has(e.id)) issues.push({ code: 'NEVER_SHOWN', severity: 'warning', message: `Element "${e.id}" is never shown by any step, so the learner never sees it.`, path: `elements[${i}]`, targetId: e.id, suggestion: 'Add it to a "show" action, or remove it.' })
+    })
+  }
 
   scene.variables.forEach((v, i) => {
     if (!used.has(v.id) && !Object.values(sim?.params ?? {}).includes(v.id)) {

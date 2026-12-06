@@ -1,0 +1,101 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach } from 'vitest'
+import { Lab } from './Lab'
+
+const RESOLVER = 'Resolver (your internet provider)'
+const stepText = (n: number) => new RegExp(`Step ${n} of 6`)
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+test('starts at step 1 with only the first thing on screen', () => {
+  render(<Lab name="dns" />)
+  expect(screen.getByText(stepText(1))).toBeInTheDocument()
+  expect(screen.getByText('Your browser')).toBeInTheDocument()
+  expect(screen.queryByText(RESOLVER)).not.toBeInTheDocument()
+  expect(screen.queryByText('Servers asked')).not.toBeInTheDocument() // panels are revealed by steps too
+  expect(screen.getByRole('button', { name: /Back/ })).toBeDisabled()
+})
+
+test('Next reveals the next piece, and Back takes it away again', () => {
+  render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }))
+  expect(screen.getByText(stepText(2))).toBeInTheDocument()
+  expect(screen.getByText(RESOLVER)).toBeInTheDocument()
+  expect(screen.getByText('Servers asked')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+  expect(screen.queryByText(RESOLVER)).not.toBeInTheDocument()
+  expect(screen.queryByText('Servers asked')).not.toBeInTheDocument()
+})
+
+test('the numbers follow the steps in both directions', () => {
+  render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 5' }))
+  expect(screen.getByLabelText('Servers asked: 3')).toBeInTheDocument()
+  expect(screen.getByLabelText('Time waiting: 130')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 3' }))
+  expect(screen.getByLabelText('Servers asked: 1')).toBeInTheDocument()
+})
+
+test('a spotlight dims the rest; an outline does not', () => {
+  const { container } = render(<Lab name="dns" />)
+  const scene = () => container.querySelector('svg.scene')!
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 3' })) // spotlight on the root server
+  expect(scene()).toHaveClass('spot')
+  expect(container.querySelectorAll('.halo')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 2' })) // plain outline
+  expect(scene()).not.toHaveClass('spot')
+  expect(container.querySelectorAll('.halo')).toHaveLength(1)
+})
+
+test('the last step cannot go further; the arrow keys move through the steps', () => {
+  render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 6' }))
+  expect(screen.getByRole('button', { name: /Next/ })).toBeDisabled()
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(screen.getByText(stepText(5))).toBeInTheDocument()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(screen.getByText(stepText(6))).toBeInTheDocument()
+})
+
+test('the current step is marked for assistive technology', () => {
+  render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 4' }))
+  expect(screen.getByRole('button', { name: 'Go to step 4' })).toHaveAttribute('aria-current', 'step')
+  expect(screen.getByRole('button', { name: 'Go to step 3' })).not.toHaveAttribute('aria-current')
+})
+
+test('without a browser voice there is no read-aloud option', () => {
+  render(<Lab name="dns" />)
+  expect(screen.queryByLabelText(/Read each step aloud/)).not.toBeInTheDocument()
+})
+
+test('read-aloud says nothing until switched on, then reads each step as it appears', () => {
+  const spoken: string[] = []
+  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(text: string) { this.text = text } })
+  const synth = { cancel: vi.fn(), speak: vi.fn((u: { text: string }) => spoken.push(u.text)) }
+  vi.stubGlobal('speechSynthesis', synth)
+  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
+
+  render(<Lab name="dns" />)
+  expect(spoken).toEqual([]) // a page never starts talking by itself
+  fireEvent.click(screen.getByLabelText(/Read each step aloud/))
+  expect(spoken).toHaveLength(1)
+  expect(spoken[0]).toMatch(/You type example.com/)
+  act(() => fireEvent.click(screen.getByRole('button', { name: /Next/ })))
+  expect(spoken).toHaveLength(2)
+  expect(spoken[1]).toMatch(/asks a resolver/)
+  fireEvent.click(screen.getByLabelText(/Read each step aloud/)) // off again
+  expect(synth.cancel).toHaveBeenCalled()
+})
+
+test('switching between the queue lab and a lesson keeps each one working', () => {
+  const { unmount } = render(<Lab name="queueing" />)
+  expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Lesson steps' })).not.toBeInTheDocument()
+  unmount()
+  render(<Lab name="dns" />)
+  expect(screen.getByRole('group', { name: 'Lesson steps' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument()
+})

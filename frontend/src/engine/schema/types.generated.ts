@@ -24,6 +24,11 @@ export type NumberOrVariable = (number | Id)
  * via the `definition` "category".
  */
 export type Category = ("success" | "information" | "warning" | "critical" | "neutral")
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "action".
+ */
+export type Action = (ShowAction | HideAction | HighlightAction | FlowAction | SetAction)
 
 /**
  * A learning scene: what exists, what the simulation computes, and what the learner can change.
@@ -67,6 +72,7 @@ controls?: Control[]
  * @maxItems 20
  */
 scenarios?: []|[Scenario]|[Scenario, Scenario]|[Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]|[Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario, Scenario]
+timeline?: Timeline
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema
@@ -334,4 +340,96 @@ description?: string
 values: {
 [k: string]: number | boolean
 }
+}
+/**
+ * A lesson: steps shown one after another. Without a timeline everything is visible at once. With one, everything starts hidden and steps reveal it.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "timeline".
+ */
+export interface Timeline {
+/**
+ * @minItems 1
+ * @maxItems 30
+ */
+steps: [Step, ...(Step)[]]
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "step".
+ */
+export interface Step {
+id: Id
+title?: string
+/**
+ * What is said and shown as text for this step.
+ */
+narration: string
+/**
+ * @maxItems 12
+ */
+actions: []|[Action]|[Action, Action]|[Action, Action, Action]|[Action, Action, Action, Action]|[Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action, Action, Action, Action]|[Action, Action, Action, Action, Action, Action, Action, Action, Action, Action, Action, Action]
+}
+/**
+ * Reveal elements, metric cards, gauges or charts. Connectors appear by themselves once both ends are visible.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "showAction".
+ */
+export interface ShowAction {
+type: "show"
+/**
+ * @minItems 1
+ * @maxItems 20
+ */
+targets: [Id]|[Id, Id]|[Id, Id, Id]|[Id, Id, Id, Id]|[Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "hideAction".
+ */
+export interface HideAction {
+type: "hide"
+/**
+ * @minItems 1
+ * @maxItems 20
+ */
+targets: [Id]|[Id, Id]|[Id, Id, Id]|[Id, Id, Id, Id]|[Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]
+}
+/**
+ * Draw attention to elements during this step only.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "highlightAction".
+ */
+export interface HighlightAction {
+type: "highlight"
+/**
+ * @minItems 1
+ * @maxItems 20
+ */
+targets: [Id]|[Id, Id]|[Id, Id, Id]|[Id, Id, Id, Id]|[Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]|[Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id, Id]
+effect?: ("outline" | "spotlight")
+}
+/**
+ * Send packets along a connector when the step starts.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "flowAction".
+ */
+export interface FlowAction {
+type: "flow"
+connector: Id
+count?: number
+}
+/**
+ * Give an input variable a value from this step on.
+ * 
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "setAction".
+ */
+export interface SetAction {
+type: "set"
+variable: Id
+value: (number | boolean)
 }

@@ -1,0 +1,142 @@
+// A lesson is a list of steps. What the learner sees at step N is worked out from steps 0..N,
+// never stored, so going back always shows exactly what was shown before.
+//   show / hide      cumulative: stays until changed
+//   set              cumulative: the value holds from that step on
+//   highlight, flow  only for the step they are in
+import type { Scene } from '../schema/types.generated'
+import { VariableStore } from '../variables/store'
+
+export type Effect = 'outline' | 'spotlight'
+
+export interface LessonState {
+  index: number
+  total: number
+  title?: string
+  narration: string
+  visible: ReadonlySet<string> // elements and panels the steps have revealed (not yet connectors)
+  highlight: { ids: ReadonlySet<string>; effect: Effect } | null
+  values: Readonly<Record<string, number | boolean>>
+  flows: readonly { connector: string; count: number }[] // to play when the step is entered
+}
+
+export function lessonStateAt(scene: Scene, index: number): LessonState {
+  const steps = scene.timeline?.steps ?? []
+  const last = Math.min(Math.max(index, 0), steps.length - 1)
+  const visible = new Set<string>()
+  const values: Record<string, number | boolean> = {}
+  let highlight: LessonState['highlight'] = null
+  let flows: { connector: string; count: number }[] = []
+
+  for (let i = 0; i <= last; i++) {
+    const now = i === last
+    if (now) {
+      highlight = null
+      flows = []
+    }
+    for (const a of steps[i].actions) {
+      if (a.type === 'show') a.targets.forEach((t) => visible.add(t))
+      else if (a.type === 'hide') a.targets.forEach((t) => visible.delete(t))
+      else if (a.type === 'set') values[a.variable] = a.value
+      else if (now && a.type === 'highlight') {
+        highlight = { ids: new Set(a.targets), effect: a.effect ?? 'outline' }
+      } else if (now && a.type === 'flow') flows.push({ connector: a.connector, count: a.count ?? 1 })
+    }
+  }
+  const step = steps[last]
+  return { index: last, total: steps.length, title: step?.title, narration: step?.narration ?? '', visible, highlight, values, flows }
+}
+
+/**
+ * Everything on screen at this step, by id: the revealed elements and panels, plus the things
+ * that follow them (a connector once both ends are visible; labels and status chips with their
+ * element). Returns null for a scene without a timeline, meaning "show everything".
+ */
+export function visibleIds(scene: Scene, state: LessonState | null): ReadonlySet<string> | null {
+  if (!state || !scene.timeline) return null
+  const ids = new Set(state.visible)
+  for (const r of scene.relations ?? []) {
+    if (state.visible.has(r.source) && state.visible.has(r.target)) ids.add(r.id)
+  }
+  for (const l of scene.overlays?.labels ?? []) if (state.visible.has(l.target)) ids.add(l.id)
+  for (const s of scene.overlays?.statuses ?? []) if (s.target && state.visible.has(s.target)) ids.add(s.id)
+  return ids
+}
+
+export interface PlayerState extends LessonState {
+  atStart: boolean
+  atEnd: boolean
+}
+
+/** Walks through a lesson; keeps the variable store in step with the `set` actions. */
+export class LessonPlayer {
+  readonly store: VariableStore
+  private index = 0
+  private state: PlayerState
+  private readonly settable: Record<string, number | boolean>
+  private listeners = new Set<() => void>()
+  private flowListeners = new Set<(flows: LessonState['flows']) => void>()
+
+  readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
+    if (!scene.timeline) throw new Error('This scene has no lesson steps.')
+    this.store = new VariableStore(scene.variables)
+    // what a variable goes back to when no step has set it yet
+    this.settable = {}
+    for (const step of scene.timeline.steps) {
+      for (const a of step.actions) {
+        const def = a.type === 'set' ? this.store.defs.get(a.variable) : undefined
+        if (def) this.settable[def.id] = def.initialValue
+      }
+    }
+    this.state = this.compute()
+    this.apply()
+  }
+
+  getState(): PlayerState {
+    return this.state
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+
+  /** Called with the packets to send whenever a step is entered. */
+  onFlow(fn: (flows: LessonState['flows']) => void): () => void {
+    this.flowListeners.add(fn)
+    return () => this.flowListeners.delete(fn)
+  }
+
+  next(): void {
+    this.goTo(this.index + 1)
+  }
+
+  back(): void {
+    this.goTo(this.index - 1)
+  }
+
+  replay(): void {
+    this.goTo(this.index, true)
+  }
+
+  goTo(index: number, force = false): void {
+    const target = Math.min(Math.max(index, 0), this.state.total - 1)
+    if (target === this.index && !force) return
+    this.index = target
+    this.state = this.compute()
+    this.apply()
+    this.listeners.forEach((fn) => fn())
+    if (this.state.flows.length > 0) this.flowListeners.forEach((fn) => fn(this.state.flows))
+  }
+
+  private compute(): PlayerState {
+    const s = lessonStateAt(this.scene, this.index)
+    return { ...s, atStart: s.index === 0, atEnd: s.index === s.total - 1 }
+  }
+
+  private apply(): void {
+    this.store.setInputs({ ...this.settable, ...this.state.values })
+  }
+}

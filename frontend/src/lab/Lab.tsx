@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import queueing from '../fixtures/scenes/queueing-poc.json'
 import { rate } from '../engine/format/format'
 import { SimulationRunner } from '../engine/simulation/runner'
 import type { Scene } from '../engine/schema/types.generated'
@@ -7,14 +6,15 @@ import { validateScene, type ValidationIssue } from '../engine/validate/validate
 import type { VariableStore } from '../engine/variables/store'
 import { Controls } from './Controls'
 import { useAnimationLoop, useVariable } from './hooks'
+import { LessonBody } from './Lesson'
 import { Chart, Gauge, MetricCard } from './Panels'
-import { SceneView } from './SceneView'
-
-const STARTING_SOURCE = JSON.stringify(queueing, null, 2)
+import { LAB_SCENES, type LabSceneName } from './scenes'
+import { SceneView, type PacketSource } from './SceneView'
 
 /** The visual lab: a scene file drives everything on this page. */
-export function Lab() {
-  const first = validateScene(queueing)
+export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
+  const STARTING_SOURCE = useMemo(() => JSON.stringify(LAB_SCENES[name].scene, null, 2), [name])
+  const first = validateScene(LAB_SCENES[name].scene)
   const [scene, setScene] = useState<Scene>(() => {
     if (!first.ok) throw new Error('The built-in scene is invalid: ' + JSON.stringify(first.issues))
     return first.scene
@@ -38,6 +38,13 @@ export function Lab() {
     <div className="lab">
       <header>
         <a href="#/" className="back">← Back to chat</a>
+        <nav className="lab-tabs" aria-label="Scenes">
+          {(Object.keys(LAB_SCENES) as LabSceneName[]).map((k) => (
+            <a key={k} href={LAB_SCENES[k].href} aria-current={k === name ? 'page' : undefined} className={k === name ? 'current' : ''}>
+              {LAB_SCENES[k].label}
+            </a>
+          ))}
+        </nav>
         <h1>{scene.metadata.title}</h1>
         {scene.metadata.objectives && (
           <ul className="objectives">
@@ -81,13 +88,29 @@ export function Lab() {
 }
 
 function LabBody({ scene }: { scene: Scene }) {
+  // A scene with lesson steps is played as a lesson; one with a simulation runs live.
+  return scene.timeline ? <LessonBody scene={scene} /> : <SimulationBody scene={scene} />
+}
+
+function SimulationBody({ scene }: { scene: Scene }) {
   const runner = useMemo(() => new SimulationRunner(scene), [scene])
   useAnimationLoop(runner)
+  const packets: PacketSource = useMemo(
+    () => ({
+      subscribe: (send) =>
+        runner.onEvents((events) => {
+          const ids: string[] = []
+          for (const ev of events) for (const r of scene.relations ?? []) if (r.flowOn === ev.kind) ids.push(r.id)
+          if (ids.length > 0) send(ids)
+        }),
+    }),
+    [runner, scene],
+  )
   const o = scene.overlays ?? {}
   return (
     <div className="lab-grid">
       <section className="lab-main">
-        <SceneView scene={scene} runner={runner} />
+        <SceneView scene={scene} store={runner.store} packets={packets} />
         {o.charts?.map((c) => <Chart key={c.id} chart={c} store={runner.store} />)}
       </section>
       <aside className="lab-side">

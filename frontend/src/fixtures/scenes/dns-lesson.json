@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "How your browser finds a website's address (DNS)",
+    "kit": "systems",
+    "objectives": [
+      "Follow one lookup from your browser to the server that knows the answer",
+      "See why asking more servers makes the first lookup slower, and why caching helps"
+    ]
+  },
+  "stage": { "projection": "isometric", "grid": true },
+  "variables": [
+    { "id": "asked", "type": "integer", "initialValue": 0, "unit": "servers", "role": "input",
+      "constraints": { "min": 0, "max": 6 }, "description": "How many servers the resolver has asked so far." },
+    { "id": "waitMs", "type": "number", "initialValue": 0, "unit": "ms", "role": "input",
+      "constraints": { "min": 0, "max": 500 }, "description": "Time spent waiting for the answer so far." }
+  ],
+  "elements": [
+    { "id": "browser", "type": "entity", "variant": "block", "label": "Your browser", "position": { "x": 0, "y": 4 } },
+    { "id": "resolver", "type": "entity", "variant": "machine", "label": "Resolver (your internet provider)", "position": { "x": 4, "y": 4 } },
+    { "id": "root", "type": "entity", "variant": "machine", "label": "Root server", "position": { "x": 8, "y": 0 } },
+    { "id": "tld", "type": "entity", "variant": "machine", "label": ".com server", "position": { "x": 8, "y": 4 } },
+    { "id": "auth", "type": "entity", "variant": "machine", "label": "example.com's own server", "position": { "x": 8, "y": 8 } }
+  ],
+  "relations": [
+    { "id": "askResolver", "source": "browser", "target": "resolver", "direction": "directed", "label": "example.com?" },
+    { "id": "askRoot", "source": "resolver", "target": "root", "direction": "directed" },
+    { "id": "askTld", "source": "resolver", "target": "tld", "direction": "directed" },
+    { "id": "askAuth", "source": "resolver", "target": "auth", "direction": "directed" }
+  ],
+  "overlays": {
+    "metricCards": [
+      { "id": "mAsked", "label": "Servers asked", "variableRef": "asked", "format": "integer" },
+      { "id": "mWait", "label": "Time waiting", "variableRef": "waitMs", "format": "integer",
+        "thresholds": [ { "upTo": 50, "category": "success" }, { "upTo": 150, "category": "warning" }, { "upTo": 500, "category": "critical" } ] }
+    ]
+  },
+  "timeline": {
+    "steps": [
+      {
+        "id": "s1", "title": "The question",
+        "narration": "You type example.com. Your browser knows the name, but the internet runs on numbers called IP addresses. It needs to look the address up first.",
+        "actions": [ { "type": "show", "targets": ["browser"] }, { "type": "highlight", "targets": ["browser"] } ]
+      },
+      {
+        "id": "s2", "title": "Ask the resolver",
+        "narration": "The browser asks a resolver, usually run by your internet provider. The resolver does the legwork. If it has already looked this name up recently, it answers at once from its memory, called a cache.",
+        "actions": [
+          { "type": "show", "targets": ["resolver", "mAsked", "mWait"] },
+          { "type": "flow", "connector": "askResolver" },
+          { "type": "highlight", "targets": ["resolver"] },
+          { "type": "set", "variable": "waitMs", "value": 10 }
+        ]
+      },
+      {
+        "id": "s3", "title": "Nothing remembered",
+        "narration": "This time the resolver has never heard of example.com. It has to ask other servers, starting at the top of the DNS system: a root server.",
+        "actions": [
+          { "type": "show", "targets": ["root"] },
+          { "type": "flow", "connector": "askRoot" },
+          { "type": "highlight", "targets": ["root"], "effect": "spotlight" },
+          { "type": "set", "variable": "asked", "value": 1 },
+          { "type": "set", "variable": "waitMs", "value": 40 }
+        ]
+      },
+      {
+        "id": "s4", "title": "The root points the way",
+        "narration": "The root server does not know the address, but it knows who handles every name ending in .com, and tells the resolver to ask that server next.",
+        "actions": [
+          { "type": "show", "targets": ["tld"] },
+          { "type": "flow", "connector": "askTld" },
+          { "type": "highlight", "targets": ["tld"], "effect": "spotlight" },
+          { "type": "set", "variable": "asked", "value": 2 },
+          { "type": "set", "variable": "waitMs", "value": 80 }
+        ]
+      },
+      {
+        "id": "s5", "title": "The server that knows",
+        "narration": "The .com server still does not know the address, but it knows which server is responsible for example.com. That last server is the one that holds the real answer.",
+        "actions": [
+          { "type": "show", "targets": ["auth"] },
+          { "type": "flow", "connector": "askAuth", "count": 2 },
+          { "type": "highlight", "targets": ["auth"], "effect": "spotlight" },
+          { "type": "set", "variable": "asked", "value": 3 },
+          { "type": "set", "variable": "waitMs", "value": 130 }
+        ]
+      },
+      {
+        "id": "s6", "title": "Answer and remember",
+        "narration": "The resolver gets the address, passes it back to your browser, and keeps a copy for a while. Ask again within that time and it skips the three trips: that is why a site loads faster the second time.",
+        "actions": [
+          { "type": "flow", "connector": "askResolver" },
+          { "type": "highlight", "targets": ["resolver", "browser"] },
+          { "type": "set", "variable": "waitMs", "value": 140 }
+        ]
+      }
+    ]
+  }
+}

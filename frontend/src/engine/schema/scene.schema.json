@@ -5,191 +5,508 @@
   "description": "A learning scene: what exists, what the simulation computes, and what the learner can change.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "metadata", "variables", "elements"],
+  "required": [
+    "schemaVersion",
+    "metadata",
+    "variables",
+    "elements"
+  ],
   "properties": {
-    "schemaVersion": { "type": "string", "pattern": "^1\\.\\d+\\.\\d+$" },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+\\.\\d+$"
+    },
     "metadata": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["title"],
+      "required": [
+        "title"
+      ],
       "properties": {
-        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "kit": { "enum": ["systems"] },
-        "objectives": { "type": "array", "items": { "type": "string" }, "maxItems": 10 }
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "kit": {
+          "enum": [
+            "systems"
+          ]
+        },
+        "objectives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10
+        }
       }
     },
     "stage": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "projection": { "enum": ["flat", "isometric"], "default": "isometric" },
-        "grid": { "type": "boolean", "default": true }
+        "projection": {
+          "enum": [
+            "flat",
+            "isometric"
+          ],
+          "default": "isometric"
+        },
+        "grid": {
+          "type": "boolean",
+          "default": true
+        }
       }
     },
-    "variables": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/variable" } },
-    "simulation": { "$ref": "#/$defs/simulation" },
-    "elements": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/element" } },
-    "relations": { "type": "array", "maxItems": 400, "items": { "$ref": "#/$defs/connector" } },
+    "variables": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/variable"
+      }
+    },
+    "simulation": {
+      "$ref": "#/$defs/simulation"
+    },
+    "elements": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/element"
+      }
+    },
+    "relations": {
+      "type": "array",
+      "maxItems": 400,
+      "items": {
+        "$ref": "#/$defs/connector"
+      }
+    },
     "overlays": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "labels": { "type": "array", "items": { "$ref": "#/$defs/label" } },
-        "statuses": { "type": "array", "items": { "$ref": "#/$defs/statusBadge" } },
-        "metricCards": { "type": "array", "items": { "$ref": "#/$defs/metricCard" } },
-        "gauges": { "type": "array", "items": { "$ref": "#/$defs/gauge" } },
-        "charts": { "type": "array", "items": { "$ref": "#/$defs/chart" } },
-        "controls": { "type": "array", "items": { "$ref": "#/$defs/control" } }
+        "labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/statusBadge"
+          }
+        },
+        "metricCards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/metricCard"
+          }
+        },
+        "gauges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gauge"
+          }
+        },
+        "charts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/chart"
+          }
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/control"
+          }
+        }
       }
     },
-    "scenarios": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/scenario" } }
+    "scenarios": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    },
+    "timeline": {
+      "$ref": "#/$defs/timeline"
+    }
   },
   "$defs": {
-    "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.]{0,63}$" },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.]{0,63}$"
+    },
     "position": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["x", "y"],
+      "required": [
+        "x",
+        "y"
+      ],
       "properties": {
-        "x": { "type": "number" },
-        "y": { "type": "number" },
-        "z": { "type": "number" }
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
       }
     },
     "numberOrVariable": {
       "description": "A literal number, or the id of a variable that supplies it.",
-      "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/id" }]
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/id"
+        }
+      ]
     },
     "category": {
       "description": "Semantic categories, never colour alone.",
       "type": "string",
-      "enum": ["success", "information", "warning", "critical", "neutral"]
+      "enum": [
+        "success",
+        "information",
+        "warning",
+        "critical",
+        "neutral"
+      ]
     },
     "threshold": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["upTo", "category"],
+      "required": [
+        "upTo",
+        "category"
+      ],
       "properties": {
-        "upTo": { "type": "number", "description": "Applies while value <= upTo (inclusive)." },
-        "category": { "$ref": "#/$defs/category" },
-        "label": { "type": "string", "maxLength": 40 }
+        "upTo": {
+          "type": "number",
+          "description": "Applies while value <= upTo (inclusive)."
+        },
+        "category": {
+          "$ref": "#/$defs/category"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 40
+        }
       }
     },
     "variable": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "type", "initialValue"],
+      "required": [
+        "id",
+        "type",
+        "initialValue"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "type": { "enum": ["number", "integer", "boolean"] },
-        "initialValue": { "type": ["number", "boolean"] },
-        "unit": { "type": "string", "maxLength": 24 },
-        "description": { "type": "string", "maxLength": 200 },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "number",
+            "integer",
+            "boolean"
+          ]
+        },
+        "initialValue": {
+          "type": [
+            "number",
+            "boolean"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
         "role": {
-          "enum": ["input", "derived", "output"],
+          "enum": [
+            "input",
+            "derived",
+            "output"
+          ],
           "description": "input: the learner may change it. derived: computed from other variables. output: written by the simulation."
         },
         "constraints": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "min": { "type": "number" },
-            "max": { "type": "number" },
-            "step": { "type": "number", "exclusiveMinimum": 0 }
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "step": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           }
         },
         "mutable": {
-          "enum": ["always", "paused", "reset"],
+          "enum": [
+            "always",
+            "paused",
+            "reset"
+          ],
           "default": "always",
           "description": "When an input may change: any time, only while paused, or only with a reset."
         },
-        "expression": { "type": "string", "maxLength": 300 },
-        "history": { "type": "boolean", "default": false }
+        "expression": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "history": {
+          "type": "boolean",
+          "default": false
+        }
       }
     },
     "simulation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["model", "params", "outputs"],
+      "required": [
+        "model",
+        "params",
+        "outputs"
+      ],
       "properties": {
-        "model": { "enum": ["queue"] },
-        "seed": { "type": "integer", "minimum": 0, "default": 1 },
-        "stepSeconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 10, "default": 0.1 },
+        "model": {
+          "enum": [
+            "queue"
+          ]
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 1
+        },
+        "stepSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10,
+          "default": 0.1
+        },
         "params": {
           "type": "object",
           "description": "Model parameter name -> variable id.",
-          "additionalProperties": { "$ref": "#/$defs/id" }
+          "additionalProperties": {
+            "$ref": "#/$defs/id"
+          }
         },
         "outputs": {
           "type": "object",
           "description": "Model output name -> variable id.",
-          "additionalProperties": { "$ref": "#/$defs/id" }
+          "additionalProperties": {
+            "$ref": "#/$defs/id"
+          }
         }
       }
     },
     "element": {
       "oneOf": [
-        { "$ref": "#/$defs/entity" },
-        { "$ref": "#/$defs/crowd" },
-        { "$ref": "#/$defs/queue" }
+        {
+          "$ref": "#/$defs/entity"
+        },
+        {
+          "$ref": "#/$defs/crowd"
+        },
+        {
+          "$ref": "#/$defs/queue"
+        }
       ],
-      "discriminator": { "propertyName": "type" }
+      "discriminator": {
+        "propertyName": "type"
+      }
     },
     "entity": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "type", "variant", "label"],
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "label"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "type": { "const": "entity" },
-        "variant": { "enum": ["block", "cylinder", "machine"] },
-        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "icon": { "type": "string", "maxLength": 40 },
-        "position": { "$ref": "#/$defs/position" },
-        "stateRef": { "$ref": "#/$defs/id", "description": "Variable whose value is shown as this entity's status." }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "entity"
+        },
+        "variant": {
+          "enum": [
+            "block",
+            "cylinder",
+            "machine"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
+        "stateRef": {
+          "$ref": "#/$defs/id",
+          "description": "Variable whose value is shown as this entity's status."
+        }
       }
     },
     "crowd": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "type", "label", "count"],
+      "required": [
+        "id",
+        "type",
+        "label",
+        "count"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "type": { "const": "crowd" },
-        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "category": { "enum": ["human", "customer", "device", "generic"], "default": "generic" },
-        "count": { "$ref": "#/$defs/numberOrVariable" },
-        "representation": { "enum": ["repeated-icons", "aggregate"], "default": "repeated-icons" },
-        "position": { "$ref": "#/$defs/position" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "crowd"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "category": {
+          "enum": [
+            "human",
+            "customer",
+            "device",
+            "generic"
+          ],
+          "default": "generic"
+        },
+        "count": {
+          "$ref": "#/$defs/numberOrVariable"
+        },
+        "representation": {
+          "enum": [
+            "repeated-icons",
+            "aggregate"
+          ],
+          "default": "repeated-icons"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        }
       }
     },
     "queue": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "type", "label", "lengthRef", "capacity"],
+      "required": [
+        "id",
+        "type",
+        "label",
+        "lengthRef",
+        "capacity"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "type": { "const": "queue" },
-        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "discipline": { "enum": ["fifo"], "default": "fifo" },
-        "lengthRef": { "$ref": "#/$defs/id", "description": "Variable holding the number of waiting items." },
-        "capacity": { "$ref": "#/$defs/numberOrVariable" },
-        "position": { "$ref": "#/$defs/position" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "queue"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "discipline": {
+          "enum": [
+            "fifo"
+          ],
+          "default": "fifo"
+        },
+        "lengthRef": {
+          "$ref": "#/$defs/id",
+          "description": "Variable holding the number of waiting items."
+        },
+        "capacity": {
+          "$ref": "#/$defs/numberOrVariable"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        }
       }
     },
     "connector": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "source", "target"],
+      "required": [
+        "id",
+        "source",
+        "target"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "source": { "$ref": "#/$defs/id" },
-        "target": { "$ref": "#/$defs/id" },
-        "direction": { "enum": ["directed", "bidirectional", "undirected"], "default": "directed" },
-        "geometry": { "enum": ["straight", "curved", "orthogonal"], "default": "straight" },
-        "label": { "type": "string", "maxLength": 60 },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "target": {
+          "$ref": "#/$defs/id"
+        },
+        "direction": {
+          "enum": [
+            "directed",
+            "bidirectional",
+            "undirected"
+          ],
+          "default": "directed"
+        },
+        "geometry": {
+          "enum": [
+            "straight",
+            "curved",
+            "orthogonal"
+          ],
+          "default": "straight"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
         "flowOn": {
-          "enum": ["arrival", "start", "departure", "drop"],
+          "enum": [
+            "arrival",
+            "start",
+            "departure",
+            "drop"
+          ],
           "description": "Simulation event that sends a packet along this connector."
         }
       }
@@ -197,61 +514,168 @@
     "label": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "target", "text"],
+      "required": [
+        "id",
+        "target",
+        "text"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "variant": { "enum": ["plain", "value"], "default": "plain" },
-        "target": { "$ref": "#/$defs/id" },
-        "text": { "type": "string", "maxLength": 120 },
-        "valueRef": { "$ref": "#/$defs/id" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "variant": {
+          "enum": [
+            "plain",
+            "value"
+          ],
+          "default": "plain"
+        },
+        "target": {
+          "$ref": "#/$defs/id"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "valueRef": {
+          "$ref": "#/$defs/id"
+        }
       }
     },
     "statusBadge": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "variableRef", "thresholds"],
+      "required": [
+        "id",
+        "variableRef",
+        "thresholds"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "target": { "$ref": "#/$defs/id" },
-        "variableRef": { "$ref": "#/$defs/id" },
-        "thresholds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/threshold" } }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "target": {
+          "$ref": "#/$defs/id"
+        },
+        "variableRef": {
+          "$ref": "#/$defs/id"
+        },
+        "thresholds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/threshold"
+          }
+        }
       }
     },
     "metricCard": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "label", "variableRef"],
+      "required": [
+        "id",
+        "label",
+        "variableRef"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "variableRef": { "$ref": "#/$defs/id" },
-        "format": { "enum": ["integer", "decimal", "percent", "seconds"], "default": "decimal" },
-        "precision": { "type": "integer", "minimum": 0, "maximum": 6 },
-        "thresholds": { "type": "array", "items": { "$ref": "#/$defs/threshold" } }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "variableRef": {
+          "$ref": "#/$defs/id"
+        },
+        "format": {
+          "enum": [
+            "integer",
+            "decimal",
+            "percent",
+            "seconds"
+          ],
+          "default": "decimal"
+        },
+        "precision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/threshold"
+          }
+        }
       }
     },
     "gauge": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "label", "variableRef", "min", "max"],
+      "required": [
+        "id",
+        "label",
+        "variableRef",
+        "min",
+        "max"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "variableRef": { "$ref": "#/$defs/id" },
-        "variant": { "enum": ["linear"], "default": "linear" },
-        "min": { "type": "number" },
-        "max": { "type": "number" },
-        "thresholds": { "type": "array", "items": { "$ref": "#/$defs/threshold" } }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "variableRef": {
+          "$ref": "#/$defs/id"
+        },
+        "variant": {
+          "enum": [
+            "linear"
+          ],
+          "default": "linear"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/threshold"
+          }
+        }
       }
     },
     "chart": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "title", "series"],
+      "required": [
+        "id",
+        "title",
+        "series"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "variant": { "enum": ["line"], "default": "line" },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "variant": {
+          "enum": [
+            "line"
+          ],
+          "default": "line"
+        },
         "series": {
           "type": "array",
           "minItems": 1,
@@ -259,30 +683,75 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "label", "variableRef"],
+            "required": [
+              "id",
+              "label",
+              "variableRef"
+            ],
             "properties": {
-              "id": { "$ref": "#/$defs/id" },
-              "label": { "type": "string", "maxLength": 40 },
-              "variableRef": { "$ref": "#/$defs/id" }
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "variableRef": {
+                "$ref": "#/$defs/id"
+              }
             }
           }
         },
-        "yMin": { "type": "number" },
-        "yMax": { "type": "number" },
-        "windowSeconds": { "type": "number", "exclusiveMinimum": 0, "default": 60 }
+        "yMin": {
+          "type": "number"
+        },
+        "yMax": {
+          "type": "number"
+        },
+        "windowSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 60
+        }
       }
     },
     "control": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "kind", "label"],
+      "required": [
+        "id",
+        "kind",
+        "label"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "kind": { "enum": ["slider", "number", "toggle", "action", "scenario"] },
-        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "variableRef": { "$ref": "#/$defs/id", "description": "For slider, number and toggle: the input variable to change." },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "slider",
+            "number",
+            "toggle",
+            "action",
+            "scenario"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "variableRef": {
+          "$ref": "#/$defs/id",
+          "description": "For slider, number and toggle: the input variable to change."
+        },
         "action": {
-          "enum": ["start", "pause", "step", "reset"],
+          "enum": [
+            "start",
+            "pause",
+            "step",
+            "reset"
+          ],
           "description": "For kind \"action\": a simulation command."
         }
       }
@@ -290,15 +759,223 @@
     "scenario": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "label", "values"],
+      "required": [
+        "id",
+        "label",
+        "values"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "description": { "type": "string", "maxLength": 200 },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
         "values": {
           "type": "object",
           "description": "Input variable id -> its value in this scenario.",
-          "additionalProperties": { "type": ["number", "boolean"] }
+          "additionalProperties": {
+            "type": [
+              "number",
+              "boolean"
+            ]
+          }
+        }
+      }
+    },
+    "timeline": {
+      "description": "A lesson: steps shown one after another. Without a timeline everything is visible at once. With one, everything starts hidden and steps reveal it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steps"
+      ],
+      "properties": {
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "narration",
+        "actions"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "narration": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "What is said and shown as text for this step."
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        }
+      }
+    },
+    "action": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/showAction"
+        },
+        {
+          "$ref": "#/$defs/hideAction"
+        },
+        {
+          "$ref": "#/$defs/highlightAction"
+        },
+        {
+          "$ref": "#/$defs/flowAction"
+        },
+        {
+          "$ref": "#/$defs/setAction"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "showAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "targets"
+      ],
+      "description": "Reveal elements, metric cards, gauges or charts. Connectors appear by themselves once both ends are visible.",
+      "properties": {
+        "type": {
+          "const": "show"
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "hideAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "targets"
+      ],
+      "properties": {
+        "type": {
+          "const": "hide"
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "highlightAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "targets"
+      ],
+      "description": "Draw attention to elements during this step only.",
+      "properties": {
+        "type": {
+          "const": "highlight"
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "effect": {
+          "enum": [
+            "outline",
+            "spotlight"
+          ],
+          "default": "outline"
+        }
+      }
+    },
+    "flowAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "connector"
+      ],
+      "description": "Send packets along a connector when the step starts.",
+      "properties": {
+        "type": {
+          "const": "flow"
+        },
+        "connector": {
+          "$ref": "#/$defs/id"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 1
+        }
+      }
+    },
+    "setAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "variable",
+        "value"
+      ],
+      "description": "Give an input variable a value from this step on.",
+      "properties": {
+        "type": {
+          "const": "set"
+        },
+        "variable": {
+          "$ref": "#/$defs/id"
+        },
+        "value": {
+          "type": [
+            "number",
+            "boolean"
+          ]
         }
       }
     }

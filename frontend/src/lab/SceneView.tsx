@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CATEGORY_SYMBOL, formatValue, rate } from '../engine/format/format'
 import { project, type Point, type View } from '../engine/projection/projection'
-import type { SimulationRunner } from '../engine/simulation/runner'
 import type { Scene, Threshold } from '../engine/schema/types.generated'
 import type { VariableStore } from '../engine/variables/store'
 import { useNumber, usePrefersReducedMotion, useStoreVersion, useVariable } from './hooks'
@@ -19,8 +18,24 @@ interface Packet {
   born: number
 }
 
-export function SceneView({ scene, runner }: { scene: Scene; runner: SimulationRunner }) {
-  const { store } = runner
+export type Highlight = { ids: ReadonlySet<string>; effect: 'outline' | 'spotlight' } | null
+
+/** Where packets come from: the simulation (on its events) or a lesson step. */
+export interface PacketSource {
+  subscribe(send: (connectorIds: string[]) => void): () => void
+}
+
+interface Props {
+  scene: Scene
+  store: VariableStore
+  packets: PacketSource
+  /** Ids on screen right now; null shows everything (a scene without a lesson). */
+  visible?: ReadonlySet<string> | null
+  highlight?: Highlight
+}
+
+export function SceneView({ scene, store, packets: source, visible = null, highlight = null }: Props) {
+  const shown = (id: string) => visible === null || visible.has(id)
   const projection = scene.stage?.projection ?? 'isometric'
   const view: View = useMemo(
     () => ({ projection, scale: projection === 'flat' ? 64 : 34, heightScale: 30 }),
@@ -54,17 +69,18 @@ export function SceneView({ scene, runner }: { scene: Scene; runner: SimulationR
   useEffect(() => {
     if (reduced) return
     let key = 0
-    return runner.onEvents((events) => {
-      const born = performance.now()
-      const fresh: Packet[] = []
-      for (const ev of events) {
-        for (const r of scene.relations ?? []) {
-          if (r.flowOn === ev.kind) fresh.push({ key: key++, connectorId: r.id, born })
-        }
-      }
+    return source.subscribe((connectorIds) => {
+      const start = performance.now()
+      // several packets on one connector leave one after another, not on top of each other
+      const seen = new Map<string, number>()
+      const fresh = connectorIds.map((connectorId) => {
+        const n = seen.get(connectorId) ?? 0
+        seen.set(connectorId, n + 1)
+        return { key: key++, connectorId, born: start + n * 220 }
+      })
       if (fresh.length > 0) setPackets((old) => [...old, ...fresh].slice(-MAX_PACKETS))
     })
-  }, [runner, scene.relations, reduced])
+  }, [source, reduced])
   const moving = packets.length > 0
   useEffect(() => {
     if (!moving) return
@@ -88,13 +104,13 @@ export function SceneView({ scene, runner }: { scene: Scene; runner: SimulationR
 
   return (
     <svg
-      className="scene"
+      className={`scene${highlight?.effect === 'spotlight' && highlight.ids.size > 0 ? ' spot' : ''}`}
       viewBox={`${frame.minX} ${frame.minY} ${frame.w} ${frame.h}`}
       role="img"
       aria-labelledby="scene-title scene-desc"
     >
       <title id="scene-title">{scene.metadata.title}</title>
-      <SceneDescription scene={scene} store={store} />
+      <SceneDescription scene={scene} store={store} visible={visible} />
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
           <path d="M0,0 L10,5 L0,10 z" className="arrow-head" />
@@ -103,7 +119,7 @@ export function SceneView({ scene, runner }: { scene: Scene; runner: SimulationR
 
       {scene.stage?.grid !== false && <Grid at={at} view={view} />}
 
-      {(scene.relations ?? []).map((r) => {
+      {(scene.relations ?? []).filter((r) => shown(r.id)).map((r) => {
         const a = at.get(r.source)?.screen
         const b = at.get(r.target)?.screen
         if (!a || !b) return null
@@ -116,12 +132,14 @@ export function SceneView({ scene, runner }: { scene: Scene; runner: SimulationR
         )
       })}
 
-      {ordered.map((e) => {
+      {ordered.filter((e) => shown(e.id)).map((e) => {
         const place = at.get(e.id)!
+        const lit = highlight?.ids.has(e.id) ?? false
         return (
-          <g key={e.id} transform={`translate(${place.screen.x} ${place.screen.y})`}>
+          <g key={e.id} className={`item${lit ? ' hl' : ''}`} transform={`translate(${place.screen.x} ${place.screen.y})`}>
+            {lit && <ellipse className="halo" cx={0} cy={6} rx={58} ry={31} />}
             <Shape el={e} view={view} world={place.world} store={store} />
-            <Decorations el={e} scene={scene} store={store} />
+            <Decorations el={e} scene={scene} store={store} visible={visible} />
           </g>
         )
       })}
@@ -130,9 +148,10 @@ export function SceneView({ scene, runner }: { scene: Scene; runner: SimulationR
         const r = scene.relations?.find((x) => x.id === pk.connectorId)
         const a = r && at.get(r.source)?.screen
         const b = r && at.get(r.target)?.screen
-        if (!a || !b) return null
+        if (!a || !b || !shown(pk.connectorId)) return null
+        if (now < pk.born) return null // waiting its turn
         const [p, q] = shorten(a, b, 34)
-        const t = Math.min(1, Math.max(0, (now - pk.born) / PACKET_MS))
+        const t = Math.min(1, (now - pk.born) / PACKET_MS)
         return <circle key={pk.key} className="packet" r={5} cx={p.x + (q.x - p.x) * t} cy={p.y + (q.y - p.y) * t} />
       })}
     </svg>
@@ -250,9 +269,10 @@ function QueueSlots({ el, store }: { el: Extract<El, { type: 'queue' }>; store: 
 
 // ---- labels and status chips under each element -----------------------------------------------
 
-function Decorations({ el, scene, store }: { el: El; scene: Scene; store: VariableStore }) {
-  const statuses = scene.overlays?.statuses?.filter((s) => s.target === el.id) ?? []
-  const labels = scene.overlays?.labels?.filter((l) => l.target === el.id) ?? []
+function Decorations({ el, scene, store, visible }: { el: El; scene: Scene; store: VariableStore; visible: ReadonlySet<string> | null }) {
+  const on = (id: string) => visible === null || visible.has(id)
+  const statuses = scene.overlays?.statuses?.filter((s) => s.target === el.id && on(s.id)) ?? []
+  const labels = scene.overlays?.labels?.filter((l) => l.target === el.id && on(l.id)) ?? []
   const base = el.type === 'crowd' ? 26 : 44
   return (
     <g>
@@ -297,9 +317,9 @@ function StatusChip({
 }
 
 /** A text description for screen readers, kept current as the simulation runs. */
-function SceneDescription({ scene, store }: { scene: Scene; store: VariableStore }) {
+function SceneDescription({ scene, store, visible }: { scene: Scene; store: VariableStore; visible: ReadonlySet<string> | null }) {
   useStoreVersion(store)
-  const parts = scene.elements.map((e) => {
+  const parts = scene.elements.filter((e) => visible === null || visible.has(e.id)).map((e) => {
     if (e.type === 'queue') {
       const len = store.get(e.lengthRef)
       const cap = typeof e.capacity === 'string' ? store.get(e.capacity) : e.capacity

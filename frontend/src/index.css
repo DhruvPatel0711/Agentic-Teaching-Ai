@@ -166,3 +166,27 @@ button.cite:hover { background: var(--accent); color: white; }
 .issues li.ok { border-left-color: var(--success); background: #eef7f1; }
 .issues code { font-weight: 700; font-size: 0.78rem; }
 .issues .path { color: var(--muted); font-size: 0.78rem; }
+
+/* ---------- lesson ---------- */
+.lab-tabs { display: flex; gap: 6px; margin: 8px 0 2px; }
+.lab-tabs a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; color: var(--ink); text-decoration: none; background: white; }
+.lab-tabs a.current { background: var(--accent); color: white; border-color: var(--accent); }
+.scene .item { animation: appear 0.35s ease-out; }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+.scene.spot .item:not(.hl) { opacity: 0.3; transition: opacity 0.25s; }
+.scene .halo { fill: rgba(47, 111, 79, 0.1); stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { stroke-opacity: 0.35; fill-opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .scene .item, .scene .halo { animation: none; } .scene.spot .item:not(.hl) { transition: none; } }
+.narration { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.step-count { margin: 0; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.narration-text { margin: 0; font-size: 1.02rem; line-height: 1.55; }
+.narration .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.narration button { background: var(--accent); color: white; border: 0; padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 0.88rem; }
+.narration button:disabled { opacity: 0.45; cursor: default; }
+.narration button.secondary { background: none; color: var(--accent); border: 1px solid var(--accent); }
+.narration button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dots { display: flex; gap: 6px; }
+.narration .dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 2px solid var(--accent); background: white; }
+.narration .dot.done { background: #9cc5ad; }
+.narration .dot.current { background: var(--accent); }
+.read-aloud { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 0.85rem; }
