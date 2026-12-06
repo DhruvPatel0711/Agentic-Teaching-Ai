@@ -154,7 +154,7 @@ export function ControlBar({
   const { playing, guided, muted, captions, speed, voice } = playback
   return (
     <div className="controls-bar" role="toolbar" aria-label="Lesson controls">
-      <button type="button" className="ctl" aria-label="Back" title="Previous scene" onClick={() => lesson.back()} disabled={state.atStart}>
+      <button type="button" className="ctl" aria-label="Previous scene" title="Previous scene" onClick={() => lesson.back()} disabled={state.atStart}>
         <ChevronLeft size={16} aria-hidden="true" /> <span className="ctl-text">Previous</span>
       </button>
       <span className="where" aria-hidden="true">{state.index + 1}/{state.total} <b>{short(state.title ?? '', 18)}</b></span>

@@ -28,7 +28,7 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
   }
 
   return (
-    <div className="lab">
+    <main className="lab">
       <header>
         <div className="lab-nav">
           <a href="#/" className="back">← Back to chat</a>
@@ -80,6 +80,6 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
           {issues.length === 0 && applied !== 'none' && <li className="ok">No problems found.</li>}
         </ul>
       </details>
-    </div>
+    </main>
   )
 }

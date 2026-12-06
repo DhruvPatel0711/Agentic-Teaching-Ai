@@ -15,7 +15,7 @@ test('starts at step 1 with only the first thing on screen', () => {
   expect(screen.getByText('Your browser')).toBeInTheDocument()
   expect(screen.queryByText(RESOLVER)).not.toBeInTheDocument()
   expect(screen.queryByText('Servers asked')).not.toBeInTheDocument() // panels are revealed by steps too
-  expect(screen.getByRole('button', { name: /Back/ })).toBeDisabled()
+  expect(screen.getByRole('button', { name: /Previous/ })).toBeDisabled()
 })
 
 test('Next reveals the next piece, and Back takes it away again', () => {
@@ -24,7 +24,7 @@ test('Next reveals the next piece, and Back takes it away again', () => {
   expect(screen.getByText(stepText(2))).toBeInTheDocument()
   expect(screen.getByText(RESOLVER)).toBeInTheDocument()
   expect(screen.getByText('Servers asked')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Previous/ }))
   expect(screen.queryByText(RESOLVER)).not.toBeInTheDocument()
   expect(screen.queryByText('Servers asked')).not.toBeInTheDocument()
 })
