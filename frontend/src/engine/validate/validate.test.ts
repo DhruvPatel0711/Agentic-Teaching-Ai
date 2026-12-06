@@ -107,3 +107,11 @@ test('unused variables are a warning, not an error', () => {
   expect(r.ok).toBe(true)
   expect(r.issues.map((i) => i.code)).toEqual(['UNUSED_VARIABLE'])
 })
+
+test('the broken fixture reports exactly the planned problems (the backend test checks the same file)', async () => {
+  const broken = (await import('../../fixtures/scenes/broken-poc.json')).default
+  const expected = (await import('../../fixtures/scenes/broken-poc.expected.json')).default
+  const issues = validateScene(broken).issues.map((i) => ({ code: i.code, path: i.path }))
+  expect(issues).toEqual(expected)
+  expect(new Set(expected.map((i) => i.code))).toEqual(new Set(['DUPLICATE_ID', 'UNKNOWN_TARGET', 'EXPR_CYCLE']))
+})

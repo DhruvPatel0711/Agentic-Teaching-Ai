@@ -34,6 +34,7 @@ A local, single-user AI tutor you can talk to. Upload your own study material (P
 2. **Settings.** Copy `.env.example` to `.env` and fill in the keys and `DATABASE_URL`. `.env` is git-ignored.
 3. **Backend.** `cd backend`, then `uv sync` and `uv run alembic upgrade head`.
 4. **Frontend.** `cd frontend`, then `npm install`.
+5. **Scene checker.** `cd frontend`, then `npm run build:validator`. The backend runs this Node command to check scenes with exactly the rules the browser uses (its tests skip themselves until it is built).
 
 ## Run
 

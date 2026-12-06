@@ -1,0 +1,14 @@
+[
+  {
+    "code": "DUPLICATE_ID",
+    "path": "elements[3].id"
+  },
+  {
+    "code": "UNKNOWN_TARGET",
+    "path": "relations[2].target"
+  },
+  {
+    "code": "EXPR_CYCLE",
+    "path": "variables"
+  }
+]

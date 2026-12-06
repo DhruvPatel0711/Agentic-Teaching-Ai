@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     gemini_api_key: str = ""
     ollama_base_url: str = "http://localhost:11434"
+    # Where the built scene checker is; empty means frontend/dist-validator/validate-scene.mjs.
+    validator_path: str = ""
     # Optional tracing in LangSmith (a cloud service). Off by default: traces include prompts
     # and your material, so leave it off when working with private documents.
     langsmith_tracing: bool = False

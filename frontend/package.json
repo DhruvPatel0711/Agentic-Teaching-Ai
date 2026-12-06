@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
-    "schema:types": "node scripts/gen-types.mjs"
+    "schema:types": "node scripts/gen-types.mjs",
+    "build:validator": "esbuild scripts/validate-scene.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-validator/validate-scene.mjs --log-level=warning"
   },
   "dependencies": {
     "ajv": "^8.20.0",
@@ -32,6 +33,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
     "json-schema-to-typescript": "^16.0.0",
     "oxlint": "^1.94.0",

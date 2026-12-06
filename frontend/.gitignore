@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# built by npm run build:validator; the backend runs it
+dist-validator
