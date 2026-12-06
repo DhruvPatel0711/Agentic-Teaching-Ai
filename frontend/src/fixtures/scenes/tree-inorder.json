@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "Walking a binary tree",
+    "kit": "algorithms"
+  },
+  "variables": [],
+  "elements": [],
+  "overlays": {
+    "graphs": [
+      {
+        "id": "g",
+        "title": "Visiting every node of a search tree",
+        "algorithm": "inorder",
+        "directed": true,
+        "start": "F",
+        "nodes": [
+          {
+            "id": "F",
+            "label": "F",
+            "x": 5,
+            "y": 0.5
+          },
+          {
+            "id": "B",
+            "label": "B",
+            "x": 2.5,
+            "y": 3.5
+          },
+          {
+            "id": "G",
+            "label": "G",
+            "x": 7.5,
+            "y": 3.5
+          },
+          {
+            "id": "A",
+            "label": "A",
+            "x": 1,
+            "y": 6.5
+          },
+          {
+            "id": "D",
+            "label": "D",
+            "x": 4,
+            "y": 6.5
+          },
+          {
+            "id": "I",
+            "label": "I",
+            "x": 9,
+            "y": 6.5
+          }
+        ],
+        "edges": [
+          {
+            "from": "F",
+            "to": "B",
+            "side": "left"
+          },
+          {
+            "from": "F",
+            "to": "G",
+            "side": "right"
+          },
+          {
+            "from": "B",
+            "to": "A",
+            "side": "left"
+          },
+          {
+            "from": "B",
+            "to": "D",
+            "side": "right"
+          },
+          {
+            "from": "G",
+            "to": "I",
+            "side": "right"
+          }
+        ]
+      }
+    ]
+  }
+}

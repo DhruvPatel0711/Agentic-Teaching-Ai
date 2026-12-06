@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ALGORITHMS, NAMES, PSEUDOCODE, parseValues, randomValues, trace, type Algorithm } from '../engine/algorithms/sort'
 import type { Scene } from '../engine/schema/types.generated'
 import { usePrefersReducedMotion } from './hooks'
+import { CallPanels, WorkChart } from './SortPanels'
 
 type Sort = NonNullable<NonNullable<Scene['overlays']>['sorts']>[number]
 
@@ -79,8 +80,8 @@ function SortDemo({ demo }: { demo: Sort }) {
   const max = Math.max(...values, 1)
   const slot = W / values.length
   const barW = Math.min(46, slot - 8)
-  const role = (i: number) => (step.moved?.includes(i) ? 'moved' : step.compare?.includes(i) ? 'compare' : step.done.includes(i) ? 'done' : '')
-  const tag = (i: number) => (role(i) === 'moved' ? '↔ moved' : role(i) === 'compare' ? '? compare' : role(i) === 'done' ? '✓ final' : '')
+  const role = (i: number) => (step.moved?.includes(i) ? 'moved' : step.compare?.includes(i) ? 'compare' : step.done.includes(i) ? 'done' : step.pivot === i ? 'pivot' : '')
+  const tag = (i: number) => (role(i) === 'moved' ? '↔ moved' : role(i) === 'compare' ? '? compare' : role(i) === 'done' ? '✓ final' : role(i) === 'pivot' ? '◆ pivot' : '')
 
   return (
     <div className="lab-grid sort">
@@ -107,6 +108,8 @@ function SortDemo({ demo }: { demo: Sort }) {
           <p className="narration-text" aria-live="polite">{step.note}</p>
         </figure>
 
+        <CallPanels steps={steps} index={index} />
+        <WorkChart selected={algorithm} />
         {asking && (
           <div className="predict" role="group" aria-label="Prediction">
             <p>

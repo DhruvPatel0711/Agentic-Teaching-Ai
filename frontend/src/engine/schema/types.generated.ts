@@ -74,6 +74,10 @@ tables?: ValueTable[]
  * @maxItems 2
  */
 sorts?: []|[SortDemo]|[SortDemo, SortDemo]
+/**
+ * @maxItems 1
+ */
+graphs?: []|[GraphDemo]
 }
 /**
  * @maxItems 20
@@ -415,7 +419,7 @@ xs: [number]|[number, number]|[number, number, number]|[number, number, number, 
 export interface SortDemo {
 id: Id
 title: string
-algorithm: ("bubble" | "selection" | "insertion" | "merge")
+algorithm: ("bubble" | "selection" | "insertion" | "merge" | "quick" | "heap")
 /**
  * The starting list. The learner can change it.
  * 
@@ -423,6 +427,56 @@ algorithm: ("bubble" | "selection" | "insertion" | "merge")
  * @maxItems 16
  */
 values: [number, number]|[number, number, number]|[number, number, number, number]|[number, number, number, number, number]|[number, number, number, number, number, number]|[number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]|[number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "graphDemo".
+ */
+export interface GraphDemo {
+id: Id
+title: string
+algorithm: ("bfs" | "dfs" | "dijkstra" | "preorder" | "inorder" | "postorder")
+directed?: boolean
+/**
+ * The node the algorithm starts from (the root of a tree).
+ */
+start: string
+/**
+ * @minItems 2
+ * @maxItems 12
+ */
+nodes: [GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]|[GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode, GraphNode]
+/**
+ * @minItems 1
+ * @maxItems 30
+ */
+edges: [GraphEdge, ...(GraphEdge)[]]
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "graphNode".
+ */
+export interface GraphNode {
+id: Id
+label: string
+x: number
+y: number
+}
+/**
+ * This interface was referenced by `Scene`'s JSON-Schema
+ * via the `definition` "graphEdge".
+ */
+export interface GraphEdge {
+from: Id
+to: Id
+/**
+ * Needed for Dijkstra.
+ */
+weight?: number
+/**
+ * Needed for tree traversals: which child this is.
+ */
+side?: ("left" | "right")
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema

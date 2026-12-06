@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "How a search explores a network of places",
+    "kit": "algorithms"
+  },
+  "variables": [],
+  "elements": [],
+  "overlays": {
+    "graphs": [
+      {
+        "id": "g",
+        "title": "Finding every place reachable from A",
+        "algorithm": "bfs",
+        "start": "A",
+        "nodes": [
+          {
+            "id": "A",
+            "label": "A",
+            "x": 1,
+            "y": 5
+          },
+          {
+            "id": "B",
+            "label": "B",
+            "x": 4,
+            "y": 1.5
+          },
+          {
+            "id": "C",
+            "label": "C",
+            "x": 4,
+            "y": 8.5
+          },
+          {
+            "id": "D",
+            "label": "D",
+            "x": 7,
+            "y": 1.5
+          },
+          {
+            "id": "E",
+            "label": "E",
+            "x": 7,
+            "y": 8.5
+          },
+          {
+            "id": "F",
+            "label": "F",
+            "x": 9.5,
+            "y": 5
+          }
+        ],
+        "edges": [
+          {
+            "from": "A",
+            "to": "B"
+          },
+          {
+            "from": "A",
+            "to": "C"
+          },
+          {
+            "from": "B",
+            "to": "D"
+          },
+          {
+            "from": "C",
+            "to": "D"
+          },
+          {
+            "from": "C",
+            "to": "E"
+          },
+          {
+            "from": "D",
+            "to": "F"
+          },
+          {
+            "from": "E",
+            "to": "F"
+          }
+        ]
+      }
+    ]
+  }
+}

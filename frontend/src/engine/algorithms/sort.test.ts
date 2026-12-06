@@ -70,3 +70,49 @@ test('random lists are reproducible', () => {
   expect(randomValues(5, 6)).toEqual(randomValues(5, 6))
   expect(randomValues(5, 6)).not.toEqual(randomValues(6, 6))
 })
+
+import { recursionTree, workByAlgorithm, WORK_SIZES } from './sort'
+
+test('quick sort puts the pivot in its final place at every partition', () => {
+  const steps = trace('quick', [6, 2, 9, 4, 1, 8])
+  const placed = steps.filter((s) => s.line === 4)
+  expect(placed.length).toBeGreaterThan(0)
+  for (const s of placed) expect(s.done.length).toBeGreaterThan(0)
+  expect(steps.at(-1)!.array).toEqual([1, 2, 4, 6, 8, 9])
+})
+
+test('heap sort builds a max-heap first: after the build the largest value is at position 0', () => {
+  const steps = trace('heap', [3, 9, 2, 7, 5, 1, 8])
+  const built = steps.find((s) => s.note.startsWith('The heap is built'))!
+  expect(built.array[0]).toBe(9)
+})
+
+test('merge and quick sort open and close calls: the stack starts and ends empty and never exceeds the list size', () => {
+  for (const algorithm of ['merge', 'quick'] as const) {
+    const steps = trace(algorithm, randomValues(4, 9))
+    expect(steps[0].stack).toEqual([])
+    expect(steps.at(-1)!.stack).toEqual([])
+    expect(Math.max(...steps.map((s) => s.stack.length))).toBeLessThanOrEqual(9)
+    expect(steps.some((s) => s.stack.length > 1)).toBe(true) // real recursion shows
+  }
+  expect(trace('bubble', [3, 1, 2]).every((s) => s.stack.length === 0)).toBe(true)
+})
+
+test('the recursion tree grows step by step and marks the open call', () => {
+  const steps = trace('merge', [4, 3, 2, 1])
+  const early = recursionTree(steps, 1)
+  expect(early.nodes.map((n) => n.label)).toEqual(['mergeSort(0, 3)'])
+  const all = recursionTree(steps, steps.length - 1)
+  expect(all.nodes).toHaveLength(7) // 4 leaves + 2 halves + the whole list
+  expect(all.nodes[0].depth).toBe(0)
+  expect(recursionTree(steps, 3).active).toContain('mergeSort(0, 3) > mergeSort(0, 1)')
+})
+
+test('work grows much faster for bubble sort than for merge, quick and heap sort on long lists', () => {
+  const work = workByAlgorithm()
+  const last = WORK_SIZES.length - 1
+  expect(work.bubble[last]).toBeGreaterThan(work.merge[last] * 2)
+  expect(work.bubble[last]).toBeGreaterThan(work.quick[last] * 2)
+  expect(work.bubble[last]).toBeGreaterThan(work.heap[last] * 1.5)
+  for (const a of ALGORITHMS) expect(work[a][last]).toBeGreaterThan(work[a][0]) // more items, more work
+})

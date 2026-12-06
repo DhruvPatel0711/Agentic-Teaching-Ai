@@ -130,7 +130,7 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
   scene.elements.forEach((e, i) => claim(e.id, `elements[${i}].id`))
   scene.relations?.forEach((r, i) => claim(r.id, `relations[${i}].id`))
   const o = scene.overlays ?? {}
-  for (const key of ['labels', 'statuses', 'metricCards', 'gauges', 'charts', 'controls', 'plots', 'equations', 'tables', 'sorts'] as const) {
+  for (const key of ['labels', 'statuses', 'metricCards', 'gauges', 'charts', 'controls', 'plots', 'equations', 'tables', 'sorts', 'graphs'] as const) {
     o[key]?.forEach((x, i) => claim(x.id, `overlays.${key}[${i}].id`))
   }
   o.plots?.forEach((pl, i) => {
@@ -215,6 +215,35 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
   })
   o.tables?.forEach((t, i) => {
     if (!curveIds.has(t.curve)) err('UNKNOWN_TARGET', `overlays.tables[${i}].curve`, `Table "${t.id}" uses curve "${t.curve}", which no plot defines.`, `Use one of: ${[...curveIds].join(', ') || '(no curves yet)'}.`, t.curve)
+  })
+
+  // --- algorithms: graphs and trees ----------------------------------------------------------
+  o.graphs?.forEach((g, i) => {
+    const base = `overlays.graphs[${i}]`
+    const ids = new Set<string>()
+    g.nodes.forEach((n, j) => {
+      if (ids.has(n.id)) err('DUPLICATE_ID', `${base}.nodes[${j}].id`, `Two nodes in "${g.id}" are called "${n.id}".`, 'Give every node its own id.', n.id)
+      ids.add(n.id)
+    })
+    const node = (id: string, path: string) => {
+      if (!ids.has(id)) err('UNKNOWN_TARGET', path, `No node "${id}" in graph "${g.id}".`, `Use one of: ${[...ids].join(', ')}.`, id)
+    }
+    node(g.start, `${base}.start`)
+    g.edges.forEach((e, j) => {
+      node(e.from, `${base}.edges[${j}].from`)
+      node(e.to, `${base}.edges[${j}].to`)
+      if (e.from === e.to) err('UNKNOWN_TARGET', `${base}.edges[${j}]`, `An edge starts and ends at "${e.from}".`, 'Connect two different nodes.', e.from)
+      if (g.algorithm === 'dijkstra' && e.weight === undefined) err('BAD_RANGE', `${base}.edges[${j}].weight`, `Dijkstra needs a weight on every edge.`, 'Add "weight": a positive number.')
+    })
+    if (['preorder', 'inorder', 'postorder'].includes(g.algorithm)) {
+      const seen = new Map<string, number>()
+      g.edges.forEach((e, j) => {
+        if (!e.side) err('BAD_RANGE', `${base}.edges[${j}].side`, `A tree edge needs "side": "left" or "right".`, 'Say which child it leads to.')
+        const key = `${e.from}:${e.side}`
+        if (e.side && seen.has(key)) err('DUPLICATE_ID', `${base}.edges[${j}]`, `Node "${e.from}" has two ${e.side} children.`, 'A binary tree node has at most one left and one right child.', e.from)
+        seen.set(key, j)
+      })
+    }
   })
 
   function checkThresholds(list: { upTo: number }[], path: string) {

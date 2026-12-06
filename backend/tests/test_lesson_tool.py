@@ -117,5 +117,5 @@ def test_dsa_schema_is_tiny_and_only_allows_sorts():
     from app.lessons.schema import dsa_schema
 
     s = dsa_schema("groq")
-    assert set(s["properties"]["overlays"]["properties"]) == {"sorts"}
+    assert set(s["properties"]["overlays"]["properties"]) == {"sorts", "graphs"}
     assert "sortDemo" in s["$defs"]

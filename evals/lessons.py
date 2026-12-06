@@ -28,6 +28,12 @@ TOPICS = [
     ("dsa", "Selection sort"),
     ("dsa", "Merge sort"),
     ("dsa", "Why insertion sort is fast on nearly sorted lists"),
+    ("dsa", "Quick sort"),
+    ("dsa", "Heap sort"),
+    ("dsa", "Breadth-first search in a network"),
+    ("dsa", "Depth-first search"),
+    ("dsa", "Dijkstra shortest path"),
+    ("dsa", "In-order traversal of a binary search tree"),
 ]
 
 

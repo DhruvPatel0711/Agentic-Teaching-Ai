@@ -82,8 +82,8 @@ async def generate_scene(topic: str, kind: str = "lesson") -> LessonResult:
             steps = (
                 len(scene["timeline"]["steps"]) if kind == "lesson" else MIN_STEPS
             )  # only lessons have steps
-            if kind == "dsa" and not o.get("sorts"):
-                notes = "- The scene needs overlays.sorts with one sort demo."
+            if kind == "dsa" and not (o.get("sorts") or o.get("graphs")):
+                notes = "- The scene needs overlays.sorts or overlays.graphs with one demo."
                 result.critic_notes = [notes]
             elif kind == "math" and not (o.get("plots") and o.get("controls")):
                 notes = "- An explorer needs at least one plot and one slider in overlays."

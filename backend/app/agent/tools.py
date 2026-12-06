@@ -52,7 +52,7 @@ class CreateExplorerArgs(BaseModel):
 
 class CreateAlgorithmArgs(BaseModel):
     topic: str = Field(
-        description="The sorting algorithm to show, e.g. 'bubble sort' or 'merge sort'"
+        description="The algorithm to show, e.g. 'merge sort', 'breadth-first search' or 'Dijkstra'"
     )
 
 
@@ -105,9 +105,11 @@ EXPLORER = _tool(
 )
 ALGORITHM = _tool(
     "create_algorithm_demo",
-    "Build a step-by-step visualiser of a sorting algorithm (bubble, selection, insertion or "
-    "merge sort): the list as bars, each comparison and swap, the pseudocode line running, and "
-    "predictions. Use it when the learner wants to see or watch how a sorting algorithm works.",
+    "Build a step-by-step visualiser of an algorithm: sorting (bubble, selection, insertion, "
+    "merge, quick, heap), graph search (breadth-first, depth-first), shortest paths (Dijkstra) "
+    "or binary tree traversal (pre-, in-, post-order). Shows each step, the pseudocode line "
+    "running, the stack or queue, and predictions. Use it when the learner wants to see or "
+    "watch how such an algorithm works.",
     CreateAlgorithmArgs,
 )
 HIGHLIGHT = _tool(
@@ -366,7 +368,7 @@ async def _create_algorithm_demo(args: dict, ctx: ToolContext) -> ToolOutcome:
     ctx.activity("visualizer", "Built a sorting visualiser")
     ctx.emit({"type": "lesson", "scene": result.scene})
     return ToolOutcome(
-        "A step-by-step sorting visualiser now appears below your reply: the learner can step "
+        "A step-by-step algorithm visualiser now appears below your reply: the learner can step "
         "forward and back, run it, change the list, switch algorithm and make predictions. "
         "Introduce it in one or two sentences and suggest one thing to try. "
         "Do not repeat what is on screen."

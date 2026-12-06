@@ -8,6 +8,7 @@ import { Controls } from './Controls'
 import { useAnimationLoop, useVariable } from './hooks'
 import { Inspector } from './Inspector'
 import { MathBody } from './MathBody'
+import { GraphBody } from './GraphBody'
 import { SortBody } from './SortBody'
 import { LessonBody } from './Lesson'
 import { Chart, Gauge, MetricCard } from './Panels'
@@ -94,6 +95,7 @@ export function LabBody({ scene, resumeKey, pointAt }: { scene: Scene; resumeKey
   // A scene with lesson steps is played as a lesson; one with a simulation runs live.
   if (scene.timeline) return <LessonBody scene={scene} resumeKey={resumeKey} pointAt={pointAt} />
   if (scene.overlays?.sorts?.length) return <SortBody scene={scene} />
+  if (scene.overlays?.graphs?.length) return <GraphBody scene={scene} />
   if (!scene.simulation && scene.overlays?.plots?.length) return <MathBody scene={scene} />
   return <SimulationBody scene={scene} />
 }

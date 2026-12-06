@@ -73,3 +73,21 @@ test('the visualiser has no automatic accessibility violations', async () => {
   const r = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 })
+
+test('quick sort marks the pivot and shows the call stack, the recursion tree and the work chart', () => {
+  render(<Lab name="sorting" />)
+  fireEvent.change(screen.getByLabelText('Algorithm'), { target: { value: 'quick' } })
+  fireEvent.click(screen.getByRole('button', { name: /Step/ }))
+  expect(screen.getByText(/as the pivot/)).toBeInTheDocument()
+  expect(screen.getByText('◆ pivot')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Call stack' })).toHaveTextContent('quickSort(0, 6)')
+  expect(screen.getByRole('region', { name: 'Recursion tree' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: /Work for lists of 4 to 32 items/ })).toBeInTheDocument()
+})
+
+test('heap sort can be chosen and finishes sorted', () => {
+  render(<Lab name="sorting" />)
+  fireEvent.change(screen.getByLabelText('Algorithm'), { target: { value: 'heap' } })
+  for (let i = 0; i < 200 && !screen.getByRole('button', { name: /Step/ }).hasAttribute('disabled'); i++) fireEvent.click(screen.getByRole('button', { name: /Step/ }))
+  expect(screen.getByRole('group', { name: /List now: 1, 2, 3, 5, 7, 8, 9/ })).toBeInTheDocument()
+})

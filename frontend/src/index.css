@@ -163,8 +163,8 @@ button.cite:hover { background: var(--accent); color: white; }
 .issues .path { color: var(--muted); font-size: 0.78rem; }
 
 /* ---------- lesson ---------- */
-.lab-tabs { display: flex; gap: 6px; margin: 8px 0 2px; }
-.lab-tabs a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; color: var(--ink); text-decoration: none; background: white; }
+.lab-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 2px; }
+.lab-tabs a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; color: var(--ink); text-decoration: none; background: white; white-space: nowrap; }
 .lab-tabs a.current { background: var(--accent); color: white; border-color: var(--accent); }
 .scene .item { animation: appear 0.35s ease-out; }
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
@@ -249,3 +249,25 @@ button.cite:hover { background: var(--accent); color: white; }
 .codebox ol { list-style: none; margin: 0; padding: 0; }
 .codebox li { padding: 3px var(--space-3); border-left: 4px solid transparent; white-space: pre; overflow-x: auto; }
 .codebox li.now { background: var(--accent-tint); border-left-color: var(--accent); font-weight: 600; }
+.sort .bar.pivot rect { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 3; }
+.calls { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+@media (max-width: 700px) { .calls { grid-template-columns: 1fr; } }
+.calls section, .workchart { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3); margin: 0; }
+.calls h3 { margin: 0 0 var(--space-2); font-size: 0.95rem; }
+.stack, .rtree { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.stack li, .rtree li { padding: 2px 6px; border-left: 4px solid transparent; }
+.stack li.top, .rtree li.now { background: var(--accent-tint); border-left-color: var(--accent); font-weight: 600; }
+.workchart figcaption { font-weight: 600; margin-bottom: var(--space-2); }
+.workchart svg { width: 100%; height: auto; }
+.workchart .tick { font-size: 11px; fill: var(--muted); }
+.workchart .axis.strong { stroke: var(--ink); stroke-width: 1.2; }
+.gedge line { stroke: var(--stroke); stroke-width: 2; }
+.gedge.live line { stroke: var(--information); stroke-width: 4; stroke-dasharray: 6 4; }
+.edge-weight { font-size: 12px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.gnode circle { fill: var(--block-top); stroke: var(--stroke); stroke-width: 2; }
+.gnode.visited circle { fill: var(--success-bg); stroke: var(--success); }
+.gnode.frontier circle { fill: var(--information-bg); stroke: var(--information); stroke-dasharray: 5 3; stroke-width: 3; }
+.gnode.current circle { fill: var(--warning-bg); stroke: var(--warning); stroke-width: 4; }
+.gnode-label { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.gdist { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.mini { margin: var(--space-2) 0 var(--space-1); font-size: 0.9rem; }

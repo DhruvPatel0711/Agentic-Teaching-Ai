@@ -96,7 +96,7 @@ def math_schema(provider: str = "groq") -> dict:
 
 
 def dsa_schema(provider: str = "groq") -> dict:
-    """The slice for a sorting demo: metadata and one sort in the overlays."""
+    """The slice for an algorithm demo: metadata and one sort or one graph in the overlays."""
     schema = copy.deepcopy(schema_for(provider))
     props = schema["properties"]
     for key in list(props):
@@ -104,7 +104,7 @@ def dsa_schema(provider: str = "groq") -> dict:
             del props[key]
     overlays = props["overlays"]["properties"]
     for key in list(overlays):
-        if key != "sorts":
+        if key not in {"sorts", "graphs"}:
             del overlays[key]
     schema["required"] = ["schemaVersion", "metadata", "variables", "elements", "overlays"]
     props["variables"] = {"type": "array", "items": {"type": "object"}, "maxItems": 0}
