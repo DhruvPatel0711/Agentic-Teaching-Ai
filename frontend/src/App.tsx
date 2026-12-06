@@ -17,6 +17,8 @@ export default function App() {
     bottom.current?.scrollIntoView({ block: 'end' })
   }, [chat.messages])
 
+  const lastLesson = chat.messages.findLast((m) => m.lesson)
+
   const submit = () => {
     const text = draft.trim()
     if (!text || chat.streaming) return
@@ -61,7 +63,7 @@ export default function App() {
               ) : (
                 <p>{m.content}</p>
               )}
-              {m.lesson && <LessonBody scene={m.lesson} />}
+              {m.lesson && <LessonBody scene={m.lesson} pointAt={m === lastLesson ? chat.pointer : null} />}
               {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
               {m.role === 'assistant' && !m.lesson && m.id !== 'streaming' && (
                 <button

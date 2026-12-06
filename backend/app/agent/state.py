@@ -14,4 +14,5 @@ class TutorState(TypedDict):
     steps: int  # tool calls used this turn
     materials: list[str]  # the learner's ready documents, with the topics each covers
     hint: str | None  # set when the question closely matches the learner's materials
+    lesson_elements: list[dict]  # id + label of the latest lesson's elements (persists)
     pending_question: dict | None  # quiz question awaiting the learner's answer (persists)

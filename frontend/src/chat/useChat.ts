@@ -18,6 +18,7 @@ export function useChat() {
   const [streaming, setStreaming] = useState(false)
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [pointer, setPointer] = useState<{ ids: string[]; n: number } | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const pendingSources = useRef<Source[] | null>(null)
   const pendingActivity = useRef<ActivityStep[]>([])
@@ -41,8 +42,11 @@ export function useChat() {
       } else if (e.type === 'activity') {
         pendingActivity.current = [...pendingActivity.current, { agent: e.agent, text: e.text }]
         setStatus(e.text)
+      } else if (e.type === 'highlight') {
+        setPointer((p) => ({ ids: e.ids, n: (p?.n ?? 0) + 1 }))
       } else if (e.type === 'lesson') {
         pendingLesson.current = e.scene
+        setPointer(null)
         setMessages((m) => m.map((x) => (x.id === 'streaming' ? { ...x, lesson: e.scene } : x)))
       } else if (e.type === 'sources') {
         pendingSources.current = e.items
@@ -133,5 +137,5 @@ export function useChat() {
     setMessages(id ? await fetchMessages(id) : [])
   }, [])
 
-  return { conversations, activeId, messages, streaming, connected, error, status, send, open }
+  return { conversations, activeId, messages, streaming, connected, error, status, pointer, send, open }
 }

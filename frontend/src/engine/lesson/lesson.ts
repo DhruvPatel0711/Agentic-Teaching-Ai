@@ -73,6 +73,7 @@ export class LessonPlayer {
   private index = 0
   private state: PlayerState
   private readonly settable: Record<string, number | boolean>
+  private manual: ReadonlySet<string> | null = null // set by the Tutor; cleared on the next move
   private listeners = new Set<() => void>()
   private flowListeners = new Set<(flows: LessonState['flows']) => void>()
 
@@ -125,14 +126,25 @@ export class LessonPlayer {
     const target = Math.min(Math.max(index, 0), this.state.total - 1)
     if (target === this.index && !force) return
     this.index = target
+    this.manual = null
     this.state = this.compute()
     this.apply()
     this.listeners.forEach((fn) => fn())
     if (this.state.flows.length > 0) this.flowListeners.forEach((fn) => fn(this.state.flows))
   }
 
+  /** Outline these elements (the ones already on screen) until the learner moves to another step. */
+  point(ids: readonly string[]): void {
+    const shown = visibleIds(this.scene, this.state)
+    const ok = ids.filter((id) => shown?.has(id) ?? true)
+    this.manual = ok.length > 0 ? new Set(ok) : null
+    this.state = this.compute()
+    this.listeners.forEach((fn) => fn())
+  }
+
   private compute(): PlayerState {
     const s = lessonStateAt(this.scene, this.index)
+    if (this.manual) s.highlight = { ids: this.manual, effect: 'outline' }
     return { ...s, atStart: s.index === 0, atEnd: s.index === s.total - 1 }
   }
 

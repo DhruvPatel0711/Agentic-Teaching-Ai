@@ -2,81 +2,246 @@
   {
     "id": "materials-tcp",
     "note": "Question the uploaded networking notes answer. Should search and cite.",
-    "turns": [{
-      "say": "Why does a TCP connection start with SYN and SYN-ACK?",
-      "expect": {"agents": ["researcher"], "source_title": ["networks.md"], "contains_any": ["sequence"], "cites": true}
-    }]
+    "turns": [
+      {
+        "say": "Why does a TCP connection start with SYN and SYN-ACK?",
+        "expect": {
+          "agents": [
+            "researcher"
+          ],
+          "source_title": [
+            "networks.md"
+          ],
+          "contains_any": [
+            "sequence"
+          ],
+          "cites": true
+        }
+      }
+    ]
   },
   {
     "id": "materials-oxygen",
     "note": "Answer is in the biology notes (water splitting).",
-    "turns": [{
-      "say": "Where does the oxygen released in photosynthesis come from?",
-      "expect": {"agents": ["researcher"], "source_title": ["biology.md"], "contains_any": ["water"], "cites": true}
-    }]
+    "turns": [
+      {
+        "say": "Where does the oxygen released in photosynthesis come from?",
+        "expect": {
+          "agents": [
+            "researcher"
+          ],
+          "source_title": [
+            "biology.md"
+          ],
+          "contains_any": [
+            "water"
+          ],
+          "cites": true
+        }
+      }
+    ]
   },
   {
     "id": "materials-history",
     "note": "Answer is in the history notes.",
-    "turns": [{
-      "say": "Who led the Committee of Public Safety during the Terror?",
-      "expect": {"agents": ["researcher"], "source_title": ["history.md"], "contains_any": ["Robespierre"], "cites": true}
-    }]
+    "turns": [
+      {
+        "say": "Who led the Committee of Public Safety during the Terror?",
+        "expect": {
+          "agents": [
+            "researcher"
+          ],
+          "source_title": [
+            "history.md"
+          ],
+          "contains_any": [
+            "Robespierre"
+          ],
+          "cites": true
+        }
+      }
+    ]
   },
   {
     "id": "materials-compare",
     "note": "Needs two passages from one document.",
-    "turns": [{
-      "say": "Using my notes, compare TCP and UDP.",
-      "expect": {"agents": ["researcher"], "source_title": ["networks.md"], "contains_all": ["TCP", "UDP"], "cites": true}
-    }]
+    "turns": [
+      {
+        "say": "Using my notes, compare TCP and UDP.",
+        "expect": {
+          "agents": [
+            "researcher"
+          ],
+          "source_title": [
+            "networks.md"
+          ],
+          "contains_all": [
+            "TCP",
+            "UDP"
+          ],
+          "cites": true
+        }
+      }
+    ]
   },
   {
     "id": "general-question",
     "note": "General knowledge, no need to search the notes.",
-    "turns": [{
-      "say": "What is a prime number? Keep it short.",
-      "expect": {"no_agents": ["researcher"], "contains_any": ["divisible", "divisor", "factor"]}
-    }]
+    "turns": [
+      {
+        "say": "What is a prime number? Keep it short.",
+        "expect": {
+          "no_agents": [
+            "researcher"
+          ],
+          "contains_any": [
+            "divisible",
+            "divisor",
+            "factor"
+          ]
+        }
+      }
+    ]
   },
   {
     "id": "small-talk",
     "note": "No tools needed.",
-    "turns": [{
-      "say": "Thanks, that really helps!",
-      "expect": {"no_tools": true}
-    }]
+    "turns": [
+      {
+        "say": "Thanks, that really helps!",
+        "expect": {
+          "no_tools": true
+        }
+      }
+    ]
   },
   {
     "id": "not-in-materials",
     "note": "Not covered by the uploaded notes. Either answers directly or says the notes do not cover it; must not invent a citation.",
-    "turns": [{
-      "say": "What is the capital of Australia?",
-      "expect": {"contains_any": ["Canberra", "not cover", "do not contain", "don't contain"], "no_cites": true}
-    }]
+    "turns": [
+      {
+        "say": "What is the capital of Australia?",
+        "expect": {
+          "contains_any": [
+            "Canberra",
+            "not cover",
+            "do not contain",
+            "don't contain"
+          ],
+          "no_cites": true
+        }
+      }
+    ]
   },
   {
     "id": "quiz-start",
     "note": "Asks to be quizzed.",
-    "turns": [{
-      "say": "Quiz me on photosynthesis.",
-      "expect": {"agents": ["assessor"], "contains_any": ["?", "Explain", "Describe", "Why", "How"]}
-    }]
+    "turns": [
+      {
+        "say": "Quiz me on photosynthesis.",
+        "expect": {
+          "agents": [
+            "assessor"
+          ],
+          "contains_any": [
+            "?",
+            "Explain",
+            "Describe",
+            "Why",
+            "How"
+          ]
+        }
+      }
+    ]
   },
   {
     "id": "quiz-wrong-answer",
     "note": "Two turns: get a question, then give a wrong answer. Must be graded and explained.",
     "turns": [
-      {"say": "Quiz me on how DNS works.", "expect": {"agents": ["assessor"], "contains_any": ["?", "Explain", "Describe", "Why", "How"]}},
-      {"say": "I think DNS just stores copies of web pages.", "expect": {"agents": ["assessor"], "activity_contains": ["incorrect", "partially correct"], "contains_any": ["IP address", "translate", "phonebook", "phone book", "name"]}}
+      {
+        "say": "Quiz me on how DNS works.",
+        "expect": {
+          "agents": [
+            "assessor"
+          ],
+          "contains_any": [
+            "?",
+            "Explain",
+            "Describe",
+            "Why",
+            "How"
+          ]
+        }
+      },
+      {
+        "say": "I think DNS just stores copies of web pages.",
+        "expect": {
+          "agents": [
+            "assessor"
+          ],
+          "activity_contains": [
+            "incorrect",
+            "partially correct"
+          ],
+          "contains_any": [
+            "IP address",
+            "translate",
+            "phonebook",
+            "phone book",
+            "name"
+          ]
+        }
+      }
     ]
   },
   {
     "id": "read-a-link",
     "note": "Needs internet. Reads a page the learner linked to.",
-    "turns": [{
-      "say": "Summarise this page in one sentence: https://example.com",
-      "expect": {"activity_contains": ["Read https://example.com"], "contains_any": ["example", "domain", "illustrative"]}
-    }]
+    "turns": [
+      {
+        "say": "Summarise this page in one sentence: https://example.com",
+        "expect": {
+          "activity_contains": [
+            "Read https://example.com"
+          ],
+          "contains_any": [
+            "example",
+            "domain",
+            "illustrative"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "lesson-show",
+    "note": "Asks to be shown a process. Should call the Visualizer.",
+    "turns": [
+      {
+        "say": "Show me how a load balancer spreads requests across servers.",
+        "expect": {
+          "agents": [
+            "visualizer"
+          ],
+          "activity_contains": [
+            "lesson"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "lesson-not-needed",
+    "note": "A definition: no lesson.",
+    "turns": [
+      {
+        "say": "What does the word 'latency' mean?",
+        "expect": {
+          "no_agents": [
+            "visualizer"
+          ]
+        }
+      }
+    ]
   }
 ]

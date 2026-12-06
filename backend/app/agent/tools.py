@@ -40,6 +40,10 @@ class CreateLessonArgs(BaseModel):
     topic: str = Field(description="The one idea to teach, e.g. 'how a TCP handshake works'")
 
 
+class HighlightArgs(BaseModel):
+    ids: list[str] = Field(description="Element ids from the lesson's element list")
+
+
 class NoArgs(BaseModel):
     pass
 
@@ -80,7 +84,14 @@ LESSON = _tool(
     "offer. Good for processes and systems (how X works); not for definitions or opinions.",
     CreateLessonArgs,
 )
-ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, LESSON]
+HIGHLIGHT = _tool(
+    "highlight_in_lesson",
+    "Point at parts of the animated lesson already shown to the learner (outline them on "
+    "screen) while you answer a question about it. Only the element ids listed for the lesson "
+    "are valid.",
+    HighlightArgs,
+)
+ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, LESSON, HIGHLIGHT]
 
 
 @dataclass
@@ -108,6 +119,8 @@ def tools_for(state: TutorState) -> list[StructuredTool]:
         tools.remove(SEARCH)
     if state.get("pending_question") is None:
         tools.remove(GRADE)
+    if not state.get("lesson_elements"):
+        tools.remove(HIGHLIGHT)
     return tools
 
 
@@ -119,6 +132,7 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "grade_answer": _grade_answer,
         "get_learner_profile": _get_profile,
         "create_lesson": _create_lesson,
+        "highlight_in_lesson": _highlight,
     }
     handler = handlers.get(name)
     if handler is None:
@@ -263,8 +277,23 @@ async def _create_lesson(args: dict, ctx: ToolContext) -> ToolOutcome:
     fixed = " after one fix" if result.attempts > 1 else ""
     ctx.activity("visualizer", f"Built a {steps}-step lesson{fixed}")
     ctx.emit({"type": "lesson", "scene": result.scene})
+    elements = [{"id": e["id"], "label": e.get("label", e["id"])} for e in result.scene["elements"]]
     return ToolOutcome(
         f"A {steps}-step animated lesson on this topic now appears below your reply, with its "
         "own narration. Introduce it in one or two sentences and invite the learner to step "
         "through it. Do not repeat the steps.",
+        {"lesson_elements": elements},
     )
+
+
+async def _highlight(args: dict, ctx: ToolContext) -> ToolOutcome:
+    known = {e["id"]: e["label"] for e in ctx.state.get("lesson_elements") or []}
+    ids = [i for i in args.get("ids", []) if i in known]
+    if not ids:
+        return ToolOutcome(
+            "None of those ids exist. Valid ids: "
+            + ", ".join(f"{i} ({label})" for i, label in known.items())
+        )
+    ctx.emit({"type": "highlight", "ids": ids})
+    ctx.activity("tutor", "Pointed at " + ", ".join(known[i] for i in ids))
+    return ToolOutcome("Highlighted on the learner's screen. Now explain what they are looking at.")

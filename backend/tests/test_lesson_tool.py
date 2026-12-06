@@ -9,7 +9,7 @@ def _ctx(events):
 
 
 async def test_create_lesson_emits_the_scene(monkeypatch):
-    scene = {"timeline": {"steps": [{}, {}, {}]}}
+    scene = {"timeline": {"steps": [{}, {}, {}]}, "elements": [{"id": "a", "label": "A"}]}
 
     async def fake(topic):
         return LessonResult(scene=scene, attempts=2)
@@ -38,3 +38,13 @@ def test_lesson_schema_is_smaller_and_self_contained():
     assert "simulation" not in s["properties"]
     assert "timeline" in s["required"]
     assert "step" in s["$defs"]
+
+
+async def test_highlight_only_accepts_known_elements():
+    state = {"lesson_elements": [{"id": "a", "label": "Server A"}]}
+    events: list[dict] = []
+    ctx = ToolContext(state=state, emit=events.append)  # ty: ignore[invalid-argument-type]
+    out = await run_tool("highlight_in_lesson", {"ids": ["a", "zzz"]}, ctx)
+    assert {"type": "highlight", "ids": ["a"]} in events
+    bad = await run_tool("highlight_in_lesson", {"ids": ["zzz"]}, ctx)
+    assert "Valid ids" in bad.content and "Highlighted" in out.content

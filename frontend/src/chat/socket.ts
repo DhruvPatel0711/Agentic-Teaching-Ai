@@ -15,6 +15,7 @@ export type ServerEvent =
   | { type: 'activity'; agent: string; text: string }
   | { type: 'reset' }
   | { type: 'lesson'; scene: Scene }
+  | { type: 'highlight'; ids: string[] }
   | { type: 'sources'; items: Source[] }
   | { type: 'error'; message: string }
 

@@ -1,5 +1,6 @@
 """Model routing: each task has an ordered list of models; fall back on failure; log every call."""
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator, Callable
@@ -13,6 +14,10 @@ from pydantic import BaseModel
 from app.config import settings
 from app.db import Session
 from app.models import LlmCall
+
+CALL_TIMEOUT = (
+    90  # seconds; a provider that hangs (seen: Gemini under load, 300 s) must not stall a turn
+)
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,7 @@ ROUTES: dict[str, list[Route]] = {
     "rag_rewrite": _HELPER,
     "rag_grade": _HELPER,
     "lesson_scene": _BIG,
+    "lesson_critic": _HELPER,
 }
 
 
@@ -208,7 +214,9 @@ async def complete_structured[T: BaseModel](
                 method="json_schema",
                 include_raw=True,
             )
-            out = cast(dict, await model.ainvoke(messages))  # include_raw=True -> dict
+            out = cast(
+                dict, await asyncio.wait_for(model.ainvoke(messages), CALL_TIMEOUT)
+            )  # include_raw=True -> dict
             raw = out.get("raw")
             if out.get("parsing_error") or out.get("parsed") is None:
                 raise ValueError(f"unparseable output: {out.get('parsing_error')}")

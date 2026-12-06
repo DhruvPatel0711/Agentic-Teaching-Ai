@@ -140,3 +140,14 @@ test('an element no step ever shows is a warning', () => {
   expect(r.issues.map((i) => i.code)).toEqual(['NEVER_SHOWN'])
   expect(r.issues[0].targetId).toBe('auth')
 })
+
+test('the Tutor can point at things already shown; moving on clears it', () => {
+  const p = new LessonPlayer(scene())
+  p.goTo(1)
+  p.point(['resolver', 'root']) // root is not shown yet
+  expect([...p.getState().highlight!.ids]).toEqual(['resolver'])
+  p.next()
+  expect([...p.getState().highlight!.ids]).toEqual(['root']) // the step's own highlight is back
+  p.point(['nothing'])
+  expect(p.getState().highlight).not.toBeNull()
+})

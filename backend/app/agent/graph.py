@@ -36,6 +36,10 @@ def _system_prompt(base: str, state: TutorState) -> str:
     hint = state.get("hint")
     if hint and state["steps"] == 0:
         parts.append(hint)
+    elements = state.get("lesson_elements")
+    if elements:
+        listing = "; ".join(f"{e['id']} = {e['label']}" for e in elements)
+        parts.append(f"A lesson is on the learner's screen. Its element ids: {listing}.")
     pending = state.get("pending_question")
     if pending:
         parts.append(
@@ -108,6 +112,7 @@ async def tools(state: TutorState) -> dict:
     steps = state["steps"]
     sources = state["sources"]
     pending = state.get("pending_question")
+    elements = state.get("lesson_elements") or []
     results: list[ToolMessage] = []
     for call in last.tool_calls:
         if steps >= MAX_TOOL_CALLS:
@@ -119,17 +124,25 @@ async def tools(state: TutorState) -> dict:
                 "steps": steps,
                 "sources": sources,
                 "pending_question": pending,
+                "lesson_elements": elements,
             }
             outcome = await run_tool(call["name"], call["args"], ToolContext(view, write))
             content = outcome.content
             sources = outcome.updates.get("sources", sources)
             if "pending_question" in outcome.updates:
                 pending = outcome.updates["pending_question"]
+            elements = outcome.updates.get("lesson_elements", elements)
         steps += 1
         results.append(
             ToolMessage(content=content, tool_call_id=call["id"] or "", name=call["name"])
         )
-    return {"messages": results, "steps": steps, "sources": sources, "pending_question": pending}
+    return {
+        "messages": results,
+        "steps": steps,
+        "sources": sources,
+        "pending_question": pending,
+        "lesson_elements": elements,
+    }
 
 
 async def finalize(state: TutorState) -> dict:

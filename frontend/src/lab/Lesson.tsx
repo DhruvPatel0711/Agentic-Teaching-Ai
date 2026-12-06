@@ -7,8 +7,11 @@ import { Chart, Gauge, MetricCard } from './Panels'
 import { SceneView, type PacketSource } from './SceneView'
 
 /** A lesson: the scene reveals itself step by step, with the narration beside it. */
-export function LessonBody({ scene }: { scene: Scene }) {
+export function LessonBody({ scene, pointAt }: { scene: Scene; pointAt?: { ids: string[]; n: number } | null }) {
   const player = useMemo(() => new LessonPlayer(scene), [scene])
+  useEffect(() => {
+    if (pointAt) player.point(pointAt.ids)
+  }, [player, pointAt])
   const state = usePlayerState(player)
   const visible = visibleIds(scene, state)
   const voice = useNarration(state.narration)
