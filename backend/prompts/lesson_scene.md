@@ -13,6 +13,7 @@ Rules the checker enforces
 - Every variable has `role` "input", `initialValue`, and `constraints` with BOTH `min` and `max`. Every `set` value must lie inside them.
 - Elements are `entity` (variant block, machine, or person-like shapes listed in the schema) with a `position` x,y on a grid 0 to 10. Spread them out so lines do not cross things.
 - A metric card needs `variableRef` naming a declared variable. Use `thresholds` only when good/bad is meaningful.
+- At most ONE relation between any two elements (a second one is drawn on top of the first and its label becomes unreadable). Keep connector labels under 20 characters, or leave them out.
 - Declare 3 to 6 elements, 0 to 2 variables, and relations only between declared elements.
 - Teach one idea. Be correct. No jokes, no invented statistics.
 

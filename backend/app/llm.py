@@ -15,6 +15,7 @@ from app.config import settings
 from app.db import Session
 from app.models import LlmCall
 
+FIRST_TOKEN_TIMEOUT = 45  # seconds a streaming model may stay silent before the next is tried
 CALL_TIMEOUT = (
     90  # seconds; a provider that hangs (seen: Gemini under load, 300 s) must not stall a turn
 )
@@ -137,7 +138,14 @@ async def stream_chat(
             model = (build or build_model)(route)
             if tools:
                 model = model.bind_tools(tools)
-            async for chunk in model.astream(messages):
+            stream = model.astream(messages).__aiter__()
+            while True:
+                try:  # a provider that is silent for too long is abandoned before any output
+                    chunk = await asyncio.wait_for(
+                        anext(stream), None if result.route else FIRST_TOKEN_TIMEOUT
+                    )
+                except StopAsyncIteration:
+                    break
                 if not isinstance(chunk, AIMessageChunk):
                     continue
                 full = chunk if full is None else full + chunk

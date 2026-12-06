@@ -47,7 +47,12 @@ export function useChat() {
       } else if (e.type === 'lesson') {
         pendingLesson.current = e.scene
         setPointer(null)
-        setMessages((m) => m.map((x) => (x.id === 'streaming' ? { ...x, lesson: e.scene } : x)))
+        // Show the lesson at once; the Tutor's words follow.
+        setMessages((m) =>
+          m.some((x) => x.id === 'streaming')
+            ? m.map((x) => (x.id === 'streaming' ? { ...x, lesson: e.scene } : x))
+            : [...m, { id: 'streaming', role: 'assistant', content: '', lesson: e.scene, activity: pendingActivity.current }],
+        )
       } else if (e.type === 'sources') {
         pendingSources.current = e.items
       } else if (e.type === 'reset') {

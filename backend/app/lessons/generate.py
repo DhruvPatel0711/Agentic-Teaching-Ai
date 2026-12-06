@@ -12,6 +12,7 @@ from app.prompts import load_prompt
 from app.scenes import ValidationIssue, validate_scene
 
 MAX_REPAIRS = 1
+MIN_STEPS = 3
 
 
 class Critique(BaseModel):
@@ -70,11 +71,16 @@ async def generate_lesson(topic: str) -> LessonResult:
         result.attempts, result.route, result.issues = attempt + 1, route, report.errors
         notes = _issue_text(report.errors) if not report.ok else ""
         if report.ok:
-            result.scene = scene  # valid; accept it unless the critic finds a problem we can fix
-            if attempt < MAX_REPAIRS:
-                problems = await _critique(scene)
-                notes = "\n".join(f"- {p}" for p in problems)
-                result.critic_notes = problems
+            steps = len(scene["timeline"]["steps"])
+            if steps < MIN_STEPS:  # too thin to be a lesson
+                notes = f"- The lesson has only {steps} step(s). Write 4 to 7 steps."
+                result.critic_notes = [notes]
+            else:
+                result.scene = scene  # valid; accept it unless the critic finds a fixable problem
+                if attempt < MAX_REPAIRS:
+                    problems = await _critique(scene)
+                    notes = "\n".join(f"- {p}" for p in problems)
+                    result.critic_notes = problems
         if not notes or attempt == MAX_REPAIRS:
             return result
         messages = [
