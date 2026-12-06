@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Markdown } from './chat/Markdown'
-import type { Source } from './chat/socket'
+import { saveLesson, type Source } from './chat/socket'
 import { useChat } from './chat/useChat'
 import { Activity } from './chat/Activity'
 import { MicButton } from './chat/MicButton'
@@ -46,6 +46,7 @@ export default function App() {
             </li>
           ))}
         </ul>
+        <a className="lab-link" href="#/profile">What the tutor knows about me</a>
         <a className="lab-link" href="#/lab">Visual lab: queues</a>
         <Materials />
         <p className={chat.connected ? 'status ok' : 'status down'}>
@@ -65,7 +66,7 @@ export default function App() {
               ) : (
                 <p>{m.content}</p>
               )}
-              {m.lesson && <SceneBody resumeKey={`lesson-step:${m.id}`} scene={m.lesson} pointAt={m === lastLesson ? chat.pointer : null} />}
+              {m.lesson && <SceneBody resumeKey={`lesson-step:${m.id}`} scene={m.lesson} pointAt={m === lastLesson ? chat.pointer : null} detour={m === lastLesson ? chat.detour : null} onLessonChange={(s) => void saveLesson(m.id, s)} />}
               {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
               {m.role === 'assistant' && m.id !== 'streaming' && <ReadAloud text={m.content} />}
               {m.role === 'assistant' && !m.lesson && m.id !== 'streaming' && (

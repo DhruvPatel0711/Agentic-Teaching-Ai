@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from app.agent.runner import run_turn
 from app.db import Session
 from app.models import Conversation, Message
+from app.scenes import validate_scene
 
 router = APIRouter()
 
@@ -146,3 +147,21 @@ async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str
             "fallback_used": reply.fallback_used,
         }
     )
+
+
+class LessonIn(BaseModel):
+    scene: dict
+
+
+@router.put("/api/messages/{message_id}/lesson", status_code=204)
+async def save_lesson(message_id: uuid.UUID, body: LessonIn):
+    """Keep a lesson as the learner left it (for example with detour steps added)."""
+    report = await validate_scene(body.scene)
+    if not report.ok:
+        raise HTTPException(422, "That scene does not pass the checker.")
+    async with Session() as db:
+        message = await db.get(Message, message_id)
+        if message is None or message.lesson is None:
+            raise HTTPException(404, "no lesson on that message")
+        message.lesson = body.scene
+        await db.commit()

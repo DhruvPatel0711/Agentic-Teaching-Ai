@@ -33,6 +33,11 @@ def _system_prompt(base: str, state: TutorState) -> str:
         parts.append(f"Learner's uploaded materials, with the topics each covers:\n{listing}")
     else:
         parts.append("The learner has not uploaded any materials, so there is nothing to search.")
+    if state.get("profile"):
+        parts.append(
+            "What you know about this learner (they can edit it; use it quietly to pitch your "
+            "explanations and examples, never recite it):\n" + state["profile"]
+        )
     hint = state.get("hint")
     if hint and state["steps"] == 0:
         parts.append(hint)
@@ -113,6 +118,7 @@ async def tools(state: TutorState) -> dict:
     sources = state["sources"]
     pending = state.get("pending_question")
     elements = state.get("lesson_elements") or []
+    has_steps = bool(state.get("lesson_steps"))
     results: list[ToolMessage] = []
     for call in last.tool_calls:
         if steps >= MAX_TOOL_CALLS:
@@ -125,6 +131,7 @@ async def tools(state: TutorState) -> dict:
                 "sources": sources,
                 "pending_question": pending,
                 "lesson_elements": elements,
+                "lesson_steps": has_steps,
             }
             outcome = await run_tool(call["name"], call["args"], ToolContext(view, write))
             content = outcome.content
@@ -132,6 +139,7 @@ async def tools(state: TutorState) -> dict:
             if "pending_question" in outcome.updates:
                 pending = outcome.updates["pending_question"]
             elements = outcome.updates.get("lesson_elements", elements)
+            has_steps = outcome.updates.get("lesson_steps", has_steps)
         steps += 1
         results.append(
             ToolMessage(content=content, tool_call_id=call["id"] or "", name=call["name"])
@@ -142,6 +150,7 @@ async def tools(state: TutorState) -> dict:
         "sources": sources,
         "pending_question": pending,
         "lesson_elements": elements,
+        "lesson_steps": has_steps,
     }
 
 

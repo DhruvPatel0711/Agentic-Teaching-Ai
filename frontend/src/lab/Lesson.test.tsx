@@ -123,3 +123,19 @@ test('a lesson reopens at the step the learner had reached', async () => {
   expect(screen.getByText(stepText(4))).toBeInTheDocument()
   localStorage.removeItem('t-resume')
 })
+
+test('a detour from the tutor adds steps to the lesson on screen and reports the changed lesson', async () => {
+  const { SceneBody } = await import('./SceneBody')
+  const scene = (await import('../fixtures/scenes/dns-lesson.json')).default as never
+  const saved: unknown[] = []
+  const detour = { n: 1, steps: [{ id: 'dx1', title: 'Why the resolver?', narration: 'It does the legwork.', actions: [{ type: 'highlight' as const, targets: ['resolver'] }] }] }
+  const view = render(<SceneBody scene={scene} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 2' }))
+  view.rerender(<SceneBody scene={scene} detour={detour} onLessonChange={(s) => saved.push(s)} />)
+  expect(screen.getByText(/Step 3 of 7 · Why the resolver\?/)).toBeInTheDocument()
+  expect(saved).toHaveLength(1)
+  view.rerender(<SceneBody scene={scene} detour={detour} onLessonChange={(s) => saved.push(s)} />) // same request again: not added twice
+  expect(screen.getByText(/Step 3 of 7/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Next/ }))
+  expect(screen.getByText(/Step 4 of 7 · Nothing remembered/)).toBeInTheDocument()
+})

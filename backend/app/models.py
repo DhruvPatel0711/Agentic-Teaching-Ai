@@ -20,6 +20,9 @@ class Conversation(Base):
     langgraph_thread_id: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+    reflected_count: Mapped[int] = mapped_column(
+        default=0, server_default="0"
+    )  # messages the memory keeper has read
 
     messages: Mapped[list["Message"]] = relationship(
         back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
@@ -64,6 +67,38 @@ class LlmCall(Base):
     latency_ms: Mapped[int]
     fallback_used: Mapped[bool] = mapped_column(default=False)
     error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+
+
+class LearnerProfile(Base):
+    """What the Tutor knows about the one learner. A single row, editable by the learner."""
+
+    __tablename__ = "learner_profile"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    level_notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    goals: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # {topic: {"mastery": 0..1, "evidence": n, "last_seen": iso}}
+    topics: Mapped[Any] = mapped_column(JSONB, default=dict, server_default="{}")
+    # [{"id": uuid, "topic": str, "text": str, "seen": iso}]
+    misconceptions: Mapped[Any] = mapped_column(JSONB, default=list, server_default="[]")
+    interests: Mapped[Any] = mapped_column(JSONB, default=list, server_default="[]")
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class Observation(Base):
+    """One thing noticed about the learner: the evidence behind the profile."""
+
+    __tablename__ = "observations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="SET NULL"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(30))  # quiz | misconception | topic | interest
+    topic: Mapped[str | None] = mapped_column(String(200))
+    detail: Mapped[str] = mapped_column(Text)
+    score: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
 
 

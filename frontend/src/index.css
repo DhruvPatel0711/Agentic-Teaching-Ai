@@ -274,3 +274,17 @@ button.cite:hover { background: var(--accent); color: white; }
 .listpanel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3); }
 .listpanel h2.mini { margin: 0 0 var(--space-2); font-size: 0.95rem; }
 .tracenote { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* the learner profile */
+.profile { max-width: 720px; margin: 0 auto; padding: var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.profile h1 { margin: 0; font-size: 1.5rem; }
+.profile h2 { font-size: 1.05rem; margin: var(--space-3) 0 var(--space-2); }
+.profile-form { display: flex; flex-direction: column; gap: var(--space-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+.profile-form input, .profile-form textarea { padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); font: inherit; }
+.profile .topics { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.profile .topics li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); }
+.topic-head { display: flex; align-items: center; gap: var(--space-3); justify-content: space-between; flex-wrap: wrap; }
+.mastery { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
+.mastery input { flex: 1; }
+.profile button { background: var(--accent); color: white; border: 0; padding: 6px 12px; border-radius: var(--radius-md); cursor: pointer; font: inherit; }
+.profile button.secondary { background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }

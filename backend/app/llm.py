@@ -52,6 +52,8 @@ ROUTES: dict[str, list[Route]] = {
     "lesson_scene": _BIG,
     "lesson_critic": _HELPER,
     "lesson_plan": _HELPER,
+    # measured: qwen3:4b on this PC needed over 90 s for one reflection, the helper models 3 s
+    "memory": _HELPER,
 }
 
 

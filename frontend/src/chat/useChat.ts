@@ -1,6 +1,8 @@
+import { reflectOn } from '../profile/api'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Scene } from '../engine/schema/types.generated'
 import {
+  type DetourStep,
   fetchConversations,
   fetchMessages,
   openSocket,
@@ -18,6 +20,7 @@ export function useChat() {
   const [streaming, setStreaming] = useState(false)
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [detour, setDetour] = useState<{ steps: DetourStep[]; n: number } | null>(null)
   const [pointer, setPointer] = useState<{ ids: string[]; n: number } | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const pendingSources = useRef<Source[] | null>(null)
@@ -28,6 +31,13 @@ export function useChat() {
   useEffect(() => {
     activeRef.current = activeId
   }, [activeId])
+
+  // closing the tab also ends a session
+  useEffect(() => {
+    const bye = () => activeRef.current && reflectOn(activeRef.current, true)
+    addEventListener('pagehide', bye)
+    return () => removeEventListener('pagehide', bye)
+  }, [])
 
   const refreshList = useCallback(() => {
     fetchConversations().then(setConversations).catch((e) => setError(String(e)))
@@ -42,6 +52,8 @@ export function useChat() {
       } else if (e.type === 'activity') {
         pendingActivity.current = [...pendingActivity.current, { agent: e.agent, text: e.text }]
         setStatus(e.text)
+      } else if (e.type === 'insert_steps') {
+        setDetour((d) => ({ steps: e.steps, n: (d?.n ?? 0) + 1 }))
       } else if (e.type === 'highlight') {
         setPointer((p) => ({ ids: e.ids, n: (p?.n ?? 0) + 1 }))
       } else if (e.type === 'lesson') {
@@ -137,10 +149,12 @@ export function useChat() {
   }, [])
 
   const open = useCallback(async (id: string | null) => {
+    // leaving a conversation: let the memory keeper read it (it skips anything already read)
+    if (activeRef.current && activeRef.current !== id) reflectOn(activeRef.current)
     setActiveId(id)
     setError(null)
     setMessages(id ? await fetchMessages(id) : [])
   }, [])
 
-  return { conversations, activeId, messages, streaming, connected, error, status, pointer, send, open }
+  return { conversations, activeId, messages, streaming, connected, error, status, pointer, detour, send, open }
 }

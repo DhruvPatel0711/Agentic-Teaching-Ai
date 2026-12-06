@@ -10,6 +10,7 @@ from app.agent.graph import build_graph
 from app.chat import router as chat_router
 from app.config import settings
 from app.documents import router as documents_router
+from app.profile import router as profile_router
 from app.voice import router as voice_router
 
 RUN_HINT = (
@@ -40,6 +41,7 @@ app = FastAPI(title="Tutor", lifespan=lifespan)
 app.include_router(chat_router)
 app.include_router(documents_router)
 app.include_router(voice_router)
+app.include_router(profile_router)
 
 
 @app.get("/health")

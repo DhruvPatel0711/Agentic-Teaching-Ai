@@ -1,10 +1,11 @@
 // One body for every scene. It builds one variable store and starts whatever drivers the scene
 // asks for (lesson steps, a queue simulation, a trace model), then draws every panel the scene
 // contains. A scene can mix them: an array next to a plot, a lesson with an algorithm in it.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Algorithm } from '../engine/algorithms/sort'
 import { LessonPlayer, visibleIds } from '../engine/lesson/lesson'
 import { SimulationRunner } from '../engine/simulation/runner'
+import type { DetourStep } from '../chat/socket'
 import type { Scene } from '../engine/schema/types.generated'
 import { TracePlayer } from '../engine/trace/trace'
 import { VariableStore } from '../engine/variables/store'
@@ -24,17 +25,21 @@ export interface SceneBodyProps {
   scene: Scene
   resumeKey?: string
   pointAt?: { ids: string[]; n: number } | null
+  /** Extra steps to add after the current one; `n` changes with every request. */
+  detour?: { steps: DetourStep[]; n: number } | null
+  /** Called with the lesson as it is after a detour was added, so it can be kept. */
+  onLessonChange?: (scene: Scene) => void
 }
 
-export function SceneBody({ scene, resumeKey, pointAt }: SceneBodyProps) {
+export function SceneBody({ scene, resumeKey, pointAt, detour, onLessonChange }: SceneBodyProps) {
   const store = useMemo(() => new VariableStore(scene.variables), [scene])
   const lesson = useMemo(() => (scene.timeline ? new LessonPlayer(scene, store) : null), [scene, store])
   const runner = useMemo(() => (scene.simulation ? new SimulationRunner(scene, 50, store) : null), [scene, store])
   const trace = useMemo(() => (scene.trace ? new TracePlayer(scene, store) : null), [scene, store])
-  return <Composed scene={scene} store={store} lesson={lesson} runner={runner} trace={trace} resumeKey={resumeKey} pointAt={pointAt} />
+  return <Composed scene={scene} store={store} lesson={lesson} runner={runner} trace={trace} resumeKey={resumeKey} pointAt={pointAt} detour={detour} onLessonChange={onLessonChange} />
 }
 
-function Composed({ scene, store, lesson, runner, trace, resumeKey, pointAt }: SceneBodyProps & { store: VariableStore; lesson: LessonPlayer | null; runner: SimulationRunner | null; trace: TracePlayer | null }) {
+function Composed({ scene, store, lesson, runner, trace, resumeKey, pointAt, detour, onLessonChange }: SceneBodyProps & { store: VariableStore; lesson: LessonPlayer | null; runner: SimulationRunner | null; trace: TracePlayer | null }) {
   const [selected, setSelected] = useState<string | null>(null)
   const o = scene.overlays ?? {}
 
@@ -45,6 +50,15 @@ function Composed({ scene, store, lesson, runner, trace, resumeKey, pointAt }: S
   useEffect(() => {
     if (pointAt && lesson) lesson.point(pointAt.ids)
   }, [pointAt, lesson])
+
+  // A question asked about the lesson can add steps to it.
+  const lastDetour = useRef(detour?.n ?? 0) // a detour already applied before this lesson appeared is not replayed
+  useEffect(() => {
+    if (!detour || !lesson || detour.n === lastDetour.current) return
+    lastDetour.current = detour.n
+    lesson.insert(detour.steps)
+    onLessonChange?.(lesson.scene)
+  }, [detour, lesson, onLessonChange])
 
   // Left and right arrows move through the lesson steps, or else through the trace.
   useEffect(() => {

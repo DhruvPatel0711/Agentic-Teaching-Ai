@@ -1,6 +1,7 @@
 """Tools the Tutor can call. Each is a thin wrapper around a specialist."""
 
 import asyncio
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
@@ -9,6 +10,7 @@ from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMes
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
+from app import memory
 from app.agent import assessor
 from app.agent.state import TutorState
 from app.lessons.generate import generate_visual
@@ -46,6 +48,20 @@ class CreateVisualArgs(BaseModel):
     )
 
 
+class DetourStep(BaseModel):
+    title: str = Field(max_length=60, description="A short title for this extra step")
+    narration: str = Field(
+        max_length=500, description="2 to 3 plain sentences that answer the learner's question"
+    )
+    highlight: list[str] = Field(
+        default_factory=list, max_length=4, description="Element ids to outline during this step"
+    )
+
+
+class InsertStepsArgs(BaseModel):
+    steps: list[DetourStep] = Field(min_length=1, max_length=3)
+
+
 class NoArgs(BaseModel):
     pass
 
@@ -79,6 +95,14 @@ PROFILE = _tool(
     "Look up what is known about the learner (level, goals, past mistakes).",
     NoArgs,
 )
+DETOUR = _tool(
+    "insert_steps",
+    "Add 1 to 3 extra narrated steps to the lesson on the learner's screen, right after the step "
+    "they are on, to answer a question about the lesson in the lesson itself. The learner steps "
+    "through them and then carries on with the lesson. Use it when a question needs more than "
+    "outlining a part of the drawing.",
+    InsertStepsArgs,
+)
 HIGHLIGHT = _tool(
     "highlight_in_lesson",
     "Point at parts of the animated lesson already shown to the learner (outline them on "
@@ -94,7 +118,7 @@ VISUAL = _tool(
     "see, watch, be shown, graph, play with or step through something, or accepts your offer.",
     CreateVisualArgs,
 )
-ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, VISUAL, HIGHLIGHT]
+ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, VISUAL, DETOUR, HIGHLIGHT]
 
 
 @dataclass
@@ -124,6 +148,8 @@ def tools_for(state: TutorState) -> list[StructuredTool]:
         tools.remove(GRADE)
     if not state.get("lesson_elements"):
         tools.remove(HIGHLIGHT)
+    if not state.get("lesson_steps"):
+        tools.remove(DETOUR)
     return tools
 
 
@@ -135,6 +161,7 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "grade_answer": _grade_answer,
         "get_learner_profile": _get_profile,
         "create_visual": _create_visual,
+        "insert_steps": _insert_steps,
         "highlight_in_lesson": _highlight,
     }
     handler = handlers.get(name)
@@ -145,6 +172,10 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
     except Exception as e:  # noqa: BLE001 - tell the model; a failed tool must not end the turn
         ctx.activity("tutor", f"{name} failed: {type(e).__name__}")
         return ToolOutcome(f"The tool failed ({type(e).__name__}: {e}). Continue without it.")
+
+
+def _uuid(value: str | None) -> uuid.UUID | None:
+    return uuid.UUID(value) if value else None
 
 
 def _plain_history(messages: list[AnyMessage]) -> list[BaseMessage]:
@@ -255,12 +286,24 @@ async def _grade_answer(args: dict, ctx: ToolContext) -> ToolOutcome:
     if grade.misconception:
         lines.append(f"Misconception: {grade.misconception}")
     lines.append(f"Key points a good answer has: {'; '.join(pending['key_points'])}")
+    try:  # remembering is a bonus: a failure must never lose the learner's graded answer
+        await memory.record_quiz(
+            pending.get("topic", "this topic"),
+            grade.verdict,
+            grade.misconception,
+            _uuid(ctx.state.get("conversation_id")),
+        )
+    except Exception:  # noqa: BLE001
+        pass
     return ToolOutcome("\n".join(lines), {"pending_question": None})
 
 
 async def _get_profile(args: dict, ctx: ToolContext) -> ToolOutcome:
     ctx.activity("tutor", "Checked your learner profile")
-    return ToolOutcome("No learner profile exists yet. Teach at a general level and adapt.")
+    known = await memory.profile_summary()
+    return ToolOutcome(
+        known or "No learner profile exists yet. Teach at a general level and adapt."
+    )
 
 
 async def _highlight(args: dict, ctx: ToolContext) -> ToolOutcome:
@@ -302,5 +345,35 @@ async def _create_visual(args: dict, ctx: ToolContext) -> ToolOutcome:
         "The visual now appears below your reply, with its own controls and narration if it has "
         "steps. Introduce it in one or two sentences and suggest one thing to try. Do not "
         "repeat what is on the screen.",
-        {"lesson_elements": elements},
+        {"lesson_elements": elements, "lesson_steps": bool(result.scene.get("timeline"))},
+    )
+
+
+async def _insert_steps(args: dict, ctx: ToolContext) -> ToolOutcome:
+    known = {e["id"] for e in ctx.state.get("lesson_elements") or []}
+    out = []
+    for n, raw in enumerate(args.get("steps", [])[:3]):
+        title = str(raw.get("title", "")).strip()
+        narration = str(raw.get("narration", "")).strip()
+        if not title or not narration:
+            continue
+        ids = [i for i in raw.get("highlight", []) if i in known]
+        step = {
+            "id": f"d{uuid.uuid4().hex[:6]}{n}",
+            "title": title[:60],
+            "narration": narration[:500],
+            "actions": [],
+        }
+        if ids:
+            step["actions"].append({"type": "highlight", "targets": ids})
+        out.append(step)
+    if not out:
+        return ToolOutcome("insert_steps needs steps with a title and narration.")
+    ctx.emit({"type": "insert_steps", "steps": out})
+    ctx.activity(
+        "tutor", f"Added {len(out)} extra step{'s' if len(out) != 1 else ''} to the lesson"
+    )
+    return ToolOutcome(
+        "The extra steps were added after the learner's current step; they will step through "
+        "them and then carry on. Tell them in one sentence what you added. Do not repeat the steps."
     )

@@ -77,7 +77,7 @@ export class LessonPlayer {
   private listeners = new Set<() => void>()
   private flowListeners = new Set<(flows: LessonState['flows']) => void>()
 
-  readonly scene: Scene
+  scene: Scene // replaced (not changed) when detour steps are added
 
   constructor(scene: Scene, store?: VariableStore) {
     this.scene = scene
@@ -108,6 +108,20 @@ export class LessonPlayer {
   onFlow(fn: (flows: LessonState['flows']) => void): () => void {
     this.flowListeners.add(fn)
     return () => this.flowListeners.delete(fn)
+  }
+
+  /**
+   * Detour: extra steps right after the one the learner is on, so a question is answered inside
+   * the lesson. The learner lands on the first new step; Next then continues the lesson.
+   */
+  insert(extra: NonNullable<Scene['timeline']>['steps']): void {
+    const steps = this.scene.timeline?.steps
+    if (!steps || extra.length === 0) return
+    const taken = new Set(steps.map((s) => s.id))
+    const fresh = extra.filter((s) => !taken.has(s.id))
+    this.scene = { ...this.scene, timeline: { ...this.scene.timeline, steps: [...steps.slice(0, this.index + 1), ...fresh, ...steps.slice(this.index + 1)] } }
+    this.state = { ...this.compute(), total: this.scene.timeline!.steps.length }
+    this.goTo(this.index + 1)
   }
 
   next(): void {

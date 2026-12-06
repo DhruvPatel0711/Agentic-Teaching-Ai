@@ -23,7 +23,7 @@ async def test_create_visual_emits_the_scene_and_remembers_its_elements(monkeypa
     events: list[dict] = []
     out = await run_tool("create_visual", {"topic": "tcp"}, _ctx(events))
     assert {"type": "lesson", "scene": scene} in events
-    assert out.updates == {"lesson_elements": [{"id": "a", "label": "A"}]}
+    assert out.updates == {"lesson_elements": [{"id": "a", "label": "A"}], "lesson_steps": True}
     activity = " ".join(e.get("text", "") for e in events)
     assert "stage + steps" in activity and "after one fix" in activity  # the plan is visible
 
@@ -127,3 +127,45 @@ def test_missing_parts_are_named_for_the_repair():
     assert "graph trace" in missing_for(["graph"], {"trace": {"kind": "sort"}})
     assert missing_for(["array"], {"trace": {"kind": "sort"}, "overlays": {"arrays": [{}]}}) is None
     assert Plan(blocks=["plot"], title="t", idea="i").blocks == ["plot"]
+
+
+# ---- detours: extra steps inside the lesson ------------------------------------------
+
+
+async def test_insert_steps_adds_validated_steps_and_only_known_highlights():
+    state = {"lesson_elements": [{"id": "root", "label": "Root server"}], "lesson_steps": True}
+    events: list[dict] = []
+    out = await run_tool(
+        "insert_steps",
+        {
+            "steps": [
+                {
+                    "title": "Why the root?",
+                    "narration": "It knows who runs .com.",
+                    "highlight": ["root", "ghost"],
+                },
+                {"title": "", "narration": "x"},
+            ]
+        },
+        _ctx(events, state),
+    )
+    sent = next(e for e in events if e["type"] == "insert_steps")["steps"]
+    assert len(sent) == 1  # the empty one is dropped
+    assert sent[0]["actions"] == [
+        {"type": "highlight", "targets": ["root"]}
+    ]  # the unknown id is dropped
+    assert sent[0]["id"].startswith("d") and "added" in out.content
+
+
+async def test_insert_steps_without_content_is_refused():
+    events: list[dict] = []
+    out = await run_tool("insert_steps", {"steps": []}, _ctx(events, {"lesson_steps": True}))
+    assert "needs steps" in out.content and not events
+
+
+def test_detours_are_offered_only_while_a_lesson_with_steps_is_on_screen():
+    names = lambda s: {t.name for t in tools.tools_for(s)}  # noqa: E731
+    base = {"materials": [], "pending_question": None}
+    assert "insert_steps" not in names({**base, "lesson_steps": False})
+    assert "insert_steps" in names({**base, "lesson_steps": True})
+    assert "highlight_in_lesson" not in names({**base, "lesson_elements": []})

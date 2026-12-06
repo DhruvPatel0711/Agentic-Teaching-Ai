@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from langchain_core.messages import BaseMessage, HumanMessage, RemoveMessage
 from sqlalchemy import func, select
 
+from app import memory
 from app.agent.text import normalize_citations
 from app.db import Session
 from app.models import Chunk, Document
@@ -110,6 +111,8 @@ async def run_turn(
         "sources": [],
         "steps": 0,
         "materials": materials,
+        "profile": await memory.profile_summary(),
+        "conversation_id": str(conversation_id),
         "hint": await materials_hint(content) if materials else None,
     }
     result = TurnResult()

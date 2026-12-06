@@ -16,8 +16,11 @@ export type ServerEvent =
   | { type: 'reset' }
   | { type: 'lesson'; scene: Scene }
   | { type: 'highlight'; ids: string[] }
+  | { type: 'insert_steps'; steps: DetourStep[] }
   | { type: 'sources'; items: Source[] }
   | { type: 'error'; message: string }
+
+export type DetourStep = { id: string; title: string; narration: string; actions: { type: 'highlight'; targets: string[] }[] }
 
 export type Source = {
   n: number
@@ -50,6 +53,11 @@ export function openSocket(onEvent: (e: ServerEvent) => void, onClose: () => voi
   ws.onmessage = (m) => onEvent(JSON.parse(m.data) as ServerEvent)
   ws.onclose = onClose
   return ws
+}
+
+/** Keep a lesson as the learner left it (with detour steps added). */
+export async function saveLesson(messageId: string, scene: Scene): Promise<void> {
+  await fetch(`/api/messages/${messageId}/lesson`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene }) }).catch(() => {})
 }
 
 export async function fetchConversations(): Promise<ConversationSummary[]> {

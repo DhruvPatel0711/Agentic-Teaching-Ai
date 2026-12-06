@@ -160,3 +160,33 @@ test.each(['load-balancer-lesson', 'latency-lesson'])('the %s fixture is valid, 
   for (let i = 0; i < 20; i++) p.next()
   expect(p.getState().atEnd).toBe(true)
 })
+
+test('a detour adds steps right after the current one, lands on the first, and Next carries on', () => {
+  const p = new LessonPlayer(scene())
+  p.goTo(2)
+  p.insert([
+    { id: 'd1', title: 'Why the root?', narration: 'It knows who runs .com.', actions: [{ type: 'highlight', targets: ['root'] }] },
+    { id: 'd2', title: 'And then?', narration: 'It points to the .com server.', actions: [] },
+  ])
+  expect(p.getState()).toMatchObject({ index: 3, total: 8, title: 'Why the root?' })
+  expect([...p.getState().highlight!.ids]).toEqual(['root'])
+  p.next()
+  expect(p.getState().title).toBe('And then?')
+  p.next()
+  expect(p.getState().title).toBe('The root points the way') // the original step 4 is still there, in order
+  expect(p.scene.timeline!.steps.map((s) => s.id).slice(0, 6)).toEqual(['s1', 's2', 's3', 'd1', 'd2', 's4'])
+})
+
+test('a detour never repeats a step id, and an empty one does nothing', () => {
+  const p = new LessonPlayer(scene())
+  p.insert([])
+  expect(p.getState().total).toBe(6)
+  p.insert([{ id: 's2', title: 'dup', narration: 'dup', actions: [] }])
+  expect(p.getState().total).toBe(6)
+})
+
+test('what a detour adds still passes the checker', () => {
+  const p = new LessonPlayer(scene())
+  p.insert([{ id: 'dd1', title: 'More', narration: 'Detail.', actions: [{ type: 'highlight', targets: ['root'] }] }])
+  expect(validateScene(p.scene).issues).toEqual([])
+})
