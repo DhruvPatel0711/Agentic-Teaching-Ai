@@ -18,7 +18,7 @@ test('shows the scene, its controls and its numbers', () => {
     expect(screen.getByRole('button', { name })).toBeInTheDocument()
   }
   expect(screen.getByLabelText(/Arrival rate/)).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: new RegExp(TITLE) })).toBeInTheDocument() // the SVG scene, named with a live description
+  expect(screen.getByRole('group', { name: new RegExp(TITLE) })).toBeInTheDocument() // the SVG scene, named with a live description
   expect(screen.getByText('Waiting now')).toBeInTheDocument()
   expect(screen.getByRole('status')).toHaveTextContent('Server: Healthy')
 })

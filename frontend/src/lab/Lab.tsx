@@ -6,6 +6,7 @@ import { validateScene, type ValidationIssue } from '../engine/validate/validate
 import type { VariableStore } from '../engine/variables/store'
 import { Controls } from './Controls'
 import { useAnimationLoop, useVariable } from './hooks'
+import { Inspector } from './Inspector'
 import { LessonBody } from './Lesson'
 import { Chart, Gauge, MetricCard } from './Panels'
 import { LAB_SCENES, type LabSceneName } from './scenes'
@@ -93,6 +94,7 @@ function LabBody({ scene }: { scene: Scene }) {
 }
 
 function SimulationBody({ scene }: { scene: Scene }) {
+  const [selected, setSelected] = useState<string | null>(null)
   const runner = useMemo(() => new SimulationRunner(scene), [scene])
   useAnimationLoop(runner)
   const packets: PacketSource = useMemo(
@@ -110,7 +112,8 @@ function SimulationBody({ scene }: { scene: Scene }) {
   return (
     <div className="lab-grid">
       <section className="lab-main">
-        <SceneView scene={scene} store={runner.store} packets={packets} />
+        <SceneView scene={scene} store={runner.store} packets={packets} selected={selected} onSelect={setSelected} />
+        <Inspector scene={scene} store={runner.store} selected={selected} onClose={() => setSelected(null)} />
         {o.charts?.map((c) => <Chart key={c.id} chart={c} store={runner.store} />)}
       </section>
       <aside className="lab-side">

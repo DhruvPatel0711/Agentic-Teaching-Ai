@@ -188,3 +188,18 @@ button.cite:hover { background: var(--accent); color: white; }
 
 .link-button { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; margin-top: 6px; font: inherit; text-decoration: underline; display: block; }
 .link-button:disabled { opacity: .5; cursor: default; }
+
+/* selecting parts of the drawing */
+.scene .item[role='button'] { cursor: pointer; outline: none; }
+.scene .item.selected .halo-sel, .scene .item[role='button']:focus-visible .halo-sel { opacity: 1; }
+.scene .halo-sel { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.scene .item.selected .halo-sel { stroke-width: 3; }
+.inspector { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); }
+.inspector-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.inspector h3 { margin: 0; font-size: 1rem; }
+.inspector ul { margin: var(--space-2) 0 0; padding-left: 1.1rem; }
+.inspector-hint { margin: 0; }
+
+.composer .mic { background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
+.composer .mic[aria-pressed='true'] { background: var(--critical-bg); color: var(--critical); border-color: var(--critical); }
+.mic-error { color: var(--error-text); font-size: 0.85rem; align-self: center; }

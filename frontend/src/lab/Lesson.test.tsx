@@ -99,3 +99,27 @@ test('switching between the queue lab and a lesson keeps each one working', () =
   expect(screen.getByRole('group', { name: 'Lesson steps' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument()
 })
+
+test('a part of the drawing can be selected with the keyboard and explained', () => {
+  render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 2' }))
+  const resolver = screen.getByRole('button', { name: /^Resolver \(your internet provider\)\. Select/ })
+  expect(resolver).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.keyDown(resolver, { key: 'Enter' })
+  expect(resolver).toHaveAttribute('aria-pressed', 'true')
+  const about = screen.getByRole('region', { name: /About Resolver/ })
+  expect(about).toHaveTextContent('Receives from Your browser')
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('region', { name: /About Resolver/ })).not.toBeInTheDocument()
+})
+
+test('a lesson reopens at the step the learner had reached', async () => {
+  const { LessonBody } = await import('./Lesson')
+  const scene = (await import('../fixtures/scenes/dns-lesson.json')).default as never
+  const first = render(<LessonBody scene={scene} resumeKey="t-resume" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 4' }))
+  first.unmount()
+  render(<LessonBody scene={scene} resumeKey="t-resume" />)
+  expect(screen.getByText(stepText(4))).toBeInTheDocument()
+  localStorage.removeItem('t-resume')
+})

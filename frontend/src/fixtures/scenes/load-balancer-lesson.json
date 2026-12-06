@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "How a load balancer shares the work",
+    "kit": "systems",
+    "objectives": [
+      "See how one entry point spreads requests across several servers",
+      "Understand why a failed server does not take the whole site down"
+    ]
+  },
+  "stage": { "projection": "isometric", "grid": true },
+  "variables": [
+    { "id": "requests", "type": "integer", "initialValue": 0, "unit": "requests", "role": "input",
+      "constraints": { "min": 0, "max": 12 }, "description": "Requests sent through the balancer so far." },
+    { "id": "healthy", "type": "integer", "initialValue": 3, "unit": "servers", "role": "input",
+      "constraints": { "min": 0, "max": 3 }, "description": "How many servers are answering." }
+  ],
+  "elements": [
+    { "id": "users", "type": "entity", "variant": "block", "label": "Visitors", "position": { "x": 0, "y": 4 } },
+    { "id": "balancer", "type": "entity", "variant": "machine", "label": "Load balancer", "position": { "x": 4, "y": 4 } },
+    { "id": "a", "type": "entity", "variant": "machine", "label": "Server A", "position": { "x": 8, "y": 0 } },
+    { "id": "b", "type": "entity", "variant": "machine", "label": "Server B", "position": { "x": 8, "y": 4 } },
+    { "id": "c", "type": "entity", "variant": "machine", "label": "Server C", "position": { "x": 8, "y": 8 } }
+  ],
+  "relations": [
+    { "id": "toBalancer", "source": "users", "target": "balancer", "direction": "directed", "label": "requests" },
+    { "id": "toA", "source": "balancer", "target": "a", "direction": "directed" },
+    { "id": "toB", "source": "balancer", "target": "b", "direction": "directed" },
+    { "id": "toC", "source": "balancer", "target": "c", "direction": "directed" }
+  ],
+  "overlays": {
+    "metricCards": [
+      { "id": "mRequests", "label": "Requests handled", "variableRef": "requests", "format": "integer" },
+      { "id": "mHealthy", "label": "Servers answering", "variableRef": "healthy", "format": "integer",
+        "thresholds": [ { "upTo": 1, "category": "critical", "label": "Danger" }, { "upTo": 2, "category": "warning", "label": "Reduced" }, { "upTo": 3, "category": "success", "label": "Full strength" } ] }
+    ]
+  },
+  "timeline": {
+    "steps": [
+      {
+        "id": "s1", "title": "One address, many machines",
+        "narration": "Thousands of visitors open the same website. One machine could not answer them all, so the site runs on several servers. Visitors only ever know one address.",
+        "actions": [ { "type": "show", "targets": ["users", "balancer"] }, { "type": "highlight", "targets": ["balancer"] } ]
+      },
+      {
+        "id": "s2", "title": "The balancer receives every request",
+        "narration": "That address belongs to the load balancer. It sits in front and receives every request first. Its only job is to decide which server should handle each one.",
+        "actions": [
+          { "type": "flow", "connector": "toBalancer", "count": 3 },
+          { "type": "show", "targets": ["mRequests"] },
+          { "type": "set", "variable": "requests", "value": 3 }
+        ]
+      },
+      {
+        "id": "s3", "title": "Taking turns",
+        "narration": "The simplest rule is round robin: first request to Server A, second to Server B, third to Server C, then back to A. Each server gets an equal share of the work.",
+        "actions": [
+          { "type": "show", "targets": ["a", "b", "c", "mHealthy"] },
+          { "type": "flow", "connector": "toA" },
+          { "type": "flow", "connector": "toB" },
+          { "type": "flow", "connector": "toC" },
+          { "type": "highlight", "targets": ["a", "b", "c"] },
+          { "type": "set", "variable": "requests", "value": 6 }
+        ]
+      },
+      {
+        "id": "s4", "title": "A server fails",
+        "narration": "Now Server B breaks. The balancer keeps checking each server and notices that B no longer answers. It stops sending requests to B.",
+        "actions": [
+          { "type": "highlight", "targets": ["b"], "effect": "spotlight" },
+          { "type": "set", "variable": "healthy", "value": 2 }
+        ]
+      },
+      {
+        "id": "s5", "title": "The site keeps working",
+        "narration": "New requests go only to Server A and Server C. Visitors notice nothing, except that the two remaining servers are each a little busier. This is why big sites use a load balancer: it adds capacity and survives failures.",
+        "actions": [
+          { "type": "flow", "connector": "toA", "count": 2 },
+          { "type": "flow", "connector": "toC", "count": 2 },
+          { "type": "highlight", "targets": ["a", "c"] },
+          { "type": "set", "variable": "requests", "value": 10 }
+        ]
+      }
+    ]
+  }
+}

@@ -10,6 +10,7 @@ from app.agent.graph import build_graph
 from app.chat import router as chat_router
 from app.config import settings
 from app.documents import router as documents_router
+from app.voice import router as voice_router
 
 RUN_HINT = (
     "psycopg cannot use the default Windows event loop. Start the server with "
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Tutor", lifespan=lifespan)
 app.include_router(chat_router)
 app.include_router(documents_router)
+app.include_router(voice_router)
 
 
 @app.get("/health")

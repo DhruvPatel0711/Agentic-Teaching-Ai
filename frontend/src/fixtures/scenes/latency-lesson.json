@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "Why distance makes a website slower (latency)",
+    "kit": "systems",
+    "objectives": [
+      "Explain latency as the time one message needs to travel and come back",
+      "See how a nearby copy of a site (a CDN) cuts that time"
+    ]
+  },
+  "stage": { "projection": "isometric", "grid": true },
+  "variables": [
+    { "id": "latency", "type": "number", "initialValue": 0, "unit": "ms", "role": "input",
+      "constraints": { "min": 0, "max": 400 }, "description": "Time for a request to reach the server and the answer to return." }
+  ],
+  "elements": [
+    { "id": "you", "type": "entity", "variant": "block", "label": "You", "position": { "x": 0, "y": 4 } },
+    { "id": "near", "type": "entity", "variant": "machine", "label": "Nearby copy (CDN)", "position": { "x": 4, "y": 0 } },
+    { "id": "far", "type": "entity", "variant": "machine", "label": "Origin server (other continent)", "position": { "x": 10, "y": 8 } }
+  ],
+  "relations": [
+    { "id": "toFar", "source": "you", "target": "far", "direction": "directed", "label": "long way" },
+    { "id": "toNear", "source": "you", "target": "near", "direction": "directed", "label": "short way" }
+  ],
+  "overlays": {
+    "metricCards": [
+      { "id": "mLatency", "label": "Round-trip time", "variableRef": "latency", "format": "integer",
+        "thresholds": [ { "upTo": 50, "category": "success", "label": "Fast" }, { "upTo": 150, "category": "warning", "label": "Noticeable" }, { "upTo": 400, "category": "critical", "label": "Slow" } ] }
+    ]
+  },
+  "timeline": {
+    "steps": [
+      {
+        "id": "s1", "title": "A request leaves your device",
+        "narration": "You open a page. Your device sends a small message asking for it. Nothing can travel faster than light in a cable, so every kilometre costs a little time.",
+        "actions": [ { "type": "show", "targets": ["you"] }, { "type": "highlight", "targets": ["you"] } ]
+      },
+      {
+        "id": "s2", "title": "The far server",
+        "narration": "The site's main server is on another continent. The message crosses thousands of kilometres, and the answer must cross them again. That round trip is called latency.",
+        "actions": [
+          { "type": "show", "targets": ["far", "mLatency"] },
+          { "type": "flow", "connector": "toFar", "count": 2 },
+          { "type": "highlight", "targets": ["far"], "effect": "spotlight" },
+          { "type": "set", "variable": "latency", "value": 320 }
+        ]
+      },
+      {
+        "id": "s3", "title": "Many trips add up",
+        "narration": "A page is not one message. Loading it can need dozens of round trips. At 320 milliseconds each, the waiting adds up to seconds. This is why a far server feels slow even on a fast connection.",
+        "actions": [
+          { "type": "flow", "connector": "toFar", "count": 4 },
+          { "type": "highlight", "targets": ["you", "far"] }
+        ]
+      },
+      {
+        "id": "s4", "title": "Put a copy nearby",
+        "narration": "A content delivery network, or CDN, keeps copies of the site in many cities. Your request now goes to the nearest copy instead.",
+        "actions": [
+          { "type": "show", "targets": ["near"] },
+          { "type": "flow", "connector": "toNear" },
+          { "type": "highlight", "targets": ["near"], "effect": "spotlight" }
+        ]
+      },
+      {
+        "id": "s5", "title": "Short way, short wait",
+        "narration": "The nearby copy answers in about 20 milliseconds. Same page, same connection speed, but the trip is short. Distance, not bandwidth, was the problem.",
+        "actions": [
+          { "type": "flow", "connector": "toNear", "count": 3 },
+          { "type": "highlight", "targets": ["you", "near"] },
+          { "type": "set", "variable": "latency", "value": 20 }
+        ]
+      }
+    ]
+  }
+}

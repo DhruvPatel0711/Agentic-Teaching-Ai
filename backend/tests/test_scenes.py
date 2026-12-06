@@ -93,3 +93,10 @@ async def test_the_dns_lesson_passes_and_a_bad_step_is_explained():
     }
     hint = next(i for i in report.errors if i.code == "UNKNOWN_TARGET")
     assert "appear by themselves" in hint.message  # tells the author how to fix it
+
+
+@needs_checker
+@pytest.mark.parametrize("name", ["load-balancer-lesson", "latency-lesson"])
+async def test_the_other_lesson_fixtures_pass_in_the_backend_too(name):
+    report = await validate_scene(json.loads((SCENES / f"{name}.json").read_text(encoding="utf-8")))
+    assert report.ok and report.issues == []

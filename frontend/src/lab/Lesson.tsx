@@ -1,18 +1,28 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { LessonPlayer, visibleIds } from '../engine/lesson/lesson'
 import type { Scene } from '../engine/schema/types.generated'
 import { usePlayerState } from './hooks'
 import { useNarration } from './narration'
+import { Inspector } from './Inspector'
 import { Chart, Gauge, MetricCard } from './Panels'
 import { SceneView, type PacketSource } from './SceneView'
 
 /** A lesson: the scene reveals itself step by step, with the narration beside it. */
-export function LessonBody({ scene, pointAt }: { scene: Scene; pointAt?: { ids: string[]; n: number } | null }) {
+export function LessonBody({ scene, pointAt, resumeKey }: { scene: Scene; pointAt?: { ids: string[]; n: number } | null; resumeKey?: string }) {
   const player = useMemo(() => new LessonPlayer(scene), [scene])
+  const [selected, setSelected] = useState<string | null>(null)
   useEffect(() => {
     if (pointAt) player.point(pointAt.ids)
   }, [player, pointAt])
   const state = usePlayerState(player)
+  // Reopening a conversation continues the lesson at the step the learner reached.
+  useEffect(() => {
+    const saved = resumeKey ? Number(localStorage.getItem(resumeKey)) : 0
+    if (saved > 0) player.goTo(saved)
+  }, [player, resumeKey])
+  useEffect(() => {
+    if (resumeKey && state.index > 0) localStorage.setItem(resumeKey, String(state.index))
+  }, [resumeKey, state.index])
   const visible = visibleIds(scene, state)
   const voice = useNarration(state.narration)
   const packets: PacketSource = useMemo(
@@ -40,7 +50,8 @@ export function LessonBody({ scene, pointAt }: { scene: Scene; pointAt?: { ids: 
   return (
     <div className="lab-grid">
       <section className="lab-main">
-        <SceneView scene={scene} store={player.store} packets={packets} visible={visible} highlight={state.highlight} />
+        <SceneView scene={scene} store={player.store} packets={packets} visible={visible} highlight={state.highlight} selected={selected} onSelect={setSelected} />
+        <Inspector scene={scene} store={player.store} selected={visible && selected && !visible.has(selected) ? null : selected} onClose={() => setSelected(null)} />
         {o.charts?.filter((c) => on(c.id)).map((c) => <Chart key={c.id} chart={c} store={player.store} />)}
       </section>
 

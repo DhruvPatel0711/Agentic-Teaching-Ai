@@ -34,9 +34,12 @@ interface Props {
   /** Ids on screen right now; null shows everything (a scene without a lesson). */
   visible?: ReadonlySet<string> | null
   highlight?: Highlight
+  /** Selecting an element (click, or Enter / Space when focused) tells the page which one. */
+  selected?: string | null
+  onSelect?: (id: string | null) => void
 }
 
-export function SceneView({ scene, store, packets: source, visible = null, highlight = null }: Props) {
+export function SceneView({ scene, store, packets: source, visible = null, highlight = null, selected = null, onSelect }: Props) {
   const shown = (id: string) => visible === null || visible.has(id)
   const projection = scene.stage?.projection ?? 'isometric'
   const view: View = useMemo(
@@ -109,7 +112,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     <svg
       className={`scene${highlight?.effect === 'spotlight' && highlight.ids.size > 0 ? ' spot' : ''}`}
       viewBox={`${frame.minX} ${frame.minY} ${frame.w} ${frame.h}`}
-      role="img"
+      role="group"
       aria-labelledby="scene-title scene-desc"
     >
       <title id="scene-title">{scene.metadata.title}</title>
@@ -139,8 +142,27 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
         const place = at.get(e.id)!
         const lit = highlight?.ids.has(e.id) ?? false
         return (
-          <g key={e.id} className={`item${lit ? ' hl' : ''}`} transform={`translate(${place.screen.x} ${place.screen.y})`}>
+          <g
+            key={e.id}
+            className={`item${lit ? ' hl' : ''}${selected === e.id ? ' selected' : ''}`}
+            role={onSelect ? 'button' : undefined}
+            tabIndex={onSelect ? 0 : undefined}
+            aria-label={onSelect ? `${e.label}. Select to learn about it.` : undefined}
+            aria-pressed={onSelect ? selected === e.id : undefined}
+            onClick={onSelect ? () => onSelect(selected === e.id ? null : e.id) : undefined}
+            onKeyDown={
+              onSelect
+                ? (ev) => {
+                    if (ev.key === 'Enter' || ev.key === ' ') {
+                      ev.preventDefault()
+                      onSelect(selected === e.id ? null : e.id)
+                    }
+                  }
+                : undefined
+            }
+            transform={`translate(${place.screen.x} ${place.screen.y})`}>
             {lit && <ellipse className="halo" cx={0} cy={6} rx={58} ry={31} />}
+            {onSelect && <ellipse className="halo-sel" cx={0} cy={6} rx={62} ry={34} />}
             <Shape el={e} view={view} world={place.world} store={store} />
             <Decorations el={e} scene={scene} store={store} visible={visible} />
           </g>

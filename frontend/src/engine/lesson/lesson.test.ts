@@ -151,3 +151,12 @@ test('the Tutor can point at things already shown; moving on clears it', () => {
   p.point(['nothing'])
   expect(p.getState().highlight).not.toBeNull()
 })
+
+test.each(['load-balancer-lesson', 'latency-lesson'])('the %s fixture is valid, with no warnings, and plays to the end', async (name) => {
+  const fixture = (await import(`../../fixtures/scenes/${name}.json`)).default
+  const r = validateScene(fixture)
+  expect(r.issues).toEqual([])
+  const p = new LessonPlayer(r.ok ? r.scene : (null as never))
+  for (let i = 0; i < 20; i++) p.next()
+  expect(p.getState().atEnd).toBe(true)
+})
