@@ -19,7 +19,16 @@ export interface LessonState {
   flows: readonly { connector: string; count: number }[] // to play when the step is entered
 }
 
-export function lessonStateAt(scene: Scene, index: number): LessonState {
+/** Cues: while the narration is read aloud, an action with a `cue` waits until the voice reaches that phrase. */
+export interface Cues {
+  active: boolean
+  reached: ReadonlySet<string>
+}
+
+const cueKey = (c: string) => c.trim().toLowerCase()
+const ready = (cue: string | undefined, cues?: Cues) => !cue || !cues?.active || cues.reached.has(cueKey(cue))
+
+export function lessonStateAt(scene: Scene, index: number, cues?: Cues): LessonState {
   const steps = scene.timeline?.steps ?? []
   const last = Math.min(Math.max(index, 0), steps.length - 1)
   const visible = new Set<string>()
@@ -37,9 +46,9 @@ export function lessonStateAt(scene: Scene, index: number): LessonState {
       if (a.type === 'show') a.targets.forEach((t) => visible.add(t))
       else if (a.type === 'hide') a.targets.forEach((t) => visible.delete(t))
       else if (a.type === 'set') values[a.variable] = a.value
-      else if (now && a.type === 'highlight') {
+      else if (now && a.type === 'highlight' && ready(a.cue, cues)) {
         highlight = { ids: new Set(a.targets), effect: a.effect ?? 'outline' }
-      } else if (now && a.type === 'flow') flows.push({ connector: a.connector, count: a.count ?? 1 })
+      } else if (now && a.type === 'flow' && ready(a.cue, cues)) flows.push({ connector: a.connector, count: a.count ?? 1 })
     }
   }
   const step = steps[last]
@@ -73,6 +82,8 @@ export class LessonPlayer {
   private index = 0
   private state: PlayerState
   private readonly settable: Record<string, number | boolean>
+  private cuesOn = false
+  private reached = new Set<string>()
   private manual: ReadonlySet<string> | null = null // set by the Tutor; cleared on the next move
   private listeners = new Set<() => void>()
   private flowListeners = new Set<(flows: LessonState['flows']) => void>()
@@ -141,10 +152,47 @@ export class LessonPlayer {
     if (target === this.index && !force) return
     this.index = target
     this.manual = null
+    this.reached = new Set()
     this.state = this.compute()
     this.apply()
     this.listeners.forEach((fn) => fn())
     if (this.state.flows.length > 0) this.flowListeners.forEach((fn) => fn(this.state.flows))
+  }
+
+  /** Turn narration cues on (the voice is reading) or off (everything happens as the step starts). */
+  setCues(on: boolean): void {
+    if (this.cuesOn === on) return
+    this.cuesOn = on
+    this.state = this.compute()
+    this.listeners.forEach((fn) => fn())
+  }
+
+  /** The voice has reached this phrase of the narration: do what was waiting for it. */
+  reachCue(phrase: string): void {
+    const key = cueKey(phrase)
+    if (!this.cuesOn || this.reached.has(key)) return
+    this.reached.add(key)
+    const before = this.state.flows.length
+    this.state = this.compute()
+    this.listeners.forEach((fn) => fn())
+    const fresh = this.state.flows.slice(before)
+    if (fresh.length > 0) this.flowListeners.forEach((fn) => fn(fresh))
+  }
+
+  /** The voice is done (or failed): whatever still waits for a cue happens now. */
+  finishCues(): void {
+    const before = this.state.flows.length
+    this.cuePhrases().forEach((c) => this.reached.add(cueKey(c)))
+    this.state = this.compute()
+    this.listeners.forEach((fn) => fn())
+    const fresh = this.state.flows.slice(before)
+    if (fresh.length > 0) this.flowListeners.forEach((fn) => fn(fresh))
+  }
+
+  /** Every cue phrase of the current step, with where it sits in the narration. */
+  cuePhrases(): string[] {
+    const step = this.scene.timeline?.steps[this.index]
+    return [...new Set((step?.actions ?? []).flatMap((a) => (a.type === 'highlight' || a.type === 'flow') && a.cue ? [a.cue] : []))]
   }
 
   /** Outline these elements (the ones already on screen) until the learner moves to another step. */
@@ -157,7 +205,7 @@ export class LessonPlayer {
   }
 
   private compute(): PlayerState {
-    const s = lessonStateAt(this.scene, this.index)
+    const s = lessonStateAt(this.scene, this.index, { active: this.cuesOn, reached: this.reached })
     if (this.manual) s.highlight = { ids: this.manual, effect: 'outline' }
     return { ...s, atStart: s.index === 0, atEnd: s.index === s.total - 1 }
   }

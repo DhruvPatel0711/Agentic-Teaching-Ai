@@ -4,7 +4,21 @@ import { useNarration } from './narration'
 
 /** The narration and step buttons of a lesson. */
 export function LessonPanel({ player, state, resumeKey }: { player: LessonPlayer; state: PlayerState; resumeKey?: string }) {
-  const voice = useNarration(state.narration)
+  const cues = player.cuePhrases()
+  const voice = useNarration(state.narration, {
+    onWord: (i) => {
+      const low = state.narration.toLowerCase()
+      cues.forEach((c) => {
+        const at = low.indexOf(c.trim().toLowerCase())
+        if (at >= 0 && at <= i) player.reachCue(c)
+      })
+    },
+    onDone: () => player.finishCues(),
+  })
+  // While the narration is read aloud, highlights and packets wait for the words they belong to.
+  useEffect(() => {
+    player.setCues(voice.enabled)
+  }, [player, voice.enabled])
   // Reopening a conversation continues the lesson at the step the learner reached.
   useEffect(() => {
     const saved = resumeKey ? Number(localStorage.getItem(resumeKey)) : 0
@@ -19,7 +33,7 @@ export function LessonPanel({ player, state, resumeKey }: { player: LessonPlayer
         Step {state.index + 1} of {state.total}
         {state.title ? ` · ${state.title}` : ''}
       </p>
-      <p className="narration-text" aria-live="polite">{state.narration}</p>
+      <p className="narration-text" aria-live="polite">{voice.at >= 0 ? <Spoken text={state.narration} at={voice.at} /> : state.narration}</p>
       <div className="actions" role="group" aria-label="Lesson steps">
         <button type="button" onClick={() => player.back()} disabled={state.atStart}>← Back</button>
         <button type="button" className="primary" onClick={() => player.next()} disabled={state.atEnd}>Next →</button>
@@ -48,5 +62,19 @@ export function LessonPanel({ player, state, resumeKey }: { player: LessonPlayer
       )}
       <p className="hint">Tip: the left and right arrow keys also change step.</p>
     </section>
+  )
+}
+
+/** The narration with the word being spoken marked (the rest reads as plain text). */
+function Spoken({ text, at }: { text: string; at: number }) {
+  const rest = text.slice(at)
+  const end = rest.search(/\s/)
+  const word = end === -1 ? rest : rest.slice(0, end)
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="spoken">{word}</mark>
+      {rest.slice(word.length)}
+    </>
   )
 }

@@ -1047,6 +1047,12 @@
             "spotlight"
           ],
           "default": "outline"
+        },
+        "cue": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "A phrase from this step's narration. When read aloud, the action happens as the voice reaches the phrase; otherwise it happens as the step starts."
         }
       }
     },
@@ -1070,6 +1076,12 @@
           "minimum": 1,
           "maximum": 5,
           "default": 1
+        },
+        "cue": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "A phrase from this step's narration. When read aloud, the action happens as the voice reaches the phrase; otherwise it happens as the step starts."
         }
       }
     },

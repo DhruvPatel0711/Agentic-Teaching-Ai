@@ -416,6 +416,9 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
       stepIds.add(step.id)
       step.actions.forEach((a, j) => {
         const where = `${path}.actions[${j}]`
+        if ((a.type === 'highlight' || a.type === 'flow') && a.cue && !step.narration.toLowerCase().includes(a.cue.trim().toLowerCase())) {
+          err('UNKNOWN_TARGET', `${where}.cue`, `The cue "${a.cue}" does not appear in this step's narration.`, 'Copy a few words from the narration, or remove the cue.', a.cue)
+        }
         if (a.type === 'show' || a.type === 'hide' || a.type === 'highlight') {
           a.targets.forEach((t, k) => {
             const allowed = a.type === 'highlight' ? elementIds.has(t) : elementIds.has(t) || panelIds.has(t)

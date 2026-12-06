@@ -139,3 +139,25 @@ test('a detour from the tutor adds steps to the lesson on screen and reports the
   fireEvent.click(screen.getByRole('button', { name: /Next/ }))
   expect(screen.getByText(/Step 4 of 7 · Nothing remembered/)).toBeInTheDocument()
 })
+
+test('read-aloud marks the word being spoken, releases the cued highlight at its phrase, and ends cleanly', () => {
+  type U = { text: string; onstart?: () => void; onboundary?: (e: { charIndex: number }) => void; onend?: () => void }
+  let last: U | undefined
+  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(t: string) { this.text = t; last = this as unknown as U } })
+  const synth = { cancel: vi.fn(), speak: vi.fn() }
+  vi.stubGlobal('speechSynthesis', synth)
+  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
+
+  const { container } = render(<Lab name="dns" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 3' }))
+  expect(container.querySelectorAll('.halo')).toHaveLength(1) // not reading yet: the outline is there at once
+  fireEvent.click(screen.getByLabelText(/Read each step aloud/)) // now the highlight waits for its words
+  expect(container.querySelectorAll('.halo')).toHaveLength(0)
+  const text = last!.text
+  act(() => { last!.onstart?.(); last!.onboundary?.({ charIndex: 0 }) })
+  expect(container.querySelector('mark.spoken')?.textContent).toBe('This')
+  act(() => last!.onboundary?.({ charIndex: text.toLowerCase().indexOf('a root server') }))
+  expect(container.querySelectorAll('.halo')).toHaveLength(1) // the voice reached "a root server"
+  act(() => last!.onend?.())
+  expect(container.querySelector('mark.spoken')).toBeNull()
+})

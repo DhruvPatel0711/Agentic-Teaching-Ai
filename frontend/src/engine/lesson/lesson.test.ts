@@ -190,3 +190,46 @@ test('what a detour adds still passes the checker', () => {
   p.insert([{ id: 'dd1', title: 'More', narration: 'Detail.', actions: [{ type: 'highlight', targets: ['root'] }] }])
   expect(validateScene(p.scene).issues).toEqual([])
 })
+
+test('narration cues: while the voice reads, highlights and packets wait for their words', () => {
+  const p = new LessonPlayer(scene())
+  const sent: string[] = []
+  p.onFlow((f) => sent.push(...f.map((x) => x.connector)))
+  p.setCues(true)
+  p.goTo(2) // step 3 has a cued flow and a cued highlight
+  expect(p.getState().highlight).toBeNull()
+  expect(p.getState().flows).toEqual([])
+  expect(sent).toEqual([])
+  p.reachCue('Starting at the top') // case does not matter
+  expect(sent).toEqual(['askRoot'])
+  expect(p.getState().highlight).toBeNull() // the highlight still waits for its own phrase
+  p.reachCue('a root server')
+  expect([...p.getState().highlight!.ids]).toEqual(['root'])
+  p.reachCue('a root server') // repeating a cue changes nothing
+  expect(sent).toEqual(['askRoot'])
+})
+
+test('without a voice everything happens as the step starts, and finishing the voice releases what is left', () => {
+  const quiet = new LessonPlayer(scene())
+  quiet.goTo(2)
+  expect([...quiet.getState().highlight!.ids]).toEqual(['root'])
+  const spoken = new LessonPlayer(scene())
+  const sent: string[] = []
+  spoken.onFlow((f) => sent.push(...f.map((x) => x.connector)))
+  spoken.setCues(true)
+  spoken.goTo(2)
+  spoken.finishCues() // the voice ended or failed
+  expect(sent).toEqual(['askRoot'])
+  expect([...spoken.getState().highlight!.ids]).toEqual(['root'])
+  spoken.goTo(3)
+  expect(spoken.cuePhrases()).toEqual([]) // a step with no cues
+  spoken.goTo(2)
+  expect(spoken.getState().highlight).toBeNull() // coming back waits for the voice again
+})
+
+test('a cue must be words of the narration', () => {
+  const bad = structuredClone(dns) as Record<string, any> // eslint-disable-line
+  bad.timeline.steps[2].actions.find((a: any) => a.type === 'flow').cue = 'something never said' // eslint-disable-line
+  const r = validateScene(bad)
+  expect(r.issues.map((i) => `${i.code} ${i.path}`)).toEqual([expect.stringMatching(/^UNKNOWN_TARGET timeline\.steps\[2\]\.actions\[\d+\]\.cue/)])
+})

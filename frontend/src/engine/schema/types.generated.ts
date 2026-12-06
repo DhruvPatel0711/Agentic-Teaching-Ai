@@ -588,6 +588,10 @@ type: "highlight"
  */
 targets: Id[]
 effect?: ("outline" | "spotlight")
+/**
+ * A phrase from this step's narration. When read aloud, the action happens as the voice reaches the phrase; otherwise it happens as the step starts.
+ */
+cue?: string
 }
 /**
  * Send packets along a connector when the step starts.
@@ -599,6 +603,10 @@ export interface FlowAction {
 type: "flow"
 connector: Id
 count?: number
+/**
+ * A phrase from this step's narration. When read aloud, the action happens as the voice reaches the phrase; otherwise it happens as the step starts.
+ */
+cue?: string
 }
 /**
  * Give an input variable a value from this step on.
