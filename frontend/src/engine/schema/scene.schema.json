@@ -943,6 +943,8 @@
             "slider",
             "number",
             "toggle",
+            "choice",
+            "point",
             "action",
             "scenario",
             "algorithm",
@@ -956,7 +958,7 @@
         },
         "variableRef": {
           "$ref": "#/$defs/id",
-          "description": "For slider, number and toggle: the input variable to change."
+          "description": "For slider, number, toggle and choice: the input variable to change."
         },
         "action": {
           "enum": [
@@ -966,6 +968,39 @@
             "reset"
           ],
           "description": "For kind \"action\": a simulation command."
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "description": "For kind \"choice\": the values the learner can pick, each a label and the number it sets.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "value"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "variableRefs": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "For kind \"point\": the two input variables (x then y) the learner types a coordinate into."
         }
       }
     },

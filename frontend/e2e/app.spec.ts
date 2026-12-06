@@ -31,13 +31,13 @@ async function violations(page: Page) {
   })
 }
 
-test('home: a question, four things to try, and a working graph that answers to its sliders', async ({ page }) => {
+test('home: a question, four things to try, and a working graph that answers to its inputs', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Merge sort/ })).toBeVisible()
   const equation = page.locator('.preview .katex annotation')
   await expect(equation).toContainText('x^2 - 2x - 3')
-  await page.locator('.preview input[type=range]').first().fill('2') // a = 2
+  await page.locator('.preview input[type=number]').first().fill('2') // a = 2
   await expect(equation).toContainText('2x^2')
 })
 
@@ -161,15 +161,22 @@ test('profile: edits are saved on the computer, survive a reload, and can be und
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
 })
 
-test('materials: a file can be added, becomes ready, and can be removed', async ({ page }) => {
+test('materials belong to one chat: add, ready, remove from the chat, delete from the library', async ({ page }) => {
   test.skip(!(await backendUp(page)), 'needs the backend')
   await page.goto('/')
-  await page.locator('input[type=file]').setInputFiles({ name: 'e2e-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('The e2e check note. Photosynthesis happens in chloroplasts.\n'.repeat(20)) })
-  const row = page.locator('.materials li', { hasText: 'e2e-notes.txt' })
+  await page.getByRole('button', { name: /^Materials/ }).click()
+  const panel = page.getByRole('dialog', { name: 'Materials for this chat' })
+  await panel.locator('input[type=file]').setInputFiles({ name: 'e2e-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('The e2e check note. Photosynthesis happens in chloroplasts.\n'.repeat(20)) })
+  const row = panel.getByRole('list', { name: 'Materials in this chat' }).locator('li', { hasText: 'e2e-notes.txt' })
   await expect(row).toBeVisible()
   await expect(row.locator('.doc-status')).toHaveText(/parts/, { timeout: 90_000 })
-  await row.getByRole('button', { name: /Remove/ }).click()
+  await row.getByRole('button', { name: /Remove .* from this chat/ }).click()
   await expect(row).toHaveCount(0)
+  const library = panel.getByRole('list', { name: 'Library' }).locator('li', { hasText: 'e2e-notes.txt' })
+  await expect(library).toBeVisible() // removed from the chat, still in the library
+  page.once('dialog', (d) => void d.accept())
+  await library.getByRole('button', { name: /Delete .* for good/ }).click()
+  await expect(library).toHaveCount(0)
 })
 
 test('a saved conversation reopens with its lesson as a working player', async ({ page }) => {

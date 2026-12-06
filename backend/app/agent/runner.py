@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from app import memory
 from app.agent.text import normalize_citations
 from app.db import Session
-from app.models import Chunk, Document
+from app.models import Chunk, ConversationDocument, Document
 from app.rag.embed import embed_query
 
 Emit = Callable[[dict], Awaitable[None]]
@@ -23,6 +23,7 @@ class TurnResult:
     text: str = ""
     sources: list[dict] = field(default_factory=list)
     activity: list[dict] = field(default_factory=list)
+    cards: list[dict] = field(default_factory=list)  # quiz, practice, maths, document cards
     lesson: dict | None = None  # scene the Visualizer built for this reply
     provider: str | None = None
     model: str | None = None
@@ -30,20 +31,34 @@ class TurnResult:
     citations_added: bool = False  # the model forgot to cite, so we listed the sources
 
 
-async def ready_materials() -> list[str]:
+async def conversation_documents(conversation_id: uuid.UUID) -> list[uuid.UUID]:
+    """The materials this conversation may use."""
+    async with Session() as db:
+        return list(
+            await db.scalars(
+                select(ConversationDocument.document_id).where(
+                    ConversationDocument.conversation_id == conversation_id
+                )
+            )
+        )
+
+
+async def ready_materials(only: list[uuid.UUID]) -> list[str]:
     """One line per ready document: its title and the section headings it covers, so the Tutor
     can tell whether a question is about something the learner uploaded."""
     async with Session() as db:
         titles = list(
             await db.scalars(
-                select(Document.title).where(Document.status == "ready").order_by(Document.title)
+                select(Document.title)
+                .where(Document.status == "ready", Document.id.in_(only))
+                .order_by(Document.title)
             )
         )
         rows = (
             await db.execute(
                 select(Document.title, Chunk.heading_path, func.min(Chunk.ordinal))
                 .join(Chunk, Chunk.document_id == Document.id)
-                .where(Document.status == "ready", Chunk.heading_path != "")
+                .where(Document.status == "ready", Document.id.in_(only), Chunk.heading_path != "")
                 .group_by(Document.title, Chunk.heading_path)
                 .order_by(Document.title, func.min(Chunk.ordinal))
                 .limit(400)
@@ -60,7 +75,7 @@ async def ready_materials() -> list[str]:
 MATCH_DISTANCE = 0.35  # cosine distance; measured: covered questions 0.20-0.34, others 0.37+
 
 
-async def materials_hint(question: str) -> str | None:
+async def materials_hint(question: str, only: list[uuid.UUID]) -> str | None:
     """If the question closely matches something the learner uploaded, say where.
 
     Models sometimes answer from memory even though the learner's own notes cover the
@@ -76,6 +91,7 @@ async def materials_hint(question: str) -> str | None:
             await db.execute(
                 select(Document.title, Chunk.heading_path, distance.label("d"))
                 .join(Document, Document.id == Chunk.document_id)
+                .where(Chunk.document_id.in_(only))
                 .order_by(distance)
                 .limit(1)
             )
@@ -105,15 +121,17 @@ async def run_turn(
     seed = [] if before else history
     known_ids = {m.id for m in before or []}
 
-    materials = await ready_materials()
+    allowed = await conversation_documents(conversation_id)
+    materials = await ready_materials(allowed) if allowed else []
     turn_input = {
         "messages": [*seed, HumanMessage(content)],
         "sources": [],
         "steps": 0,
         "materials": materials,
+        "document_ids": [str(d) for d in allowed],
         "profile": await memory.profile_summary(),
         "conversation_id": str(conversation_id),
-        "hint": await materials_hint(content) if materials else None,
+        "hint": await materials_hint(content, allowed) if materials else None,
     }
     result = TurnResult()
     segment = ""  # text of the Tutor call in progress; a tool call after it discards it
@@ -128,6 +146,8 @@ async def run_turn(
                 result.activity.append({"agent": event["agent"], "text": event["text"]})
             elif kind == "lesson":
                 result.lesson = event["scene"]
+            elif kind == "card":
+                result.cards.append(event["card"])
             elif kind == "sources":
                 result.sources = event["items"]
             elif kind == "model":

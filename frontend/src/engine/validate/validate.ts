@@ -377,6 +377,13 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
     } else if (c.kind === 'algorithm' || c.kind === 'values') {
       if (!scene.trace) err('BAD_CONTROL', path, `Control "${c.id}" changes the trace, but the scene has none.`, 'Add "trace".', c.id)
       else if (c.kind === 'values' && scene.trace.kind !== 'sort') err('BAD_CONTROL', path, `Control "${c.id}" edits the list to sort, but the trace is not a sort.`, 'Remove it.', c.id)
+    } else if (c.kind === 'point') {
+      if (c.variableRefs?.length !== 2) { err('BAD_CONTROL', path, `Point control "${c.id}" needs "variableRefs" with two variables.`, 'Name the x and y input variables.', c.id); return }
+      c.variableRefs.forEach((ref, j) => {
+        needVar(ref, `${path}.variableRefs[${j}]`)
+        const v = vars.get(ref)
+        if (v && (roleOf(v) !== 'input' || v.type === 'boolean')) err('NOT_WRITABLE', `${path}.variableRefs[${j}]`, `"${v.id}" must be a numeric input variable.`, 'Use input variables.', v.id)
+      })
     } else if (c.kind === 'scenario') {
       if (!scene.scenarios?.length) err('BAD_CONTROL', path, `Scenario control "${c.id}" needs scenarios.`, 'Add "scenarios".', c.id)
     } else {
@@ -390,6 +397,7 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
       }
       if (c.kind === 'toggle' && v.type !== 'boolean') err('BAD_CONTROL', path, `Toggle "${c.id}" needs a boolean variable; "${v.id}" is ${v.type}.`, 'Use a slider or number.', c.id)
       if (c.kind !== 'toggle' && v.type === 'boolean') err('BAD_CONTROL', path, `"${c.kind}" "${c.id}" needs a number; "${v.id}" is boolean.`, 'Use a toggle.', c.id)
+      if (c.kind === 'choice' && (c.options?.length ?? 0) < 2) err('BAD_CONTROL', path, `Choice "${c.id}" needs at least two options.`, 'Add "options" with a label and value each.', c.id)
       if (c.kind === 'slider' && (v.constraints?.min === undefined || v.constraints.max === undefined)) err('BAD_CONTROL', path, `Slider "${c.id}" needs min and max on "${v.id}".`, 'Add constraints.min and constraints.max.', c.id)
     }
   })

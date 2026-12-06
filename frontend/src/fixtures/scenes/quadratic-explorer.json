@@ -49,9 +49,9 @@
       { "id": "mR2", "label": "Root 2", "variableRef": "r2", "format": "decimal", "precision": 2 }
     ],
     "controls": [
-      { "id": "kA", "kind": "slider", "label": "a", "variableRef": "a" },
-      { "id": "kB", "kind": "slider", "label": "b", "variableRef": "b" },
-      { "id": "kC", "kind": "slider", "label": "c", "variableRef": "c" },
+      { "id": "kA", "kind": "number", "label": "a", "variableRef": "a" },
+      { "id": "kB", "kind": "number", "label": "b", "variableRef": "b" },
+      { "id": "kC", "kind": "number", "label": "c", "variableRef": "c" },
       { "id": "kP", "kind": "slider", "label": "Point x", "variableRef": "px" }
     ]
   }

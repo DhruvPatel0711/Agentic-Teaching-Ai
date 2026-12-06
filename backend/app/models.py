@@ -45,6 +45,9 @@ class Message(Base):
     sources: Mapped[Any | None] = mapped_column(JSONB)  # cited chunks for RAG answers
     activity: Mapped[Any | None] = mapped_column(JSONB)  # what the agents did for this reply
     lesson: Mapped[Any | None] = mapped_column(JSONB)  # animated lesson scene shown with the reply
+    cards: Mapped[Any | None] = mapped_column(
+        JSONB
+    )  # interactive cards (quiz, practice, maths, document)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
@@ -103,6 +106,20 @@ class Observation(Base):
 
 
 EMBEDDING_DIM = 768  # nomic-embed-text
+
+
+class ConversationDocument(Base):
+    """Which materials a conversation may use: its own uploads and library items added to it."""
+
+    __tablename__ = "conversation_documents"
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class Document(Base):

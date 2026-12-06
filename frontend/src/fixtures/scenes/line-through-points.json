@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "A line through two points",
+    "kit": "mathematics",
+    "objectives": [
+      "Enter two coordinates and see the straight line through them",
+      "Read its slope and where it crosses the y axis"
+    ]
+  },
+  "variables": [
+    { "id": "x1", "type": "number", "initialValue": -2, "role": "input", "constraints": { "min": -8, "max": 8, "step": 0.5 } },
+    { "id": "y1", "type": "number", "initialValue": -1, "role": "input", "constraints": { "min": -8, "max": 8, "step": 0.5 } },
+    { "id": "x2", "type": "number", "initialValue": 3, "role": "input", "constraints": { "min": -8, "max": 8, "step": 0.5 } },
+    { "id": "y2", "type": "number", "initialValue": 4, "role": "input", "constraints": { "min": -8, "max": 8, "step": 0.5 } },
+    { "id": "m", "type": "number", "initialValue": 1, "role": "derived", "expression": "x2 != x1 ? (y2 - y1)/(x2 - x1) : 1/0",
+      "description": "Slope: rise over run. A vertical line has no slope." },
+    { "id": "k", "type": "number", "initialValue": 1, "role": "derived", "expression": "y1 - m*x1", "description": "Where the line crosses the y axis." },
+    { "id": "len", "type": "number", "initialValue": 7.07, "role": "derived", "expression": "sqrt((x2 - x1)^2 + (y2 - y1)^2)", "description": "Distance between the two points." }
+  ],
+  "elements": [],
+  "overlays": {
+    "plots": [
+      {
+        "id": "plot", "title": "The line through A and B", "xMin": -9, "xMax": 9, "yMin": -9, "yMax": 9,
+        "curves": [ { "id": "f", "label": "y = mx + c", "expression": "m*x + k" } ],
+        "points": [
+          { "id": "pA", "label": "A", "xRef": "x1", "curve": "f" },
+          { "id": "pB", "label": "B", "xRef": "x2", "curve": "f" }
+        ]
+      }
+    ],
+    "equations": [ { "id": "eq", "label": "Its equation", "template": "y = {m}x + {k}" } ],
+    "metricCards": [
+      { "id": "mM", "label": "Slope", "variableRef": "m", "format": "decimal", "precision": 2 },
+      { "id": "mK", "label": "y-intercept", "variableRef": "k", "format": "decimal", "precision": 2 },
+      { "id": "mL", "label": "Distance AB", "variableRef": "len", "format": "decimal", "precision": 2 }
+    ],
+    "controls": [
+      { "id": "kA", "kind": "point", "label": "Point A", "variableRefs": ["x1", "y1"] },
+      { "id": "kB", "kind": "point", "label": "Point B", "variableRefs": ["x2", "y2"] }
+    ]
+  }
+}

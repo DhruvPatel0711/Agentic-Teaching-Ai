@@ -79,7 +79,7 @@ test('answer actions: copy shows a confirmation, and a visual can be asked for o
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   const show = vi.fn()
-  render(<MessageActions text="Latency is delay." canShow onShow={show} busy={false} />)
+  render(<MessageActions text="Latency is delay." canShow onShow={show} onAsk={() => {}} busy={false} />)
   fireEvent.click(screen.getByRole('button', { name: 'Copy the answer' }))
   expect(writeText).toHaveBeenCalledWith('Latency is delay.')
   expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()

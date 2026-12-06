@@ -10,10 +10,13 @@ from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMes
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
-from app import memory
+from app import cards, memory
 from app.agent import assessor
 from app.agent.state import TutorState
+from app.exports import FORMATS
 from app.lessons.generate import generate_visual
+from app.mathsolve import OPERATIONS, MathError
+from app.mathsolve import solve as solve_math
 from app.rag.answer import retrieve
 from app.rag.parse import parse_url
 
@@ -32,6 +35,10 @@ class FetchUrlArgs(BaseModel):
 class StartQuizArgs(BaseModel):
     topic: str = Field(description="What to ask about")
     difficulty: str = Field(default="medium", description="easy, medium or hard")
+    format: str = Field(
+        default="choice",
+        description="choice (four options, checked instantly) or short (a written answer)",
+    )
 
 
 class GradeAnswerArgs(BaseModel):
@@ -60,6 +67,35 @@ class DetourStep(BaseModel):
 
 class InsertStepsArgs(BaseModel):
     steps: list[DetourStep] = Field(min_length=1, max_length=3)
+
+
+class AskChoiceArgs(BaseModel):
+    question: str = Field(description="A short clarifying question for the learner")
+    options: list[str] = Field(min_length=2, max_length=5, description="Short answers to pick from")
+
+
+class PracticeArgs(BaseModel):
+    topic: str = Field(description="What to practise")
+    count: int = Field(default=4, ge=2, le=6)
+    difficulty: str = Field(default="medium", description="easy, medium or hard")
+
+
+class SolveArgs(BaseModel):
+    operation: str = Field(description="One of: " + ", ".join(OPERATIONS))
+    expression: str = Field(
+        description="The maths in plain text, e.g. x^2 - 5x + 6 = 0, sin(x)/x, x^3 + 2x"
+    )
+    variable: str = Field(default="x", description="The variable, one letter")
+    at: str | None = Field(
+        default=None,
+        description="limit: the point (0, oo). definite integral: 'lower,upper' like 0,2",
+    )
+
+
+class DocumentArgs(BaseModel):
+    title: str = Field(max_length=120)
+    brief: str = Field(description="What the document should contain and who it is for")
+    format: str = Field(description="One of: " + ", ".join(FORMATS))
 
 
 class NoArgs(BaseModel):
@@ -113,12 +149,53 @@ HIGHLIGHT = _tool(
 VISUAL = _tool(
     "create_visual",
     "Build an interactive visual for the learner, composed from blocks: a narrated diagram of a "
-    "system or process, a graph of a function with sliders, a sorting algorithm run step by "
+    "system or process, a graph of a function with inputs, a sorting algorithm run step by "
     "step, a graph or tree algorithm run step by step, or a mix. Use it when the learner asks to "
     "see, watch, be shown, graph, play with or step through something, or accepts your offer.",
     CreateVisualArgs,
 )
-ALL_TOOLS = [SEARCH, FETCH, QUIZ, GRADE, PROFILE, VISUAL, DETOUR, HIGHLIGHT]
+CHOICE = _tool(
+    "ask_choice",
+    "Show the learner buttons to pick from instead of asking in prose, when you need to know "
+    "their level, goal or which meaning they intend before you can help. Their pick comes back "
+    "as their next message. Use sparingly, only when guessing would waste their time.",
+    AskChoiceArgs,
+)
+PRACTICE = _tool(
+    "make_practice",
+    "Give the learner a short practice set (2 to 6 problems with hints and instant checking) on "
+    "a topic. Use it when they ask for practice, exercises, problems or homework-style questions.",
+    PracticeArgs,
+)
+SOLVE = _tool(
+    "solve_math",
+    "Solve, differentiate, integrate, take a limit, factor, expand or simplify an expression "
+    "exactly (computer algebra, never wrong) and show the worked result with a graph. ALWAYS use "
+    "it for a calculation or equation instead of working it out in your head; then explain the "
+    "method step by step in your own words.",
+    SolveArgs,
+)
+DOCUMENT = _tool(
+    "create_document",
+    "Write a downloadable document for the learner: a study guide, summary, cheat sheet, notes "
+    "or report (format markdown, docx or pdf), or a slide deck (format pptx). Use it when they ask "
+    "for a document, handout, PDF, Word file, notes to keep, or slides.",
+    DocumentArgs,
+)
+ALL_TOOLS = [
+    SEARCH,
+    FETCH,
+    QUIZ,
+    GRADE,
+    PROFILE,
+    VISUAL,
+    DETOUR,
+    HIGHLIGHT,
+    CHOICE,
+    PRACTICE,
+    SOLVE,
+    DOCUMENT,
+]
 
 
 @dataclass
@@ -163,6 +240,10 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "create_visual": _create_visual,
         "insert_steps": _insert_steps,
         "highlight_in_lesson": _highlight,
+        "ask_choice": _ask_choice,
+        "make_practice": _make_practice,
+        "solve_math": _solve_math,
+        "create_document": _create_document,
     }
     handler = handlers.get(name)
     if handler is None:
@@ -196,7 +277,8 @@ async def _search_materials(args: dict, ctx: ToolContext) -> ToolOutcome:
         ctx.status(text)
 
     history: list[BaseMessage] = [*_plain_history(ctx.state["messages"]), HumanMessage(question)]
-    found = await retrieve(question, history, status)
+    only = [uuid.UUID(d) for d in ctx.state.get("document_ids") or []]
+    found = await retrieve(question, history, status, only)
 
     sources = list(ctx.state["sources"])
     known = {s["chunk_id"]: s["n"] for s in sources}
@@ -259,14 +341,36 @@ async def _fetch_url(args: dict, ctx: ToolContext) -> ToolOutcome:
 async def _start_quiz(args: dict, ctx: ToolContext) -> ToolOutcome:
     topic = str(args.get("topic", "")).strip() or "the current topic"
     difficulty = str(args.get("difficulty", "medium")).strip() or "medium"
+    short = str(args.get("format", "choice")).strip() == "short"
+    history = _plain_history(ctx.state["messages"])
     ctx.activity("tutor", f"Asked the Assessor for a question on {topic}")
     ctx.status("Writing a question…")
-    q = await assessor.make_question(topic, difficulty, _plain_history(ctx.state["messages"]))
+    if short:
+        q = await assessor.make_question(topic, difficulty, history)
+        card = cards.new_card(
+            "quiz", mode="short", topic=topic, question=q.question, key_points=q.key_points
+        )
+        shown = q.question
+    else:
+        c = await cards.make_choice_question(topic, difficulty, history)
+        card = cards.new_card(
+            "quiz",
+            mode="choice",
+            topic=topic,
+            question=c.question,
+            options=c.options,
+            correct_index=c.correct_index,
+            explanation=c.explanation,
+            key_points=c.key_points,
+        )
+        shown = c.question + "\n" + "\n".join(f"- {o}" for o in c.options)
     ctx.activity("assessor", "Wrote a question")
-    pending = {"question": q.question, "key_points": q.key_points, "topic": topic}
+    ctx.emit({"type": "card", "card": card})
+    pending = {"question": shown, "key_points": card["key_points"], "topic": topic}
     return ToolOutcome(
-        f"Question for the learner: {q.question}\n\nShow this question and wait for the "
-        "learner's answer. Do not reveal the answer.",
+        "The question is now on the learner's screen as an interactive card that checks their "
+        "answer itself. Do NOT repeat the question or options, and never reveal the answer. Say "
+        "one short sentence introducing it, then stop and wait.",
         {"pending_question": pending},
     )
 
@@ -376,4 +480,94 @@ async def _insert_steps(args: dict, ctx: ToolContext) -> ToolOutcome:
     return ToolOutcome(
         "The extra steps were added after the learner's current step; they will step through "
         "them and then carry on. Tell them in one sentence what you added. Do not repeat the steps."
+    )
+
+
+async def _ask_choice(args: dict, ctx: ToolContext) -> ToolOutcome:
+    question = str(args.get("question", "")).strip()
+    options = [str(o).strip()[:80] for o in args.get("options", []) if str(o).strip()][:5]
+    if not question or len(options) < 2:
+        return ToolOutcome("ask_choice needs a question and at least two options.")
+    ctx.emit(
+        {"type": "card", "card": cards.new_card("choices", question=question, options=options)}
+    )
+    ctx.activity("tutor", "Asked you to pick an option")
+    return ToolOutcome(
+        "The question is on the learner's screen as buttons; their pick will arrive as their next "
+        "message. Do not repeat the question or options. Stop now without more text."
+    )
+
+
+async def _make_practice(args: dict, ctx: ToolContext) -> ToolOutcome:
+    topic = str(args.get("topic", "")).strip()
+    if not topic:
+        return ToolOutcome("make_practice needs a topic.")
+    count = max(2, min(6, int(args.get("count", 4) or 4)))
+    ctx.activity("tutor", f"Asked the Assessor for practice on {topic}")
+    ctx.status("Writing practice problems…")
+    ps = await cards.make_practice(
+        topic, count, str(args.get("difficulty", "medium")), _plain_history(ctx.state["messages"])
+    )
+    problems = [p.model_dump() for p in ps.problems]
+    ctx.emit({"type": "card", "card": cards.new_card("practice", topic=topic, problems=problems)})
+    ctx.activity("assessor", f"Wrote {len(problems)} problems")
+    return ToolOutcome(
+        f"A practice set of {len(problems)} problems is on the learner's screen; it gives hints "
+        "and checks their answers itself. Do not repeat the problems or reveal answers. Say one "
+        "or two sentences introducing it."
+    )
+
+
+async def _solve_math(args: dict, ctx: ToolContext) -> ToolOutcome:
+    ctx.status("Calculating…")
+    try:
+        result = await asyncio.to_thread(
+            solve_math,
+            str(args.get("operation", "")),
+            str(args.get("expression", "")),
+            str(args.get("variable") or "x"),
+            args.get("at"),
+        )
+    except MathError as e:
+        return ToolOutcome(
+            f"Could not compute: {e} Rewrite the expression in plain text and retry."
+        )
+    except Exception as e:  # noqa: BLE001 - sympy can fail in many ways on odd input
+        return ToolOutcome(f"The calculator could not do that ({type(e).__name__}).")
+    ctx.emit({"type": "card", "card": cards.new_card("math", **result)})
+    ctx.activity("tutor", f"Worked it out exactly ({result['operation']})")
+    lines = "\n".join(f"- {s['text']}" for s in result["steps"])
+    return ToolOutcome(
+        f"Verified by computer algebra: {result['result_text']}.\n"
+        + (f"Method steps:\n{lines}\n" if lines else "")
+        + "The worked result and a graph are on the learner's screen. Now explain the method step "
+        "by step in plain words with the key lines written in LaTeX ($...$), ending with the "
+        "answer above. Do not contradict the verified result."
+    )
+
+
+async def _create_document(args: dict, ctx: ToolContext) -> ToolOutcome:
+    fmt = str(args.get("format", "")).strip().lower()
+    fmt = {"md": "markdown", "word": "docx", "ppt": "pptx", "slides": "pptx"}.get(fmt, fmt)
+    if fmt not in FORMATS:
+        return ToolOutcome(f"format must be one of {', '.join(FORMATS)}.")
+    title = str(args.get("title", "")).strip() or "Notes"
+    brief = str(args.get("brief", "")).strip() or title
+    ctx.activity("tutor", f"Asked the Writer for a {fmt} document")
+    ctx.status("Writing the document…")
+    markdown, _, slides = await cards.write_document(
+        brief, fmt, _plain_history(ctx.state["messages"])
+    )
+    ctx.emit(
+        {
+            "type": "card",
+            "card": cards.new_card(
+                "document", format=fmt, title=title, markdown=markdown, slides=slides
+            ),
+        }
+    )
+    ctx.activity("writer", f"Wrote '{title}'")
+    return ToolOutcome(
+        "The document is on the learner's screen with a download button. Say in one or two "
+        "sentences what it covers and offer one change you could make. Do not paste its text."
     )

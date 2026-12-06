@@ -3,7 +3,7 @@ import { HomePreview } from './HomePreview'
 
 const STARTERS: { icon: LucideIcon; title: string; hint: string; kit: string; prompt: string }[] = [
   { icon: Network, title: 'How a DNS lookup works', hint: 'A narrated diagram, one step at a time', kit: 'Systems', prompt: 'Show me how a DNS lookup works.' },
-  { icon: LineChart, title: 'Quadratic functions', hint: 'Sliders, a live equation and a table', kit: 'Mathematics', prompt: 'Let me play with quadratic functions on a graph.' },
+  { icon: LineChart, title: 'Quadratic functions', hint: 'Inputs, a live equation and a table', kit: 'Mathematics', prompt: 'Let me play with quadratic functions on a graph.' },
   { icon: Binary, title: 'Merge sort', hint: 'Step through it and predict each move', kit: 'Algorithms', prompt: 'Show me how merge sort works step by step.' },
   { icon: GitFork, title: "Dijkstra's shortest path", hint: 'See why it picks each place next', kit: 'Algorithms', prompt: "Show me how Dijkstra's shortest path algorithm works." },
 ]

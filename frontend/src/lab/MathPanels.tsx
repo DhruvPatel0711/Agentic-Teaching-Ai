@@ -47,14 +47,56 @@ export function ValueTable({ table, scene, store }: { table: NonNullable<Overlay
   )
 }
 
-/** Sliders and number boxes straight on the variables (no clock to pause). */
+const STORE_KINDS = ['slider', 'number', 'choice', 'point']
+
+/** Inputs straight on the variables (no clock to pause): sliders, number boxes, pick lists and coordinate pairs. */
 export function StoreControls({ controls, store }: { controls: NonNullable<Overlays['controls']>; store: VariableStore }) {
-  if (!controls.some((c) => c.kind === 'slider' || c.kind === 'number')) return null
+  const mine = controls.filter((c) => STORE_KINDS.includes(c.kind))
+  if (mine.length === 0) return null
   return (
     <div className="controls">
-      {controls.filter((c) => c.kind === 'slider' || c.kind === 'number').map((c) => (
-        <StoreControl key={c.id} control={c} store={store} />
-      ))}
+      {mine.map((c) => (c.kind === 'point' ? <PointControl key={c.id} control={c} store={store} /> : <StoreControl key={c.id} control={c} store={store} />))}
+    </div>
+  )
+}
+
+const show = (def: NonNullable<ReturnType<VariableStore['defs']['get']>>, value: unknown) =>
+  typeof value === 'number' ? formatValue(value, def.type === 'integer' ? 'integer' : 'decimal', def.constraints?.step && def.constraints.step < 1 ? 1 : 0) : '—'
+
+/** Type an x and a y; both are applied together when you press Enter or the button. */
+function PointControl({ control, store }: { control: NonNullable<Overlays['controls']>[number]; store: VariableStore }) {
+  const [xId, yId] = control.variableRefs ?? []
+  const xDef = store.defs.get(xId)
+  const yDef = store.defs.get(yId)
+  const x = useVariable(store, xId)
+  const y = useVariable(store, yId)
+  const [text, setText] = useState<{ x?: string; y?: string }>({})
+  const [refused, setRefused] = useState<string | null>(null)
+  if (!xDef || !yDef) return null
+  const apply = () => {
+    const results = [store.set(xId, text.x ?? String(x), { paused: true }), store.set(yId, text.y ?? String(y), { paused: true })]
+    const bad = results.find((r) => !r.ok)
+    setRefused(bad && !bad.ok ? bad.message : null)
+    if (!bad) setText({})
+  }
+  const field = (axis: 'x' | 'y', id: string, def: typeof xDef, value: unknown) => (
+    <label className="coord">
+      <span>{axis}</span>
+      <input type="number" aria-label={`${control.label}, ${axis}`} min={def.constraints?.min} max={def.constraints?.max} step={def.constraints?.step ?? 'any'}
+        value={text[axis] ?? (typeof value === 'number' ? String(Number(value.toFixed(4))) : '')}
+        onChange={(e) => setText((t) => ({ ...t, [axis]: e.target.value }))}
+        onKeyDown={(e) => { if (e.key === 'Enter') apply() }} data-id={id} />
+    </label>
+  )
+  return (
+    <div className="control point-control" role="group" aria-label={control.label}>
+      <span className="control-label">{control.label} <span className="control-value">({show(xDef, x)}, {show(yDef, y)})</span></span>
+      <div className="coords">
+        {field('x', xId, xDef, x)}
+        {field('y', yId, yDef, y)}
+        <button type="button" className="btn" onClick={apply}>Set point</button>
+      </div>
+      {refused && <p className="hint warn" role="alert">{refused}</p>}
     </div>
   )
 }
@@ -73,17 +115,24 @@ function StoreControl({ control, store }: { control: NonNullable<Overlays['contr
     <div className="control">
       <label htmlFor={control.id}>
         {control.label}
-        <span className="control-value">{typeof value === 'number' ? formatValue(value, def.type === 'integer' ? 'integer' : 'decimal', def.constraints?.step && def.constraints.step < 1 ? 1 : 0) : '—'}</span>
+        {control.kind !== 'choice' && <span className="control-value">{show(def, value)}</span>}
       </label>
-      <input
-        id={control.id}
-        type={control.kind === 'slider' ? 'range' : 'number'}
-        min={def.constraints?.min}
-        max={def.constraints?.max}
-        step={def.constraints?.step ?? 'any'}
-        value={typeof value === 'number' ? value : ''}
-        onChange={(e) => change(e.target.value)}
-      />
+      {control.kind === 'choice' ? (
+        <select id={control.id} value={String(value)} onChange={(e) => change(e.target.value)}>
+          {!control.options?.some((o) => o.value === value) && <option value={String(value)}>Custom ({show(def, value)})</option>}
+          {control.options?.map((o) => <option key={o.label} value={String(o.value)}>{o.label}</option>)}
+        </select>
+      ) : (
+        <input
+          id={control.id}
+          type={control.kind === 'slider' ? 'range' : 'number'}
+          min={def.constraints?.min}
+          max={def.constraints?.max}
+          step={def.constraints?.step ?? 'any'}
+          value={typeof value === 'number' ? value : ''}
+          onChange={(e) => change(e.target.value)}
+        />
+      )}
       {(refused ?? def.description) && <p className={refused ? 'hint warn' : 'hint'}>{refused ?? def.description}</p>}
     </div>
   )

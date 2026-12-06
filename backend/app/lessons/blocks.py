@@ -36,7 +36,7 @@ BLOCKS: dict[str, Block] = {
     ),
     "steps": Block("narrated steps that reveal other blocks", frozenset({"timeline"})),
     "plot": Block(
-        "functions with sliders, equation, table",
+        "functions with typed inputs, equation, table",
         overlays=frozenset({"plots", "equations", "tables", "controls"}),
         example="quadratic-explorer",
         keeps_variable_roles=True,

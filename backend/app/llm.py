@@ -55,6 +55,7 @@ _SCENE = [
 ROUTES: dict[str, list[Route]] = {
     "tutor_chat": _BIG,
     "tutor_agent": _BIG,
+    "write": _BIG,  # documents and slide decks: long output, quality matters
     "assess": _HELPER,  # own rate-limit bucket: the Tutor already uses the big model
     "rag_answer": _BIG,
     "rag_rewrite": _HELPER,

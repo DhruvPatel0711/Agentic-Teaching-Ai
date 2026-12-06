@@ -1,0 +1,265 @@
+import katex from 'katex'
+import { Check, Download, HelpCircle, Lightbulb, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { compileCurve, sampleCurve } from '../engine/math/curve'
+import { Markdown } from './Markdown'
+import { checkAnswer, downloadDocument, gradeShort, recordAnswer, type Card, type Grade, type Problem } from './socket'
+
+type Of<K extends Card['kind']> = Extract<Card, { kind: K }>
+type Props<K extends Card['kind']> = { card: Of<K>; onChange: (c: Card) => void; onAsk: (text: string) => void; conversationId: string | null; busy: boolean }
+
+const VERDICT: Record<Grade['verdict'], string> = { correct: 'Correct', partially_correct: 'Partly right', incorrect: 'Not yet' }
+
+export function Cards({ cards, ...rest }: { cards: Card[]; onChange: (c: Card) => void; onAsk: (text: string) => void; conversationId: string | null; busy: boolean }) {
+  return (
+    <>
+      {cards.map((card) => {
+        switch (card.kind) {
+          case 'quiz': return <QuizCard key={card.id} card={card} {...rest} />
+          case 'choices': return <ChoicesCard key={card.id} card={card} {...rest} />
+          case 'practice': return <PracticeCard key={card.id} card={card} {...rest} />
+          case 'math': return <MathCard key={card.id} card={card} />
+          case 'document': return <DocumentCard key={card.id} card={card} />
+        }
+      })}
+    </>
+  )
+}
+
+function QuizCard({ card, onChange, onAsk, conversationId, busy }: Props<'quiz'>) {
+  const [text, setText] = useState(card.text ?? '')
+  const [grading, setGrading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const pick = (i: number) => {
+    if (card.picked !== undefined) return
+    onChange({ ...card, picked: i })
+    void recordAnswer(card.topic, i === card.correct_index ? 'correct' : 'incorrect', conversationId)
+  }
+  const grade = async () => {
+    setGrading(true)
+    setFailed(false)
+    try {
+      onChange({ ...card, text, grade: await gradeShort(card, text, conversationId) })
+    } catch {
+      setFailed(true)
+    } finally {
+      setGrading(false)
+    }
+  }
+  const answered = card.mode === 'choice' ? card.picked !== undefined : !!card.grade
+  return (
+    <section className="card quiz" aria-label="Quiz question">
+      <p className="card-kicker"><HelpCircle size={14} aria-hidden="true" /> Quick check · {card.topic}</p>
+      <p className="card-q">{card.question}</p>
+      {card.mode === 'choice' ? (
+        <ul className="options">
+          {card.options?.map((o, i) => {
+            const state = card.picked === undefined ? '' : i === card.correct_index ? ' right' : i === card.picked ? ' wrong' : ''
+            return (
+              <li key={o}>
+                <button type="button" className={`option${state}`} disabled={card.picked !== undefined} aria-pressed={card.picked === i} onClick={() => pick(i)}>
+                  <span className="letter">{'ABCD'[i]}</span>
+                  <span>{o}</span>
+                  {state === ' right' && <Check size={16} aria-label="correct answer" />}
+                  {state === ' wrong' && <X size={16} aria-label="your answer, not correct" />}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <div className="answer-row">
+          <textarea aria-label="Your answer" rows={3} value={text} disabled={!!card.grade} placeholder="Answer in a few sentences" onChange={(e) => setText(e.target.value)} />
+          {!card.grade && <button type="button" className="btn primary" disabled={!text.trim() || grading} onClick={() => void grade()}>{grading ? 'Checking…' : 'Check answer'}</button>}
+          {failed && <p className="hint warn" role="alert">Could not grade that just now. Try again.</p>}
+        </div>
+      )}
+      {answered && (
+        <div className="feedback" role="status">
+          {card.mode === 'choice' ? (
+            <p><strong>{card.picked === card.correct_index ? 'Correct.' : 'Not quite.'}</strong> {card.explanation}</p>
+          ) : (
+            <>
+              <p><strong>{VERDICT[card.grade!.verdict]}.</strong> {card.grade!.feedback}</p>
+              {card.grade!.misconception && <p className="muted">Watch out for: {card.grade!.misconception}</p>}
+            </>
+          )}
+          <div className="card-actions">
+            <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Explain more about this question: ${card.question}`)}>Explain more</button>
+            <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Quiz me on ${card.topic} again with a harder question.`)}>Another question</button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function ChoicesCard({ card, onChange, onAsk, busy }: Props<'choices'>) {
+  return (
+    <section className="card choices" aria-label="Choose an option">
+      <p className="card-q">{card.question}</p>
+      <div className="card-actions">
+        {card.options.map((o, i) => (
+          <button key={o} type="button" className={`chip-btn${card.picked === i ? ' on' : ''}`} disabled={busy || card.picked !== undefined} aria-pressed={card.picked === i}
+            onClick={() => { onChange({ ...card, picked: i }); onAsk(o) }}>
+            {o}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function PracticeCard({ card, onChange, onAsk, busy }: Props<'practice'>) {
+  const set = (i: number, patch: Partial<Problem>) => onChange({ ...card, problems: card.problems.map((p, j) => (j === i ? { ...p, ...patch } : p)) })
+  const done = card.problems.filter((p) => p.correct).length
+  return (
+    <section className="card practice" aria-label="Practice set">
+      <p className="card-kicker"><Lightbulb size={14} aria-hidden="true" /> Practice · {card.topic} <span className="muted">· {done} of {card.problems.length} right</span></p>
+      <ol className="problems">
+        {card.problems.map((p, i) => (
+          <ProblemRow key={i} problem={p} index={i} onChange={(patch) => set(i, patch)} />
+        ))}
+      </ol>
+      {done === card.problems.length && (
+        <div className="card-actions">
+          <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Give me harder practice on ${card.topic}.`)}>Harder set</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function ProblemRow({ problem: p, index, onChange }: { problem: Problem; index: number; onChange: (patch: Partial<Problem>) => void }) {
+  const [text, setText] = useState(p.given ?? '')
+  const [busy, setBusy] = useState(false)
+  const check = async () => {
+    setBusy(true)
+    try {
+      onChange({ given: text, correct: await checkAnswer(text, p.answer) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const shown = p.hintsShown ?? 0
+  return (
+    <li>
+      <p className="card-q">{p.question}</p>
+      <div className="answer-inline">
+        <input aria-label={`Answer to problem ${index + 1}`} value={text} disabled={p.correct} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && text.trim()) void check() }} />
+        <button type="button" className="btn primary" disabled={!text.trim() || busy || p.correct} onClick={() => void check()}>Check</button>
+        <button type="button" className="chip-btn" disabled={shown >= p.hints.length || p.correct} onClick={() => onChange({ hintsShown: shown + 1 })}>Hint</button>
+        <button type="button" className="chip-btn" disabled={p.revealed} onClick={() => onChange({ revealed: true })}>Show solution</button>
+      </div>
+      {p.hints.slice(0, shown).map((h) => <p key={h} className="hint"><Lightbulb size={13} aria-hidden="true" /> {h}</p>)}
+      {p.given !== undefined && (
+        <p className={`verdict ${p.correct ? 'ok' : 'no'}`} role="status">
+          {p.correct ? <><Check size={14} aria-hidden="true" /> Correct</> : <><X size={14} aria-hidden="true" /> Not quite. Try again or take a hint.</>}
+        </p>
+      )}
+      {(p.revealed || p.correct) && <div className="solution"><p><strong>Answer:</strong> {p.answer}</p><p>{p.explanation}</p></div>}
+    </li>
+  )
+}
+
+function MathPlot({ expression, variable }: { expression: string; variable: string }) {
+  const paths = useMemo(() => {
+    try {
+      const curve = compileCurve(expression.replace(new RegExp(`\\b${variable}\\b`, 'g'), 'x'))
+      const get = () => undefined
+      const ys: number[] = []
+      for (let i = 0; i <= 200; i++) {
+        const y = curve.at(-10 + (20 * i) / 200, get)
+        if (y !== null && Number.isFinite(y)) ys.push(y)
+      }
+      if (ys.length < 10) return null
+      ys.sort((a, b) => a - b)
+      const lo = ys[Math.floor(ys.length * 0.05)]
+      const hi = ys[Math.ceil(ys.length * 0.95) - 1]
+      const pad = Math.max((hi - lo) * 0.3, 1)
+      const view = { xMin: -10, xMax: 10, yMin: Math.min(lo - pad, -1), yMax: Math.max(hi + pad, 1) }
+      return { view, parts: sampleCurve(curve, get, view, 300) }
+    } catch {
+      return null
+    }
+  }, [expression, variable])
+  if (!paths) return null
+  const { view, parts } = paths
+  const W = 360, H = 200
+  const X = (x: number) => ((x - view.xMin) / (view.xMax - view.xMin)) * W
+  const Y = (y: number) => H - ((y - view.yMin) / (view.yMax - view.yMin)) * H
+  return (
+    <svg className="math-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Graph of ${expression}`}>
+      <line x1={X(0)} x2={X(0)} y1={0} y2={H} />
+      <line x1={0} x2={W} y1={Y(0)} y2={Y(0)} />
+      {parts.map((part, i) => <polyline key={i} points={part.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ')} />)}
+    </svg>
+  )
+}
+
+const tex = (latex: string) => katex.renderToString(latex, { throwOnError: false, displayMode: true, trust: false })
+
+function MathCard({ card }: { card: Of<'math'> }) {
+  return (
+    <section className="card math" aria-label="Worked maths">
+      <p className="card-kicker">Computed exactly · {card.operation}</p>
+      <div className="math-result" dangerouslySetInnerHTML={{ __html: tex(card.result_latex) }} />
+      {card.steps.length > 0 && (
+        <ol className="math-steps">
+          {card.steps.map((s, i) => (
+            <li key={i}>
+              <span>{s.text}</span>
+              {s.latex && <span className="math-inline" dangerouslySetInnerHTML={{ __html: katex.renderToString(s.latex, { throwOnError: false, trust: false }) }} />}
+            </li>
+          ))}
+        </ol>
+      )}
+      {card.plot && <MathPlot expression={card.plot} variable={card.variable} />}
+    </section>
+  )
+}
+
+const FORMAT_NAMES: Record<string, string> = { markdown: 'Markdown', docx: 'Word', pdf: 'PDF', pptx: 'PowerPoint' }
+
+function DocumentCard({ card }: { card: Of<'document'> }) {
+  const [fmt, setFmt] = useState(card.format)
+  const [failed, setFailed] = useState(false)
+  const choices = card.format === 'pptx' ? ['pptx', 'markdown'] : ['docx', 'pdf', 'markdown']
+  const get = async () => {
+    setFailed(false)
+    try {
+      await downloadDocument(fmt, card.title, card.markdown, card.slides)
+    } catch {
+      setFailed(true)
+    }
+  }
+  return (
+    <section className="card document" aria-label={`Document: ${card.title}`}>
+      <header>
+        <div>
+          <p className="card-kicker">{card.format === 'pptx' ? 'Slides' : 'Document'}</p>
+          <h3>{card.title}</h3>
+        </div>
+        <div className="doc-get">
+          <select aria-label="File type" value={fmt} onChange={(e) => setFmt(e.target.value as typeof fmt)}>
+            {choices.map((c) => <option key={c} value={c}>{FORMAT_NAMES[c]}</option>)}
+          </select>
+          <button type="button" className="btn primary" onClick={() => void get()}><Download size={15} aria-hidden="true" /> Download</button>
+        </div>
+      </header>
+      {failed && <p className="hint warn" role="alert">Could not make the file. Try again.</p>}
+      <div className="doc-preview">
+        {card.slides ? (
+          <ol className="slides">
+            {card.slides.map((s, i) => (
+              <li key={i}><strong>{s.title}</strong><ul>{s.bullets.map((b) => <li key={b}>{b}</li>)}</ul></li>
+            ))}
+          </ol>
+        ) : (
+          <Markdown text={card.markdown} />
+        )}
+      </div>
+    </section>
+  )
+}

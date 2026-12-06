@@ -19,7 +19,7 @@ export function HomePreview() {
   }, [])
   return (
     <figure className="preview">
-      <figcaption>Try it: drag a slider</figcaption>
+      <figcaption>Try it: change a number</figcaption>
       <SceneBody scene={scene} />
     </figure>
   )

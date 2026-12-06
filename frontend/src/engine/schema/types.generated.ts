@@ -363,16 +363,33 @@ windowSeconds?: number
  */
 export interface Control {
 id: Id
-kind: ("slider" | "number" | "toggle" | "action" | "scenario" | "algorithm" | "values")
+kind: ("slider" | "number" | "toggle" | "choice" | "point" | "action" | "scenario" | "algorithm" | "values")
 label: string
 /**
- * For slider, number and toggle: the input variable to change.
+ * For slider, number, toggle and choice: the input variable to change.
  */
 variableRef?: string
 /**
  * For kind "action": a simulation command.
  */
 action?: ("start" | "pause" | "step" | "reset")
+/**
+ * For kind "choice": the values the learner can pick, each a label and the number it sets.
+ * 
+ * @minItems 2
+ * @maxItems 8
+ */
+options?: {
+label: string
+value: number
+}[]
+/**
+ * For kind "point": the two input variables (x then y) the learner types a coordinate into.
+ * 
+ * @minItems 2
+ * @maxItems 2
+ */
+variableRefs?: Id[]
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema

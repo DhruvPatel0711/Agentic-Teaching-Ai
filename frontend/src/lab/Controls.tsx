@@ -10,7 +10,7 @@ type Control = NonNullable<NonNullable<Scene['overlays']>['controls']>[number]
 export function Controls({ controls, scene, runner }: { controls: Control[]; scene: Scene; runner: SimulationRunner }) {
   const state = useRunnerState(runner)
   const actions = controls.filter((c) => c.kind === 'action')
-  const others = controls.filter((c) => c.kind !== 'action')
+  const others = controls.filter((c) => c.kind !== 'action' && c.kind !== 'point')
   return (
     <div className="controls">
       {actions.length > 0 && (
@@ -133,6 +133,11 @@ function ValueControl({ control, runner }: { control: Control; runner: Simulatio
           disabled={locked}
           onChange={(e) => change(e.target.value)}
         />
+      )}
+      {control.kind === 'choice' && (
+        <select id={control.id} value={String(value)} disabled={locked} onChange={(e) => change(e.target.value)}>
+          {control.options?.map((o) => <option key={o.label} value={String(o.value)}>{o.label}</option>)}
+        </select>
       )}
       {control.kind === 'toggle' && (
         <input id={control.id} type="checkbox" checked={value === true} disabled={locked} onChange={(e) => change(e.target.checked)} />

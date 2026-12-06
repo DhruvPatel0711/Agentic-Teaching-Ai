@@ -6,11 +6,11 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 
 from app.agent.runner import run_turn
 from app.db import Session
-from app.models import Conversation, Message
+from app.models import Conversation, ConversationDocument, Message
 from app.scenes import validate_scene
 
 router = APIRouter()
@@ -35,6 +35,7 @@ class MessageOut(BaseModel):
     sources: list[dict] | None
     activity: list[dict] | None
     lesson: dict | None
+    cards: list[dict] | None
     created_at: datetime
 
 
@@ -47,7 +48,14 @@ class UserMessageIn(BaseModel):
 @router.get("/api/conversations", response_model=list[ConversationOut])
 async def list_conversations():
     async with Session() as db:
-        rows = await db.scalars(select(Conversation).order_by(Conversation.updated_at.desc()))
+        # A chat made only so materials could be added is hidden until it has a message or a file.
+        has_message = exists().where(Message.conversation_id == Conversation.id)
+        has_file = exists().where(ConversationDocument.conversation_id == Conversation.id)
+        rows = await db.scalars(
+            select(Conversation)
+            .where(has_message | has_file)
+            .order_by(Conversation.updated_at.desc())
+        )
         return list(rows)
 
 
@@ -94,6 +102,8 @@ async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str
             db.add(conv)
             await db.flush()
             conv.langgraph_thread_id = str(conv.id)
+        if conv.title == "New chat":  # made empty so materials could be added first
+            conv.title = content[:80]
         db.add(Message(conversation=conv, role="user", content=content))
         await db.commit()
         rows = list(
@@ -129,6 +139,7 @@ async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str
             sources=result.sources or None,
             activity=result.activity or None,
             lesson=result.lesson,
+            cards=result.cards or None,
             provider=result.provider,
             model=result.model,
             fallback_used=result.fallback_used,

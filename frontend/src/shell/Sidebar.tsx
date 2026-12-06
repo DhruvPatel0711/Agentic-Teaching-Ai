@@ -1,7 +1,6 @@
 import { Brain, FlaskConical, Menu, Monitor, Moon, Plus, Sun, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ConversationSummary } from '../chat/socket'
-import { Materials } from '../materials/Materials'
 import { useTheme, type Theme } from '../ui/theme'
 
 const THEMES: { id: Theme; label: string; icon: typeof Sun }[] = [
@@ -73,7 +72,6 @@ export function Sidebar({
           <a href="#/profile"><Brain size={16} strokeWidth={1.5} aria-hidden="true" /> What the tutor knows about me</a>
           <a href="#/gallery"><FlaskConical size={16} strokeWidth={1.5} aria-hidden="true" /> Visual lab</a>
         </nav>
-        <Materials />
         <div className="foot">
           <p className={connected ? 'status ok' : 'status down'} role="status">
             <span className="dot-status" aria-hidden="true" /> {connected ? 'Connected' : 'Reconnecting…'}

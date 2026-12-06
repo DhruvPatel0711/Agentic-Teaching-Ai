@@ -3,9 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Scene } from '../engine/schema/types.generated'
 import {
   type DetourStep,
+  createConversation,
   fetchConversations,
   fetchMessages,
   openSocket,
+  saveCards,
+  type Card,
   type ChatMessage,
   type ConversationSummary,
   type ActivityStep,
@@ -26,6 +29,7 @@ export function useChat() {
   const pendingSources = useRef<Source[] | null>(null)
   const pendingActivity = useRef<ActivityStep[]>([])
   const pendingLesson = useRef<Scene | null>(null)
+  const pendingCards = useRef<Card[]>([])
   const ws = useRef<WebSocket | null>(null)
   const activeRef = useRef<string | null>(null)
   useEffect(() => {
@@ -65,6 +69,14 @@ export function useChat() {
             ? m.map((x) => (x.id === 'streaming' ? { ...x, lesson: e.scene } : x))
             : [...m, { id: 'streaming', role: 'assistant', content: '', lesson: e.scene, activity: pendingActivity.current }],
         )
+      } else if (e.type === 'card') {
+        pendingCards.current = [...pendingCards.current, e.card]
+        const cards = pendingCards.current
+        setMessages((m) =>
+          m.some((x) => x.id === 'streaming')
+            ? m.map((x) => (x.id === 'streaming' ? { ...x, cards } : x))
+            : [...m, { id: 'streaming', role: 'assistant', content: '', cards, activity: pendingActivity.current }],
+        )
       } else if (e.type === 'sources') {
         pendingSources.current = e.items
       } else if (e.type === 'reset') {
@@ -86,6 +98,7 @@ export function useChat() {
               sources: pendingSources.current,
               activity: pendingActivity.current,
               lesson: pendingLesson.current,
+              cards: pendingCards.current.length ? pendingCards.current : null,
             },
           ]
         })
@@ -101,6 +114,7 @@ export function useChat() {
         setStatus(null)
         pendingSources.current = null
         pendingLesson.current = null
+        pendingCards.current = []
         pendingActivity.current = []
         refreshList()
       } else if (e.type === 'error') {
@@ -110,6 +124,7 @@ export function useChat() {
         pendingSources.current = null
         pendingActivity.current = []
         pendingLesson.current = null
+        pendingCards.current = []
       }
     },
     [refreshList],
@@ -156,5 +171,27 @@ export function useChat() {
     setMessages(id ? await fetchMessages(id) : [])
   }, [])
 
-  return { conversations, activeId, messages, streaming, connected, error, status, pointer, detour, send, open }
+  /** The conversation to attach materials to; the first upload in a new chat creates it. */
+  const ensureConversation = useCallback(async () => {
+    if (activeRef.current) return activeRef.current
+    const id = await createConversation()
+    activeRef.current = id
+    setActiveId(id)
+    refreshList()
+    return id
+  }, [refreshList])
+
+  /** The learner acted on a card: keep the new state on the message and on the server. */
+  const updateCard = useCallback((messageId: string, card: Card) => {
+    setMessages((m) =>
+      m.map((x) => {
+        if (x.id !== messageId || !x.cards) return x
+        const cards = x.cards.map((c) => (c.id === card.id ? card : c))
+        if (messageId !== 'streaming') void saveCards(messageId, cards)
+        return { ...x, cards }
+      }),
+    )
+  }, [])
+
+  return { ensureConversation, updateCard, conversations, activeId, messages, streaming, connected, error, status, pointer, detour, send, open }
 }

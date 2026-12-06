@@ -64,11 +64,15 @@ def setup(monkeypatch):
     async def no_log(*args, **kwargs):
         pass
 
-    async def fake_titles():
+    async def fake_titles(only):
         return ["notes.pdf (covers: TCP)"]
+
+    async def fake_allowed(conversation_id):
+        return [uuid.uuid4()]  # this conversation has one material
 
     monkeypatch.setattr(llm, "_log", no_log)
     monkeypatch.setattr(runner, "ready_materials", fake_titles)
+    monkeypatch.setattr(runner, "conversation_documents", fake_allowed)
     graph = build_graph(InMemorySaver())
     conv = uuid.uuid4()
     models: list[ScriptedModel] = []
@@ -109,7 +113,7 @@ async def test_quiz_flow_keeps_pending_question_across_turns(setup, monkeypatch)
     monkeypatch.setattr(agent_tools.assessor, "make_question", fake_question)
     monkeypatch.setattr(agent_tools.assessor, "grade_answer", fake_grade)
 
-    ask = AIMessage("", tool_calls=[call("start_quiz", topic="TCP")])
+    ask = AIMessage("", tool_calls=[call("start_quiz", topic="TCP", format="short")])
     r1, _, m1 = await play([ask, AIMessage("Q: Why three steps?")], "quiz me on TCP")
     assert [a["agent"] for a in r1.activity] == ["tutor", "assessor"]
     assert "grade_answer" not in m1.seen_tool_names[0]  # nothing to grade yet
@@ -132,7 +136,7 @@ async def test_quiz_flow_keeps_pending_question_across_turns(setup, monkeypatch)
 async def test_tool_traffic_is_removed_from_memory_after_the_turn(setup, monkeypatch):
     graph, conv, play = setup
 
-    async def fake_retrieve(question, history, status):
+    async def fake_retrieve(question, history, status, only=None):
         hit = Hit(uuid.uuid4(), uuid.uuid4(), "notes.pdf", "Intro", 3, "SYN starts it.", 0.1)
         return Retrieval(hits=[hit], queries=[["tcp syn"]])
 
@@ -183,7 +187,7 @@ def test_search_tool_is_only_offered_when_materials_exist():
 async def test_sources_are_listed_when_the_model_forgets_to_cite(setup, monkeypatch):
     graph, conv, play = setup
 
-    async def fake_retrieve(question, history, status):
+    async def fake_retrieve(question, history, status, only=None):
         hit = Hit(uuid.uuid4(), uuid.uuid4(), "notes.pdf", "Intro", 3, "SYN starts it.", 0.1)
         return Retrieval(hits=[hit], queries=[["tcp syn"]])
 

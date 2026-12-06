@@ -37,23 +37,33 @@ def _or_query(text: str) -> str | None:
     return " | ".join(words) if words else None
 
 
-async def _vector_ranking(db: AsyncSession, query: str) -> list[uuid.UUID]:
+async def _vector_ranking(
+    db: AsyncSession, query: str, only: list[uuid.UUID] | None
+) -> list[uuid.UUID]:
     qvec = await embed_query(query)
-    rows = await db.scalars(
-        select(Chunk.id).order_by(Chunk.embedding.cosine_distance(qvec)).limit(CANDIDATES)
-    )
+    stmt = select(Chunk.id).order_by(Chunk.embedding.cosine_distance(qvec)).limit(CANDIDATES)
+    if only is not None:
+        stmt = stmt.where(Chunk.document_id.in_(only))
+    rows = await db.scalars(stmt)
     return list(rows)
 
 
-async def _fts_ranking(db: AsyncSession, query: str) -> list[uuid.UUID]:
+async def _fts_ranking(
+    db: AsyncSession, query: str, only: list[uuid.UUID] | None
+) -> list[uuid.UUID]:
     tsq = _or_query(query)
     if tsq is None:
         return []
     q = func.to_tsquery("english", tsq)
-    rows = await db.scalars(
-        select(Chunk.id).where(Chunk.tsv.op("@@")(q)).order_by(func.ts_rank_cd(Chunk.tsv, q).desc())
+    stmt = (
+        select(Chunk.id)
+        .where(Chunk.tsv.op("@@")(q))
+        .order_by(func.ts_rank_cd(Chunk.tsv, q).desc())
         .limit(CANDIDATES)
-    )  # fmt: skip
+    )
+    if only is not None:
+        stmt = stmt.where(Chunk.document_id.in_(only))
+    rows = await db.scalars(stmt)
     return list(rows)
 
 
@@ -67,14 +77,21 @@ def rrf(rankings: list[list[uuid.UUID]], k: int = RRF_K) -> dict[uuid.UUID, floa
 
 
 async def search(
-    db: AsyncSession, queries: list[str], *, limit: int = 8, mode: Mode = "hybrid"
+    db: AsyncSession,
+    queries: list[str],
+    *,
+    limit: int = 8,
+    mode: Mode = "hybrid",
+    only: list[uuid.UUID] | None = None,  # restrict to these documents (None = all)
 ) -> list[Hit]:
+    if only is not None and not only:
+        return []
     rankings: list[list[uuid.UUID]] = []
     for q in queries:
         if mode in ("hybrid", "vector"):
-            rankings.append(await _vector_ranking(db, q))
+            rankings.append(await _vector_ranking(db, q, only))
         if mode in ("hybrid", "fts"):
-            rankings.append(await _fts_ranking(db, q))
+            rankings.append(await _fts_ranking(db, q, only))
     scores = rrf(rankings)
     top = sorted(scores, key=lambda cid: scores[cid], reverse=True)[:limit]
     if not top:

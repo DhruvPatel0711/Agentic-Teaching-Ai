@@ -2,6 +2,7 @@ import dnsLesson from '../fixtures/scenes/dns-lesson.json'
 import latencyLesson from '../fixtures/scenes/latency-lesson.json'
 import loadBalancerLesson from '../fixtures/scenes/load-balancer-lesson.json'
 import bubbleSort from '../fixtures/scenes/bubble-sort.json'
+import line from '../fixtures/scenes/line-through-points.json'
 import quadratic from '../fixtures/scenes/quadratic-explorer.json'
 import graphBfs from '../fixtures/scenes/graph-bfs.json'
 import graphDijkstra from '../fixtures/scenes/graph-dijkstra.json'
@@ -15,6 +16,7 @@ export const LAB_SCENES = {
   dns: { label: 'DNS lookup', kit: 'Systems', blurb: 'Follow one lookup from your browser to the server that knows the answer, with narrated steps.', scene: dnsLesson, href: '#/lab/dns' },
   balancer: { label: 'Load balancer', kit: 'Systems', blurb: 'See how one address shares work between servers, and what happens when one fails.', scene: loadBalancerLesson, href: '#/lab/balancer' },
   latency: { label: 'Latency and distance', kit: 'Systems', blurb: 'Why a far-away server feels slow, and how a nearby copy fixes it.', scene: latencyLesson, href: '#/lab/latency' },
+  line: { label: 'Line through two points', kit: 'Mathematics', blurb: 'Type the coordinates of two points and read the slope, intercept and equation of the line through them.', scene: line, href: '#/lab/line' },
   quadratic: { label: 'Quadratic explorer', kit: 'Mathematics', blurb: 'Drag a, b and c and watch the parabola, its equation, roots and vertex change together.', scene: quadratic, href: '#/lab/quadratic' },
   sorting: { label: 'Sorting visualiser', kit: 'Algorithms', blurb: 'Six sorting algorithms run for real, step by step, with pseudocode, counters and predictions.', scene: bubbleSort, href: '#/lab/sorting' },
   graph: { label: 'Graph search', kit: 'Algorithms', blurb: 'Breadth-first and depth-first search on a small network, with the queue or call stack beside it.', scene: graphBfs, href: '#/lab/graph' },

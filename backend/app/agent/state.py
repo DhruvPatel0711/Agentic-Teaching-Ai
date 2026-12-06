@@ -13,6 +13,7 @@ class TutorState(TypedDict):
     sources: list[dict]  # numbered passages found this turn: n, chunk_id, title, ...
     steps: int  # tool calls used this turn
     materials: list[str]  # the learner's ready documents, with the topics each covers
+    document_ids: list[str]  # the materials THIS conversation may use (others are off limits)
     profile: str  # what the Tutor knows about the learner (editable on the profile page)
     conversation_id: str | None
     hint: str | None  # set when the question closely matches the learner's materials

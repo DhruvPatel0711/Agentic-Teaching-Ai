@@ -1,5 +1,6 @@
 """Corrective RAG: rewrite -> search -> grade -> (retry once) -> cited answer."""
 
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
@@ -30,7 +31,12 @@ class Retrieval:
     queries: list[list[str]] = field(default_factory=list)  # one list per attempt
 
 
-async def retrieve(question: str, history: list[BaseMessage], status: Status) -> Retrieval:
+async def retrieve(
+    question: str,
+    history: list[BaseMessage],
+    status: Status,
+    only: list[uuid.UUID] | None = None,
+) -> Retrieval:
     out = Retrieval(hits=[])
     recent = "\n".join(
         f"{m.type}: {str(m.content)[:300]}" for m in history[-4:-1]
@@ -40,7 +46,7 @@ async def retrieve(question: str, history: list[BaseMessage], status: Status) ->
         queries = await _rewrite(question, recent, out.queries)
         out.queries.append(queries)
         async with Session() as db:
-            candidates = await search(db, queries, limit=8)
+            candidates = await search(db, queries, limit=8, only=only)
         if not candidates:
             continue
         relevant = await _grade(question, candidates)
