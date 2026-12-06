@@ -41,6 +41,7 @@ export default function App() {
             </li>
           ))}
         </ul>
+        <a className="lab-link" href="#/lab">Visual lab: queues</a>
         <Materials />
         <p className={chat.connected ? 'status ok' : 'status down'}>
           {chat.connected ? 'Connected' : 'Reconnecting…'}

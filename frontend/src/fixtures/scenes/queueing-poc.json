@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "How a queue behaves when arrivals and service rates change",
+    "kit": "systems",
+    "objectives": [
+      "See why a queue grows when customers arrive faster than they are served",
+      "Relate utilisation, waiting time and dropped customers to the two rates"
+    ]
+  },
+  "stage": { "projection": "isometric", "grid": true },
+  "variables": [
+    { "id": "arrivalRate", "type": "number", "initialValue": 1, "unit": "customers/s", "role": "input",
+      "constraints": { "min": 0.1, "max": 5, "step": 0.1 }, "description": "How fast new customers arrive." },
+    { "id": "serviceRate", "type": "number", "initialValue": 2, "unit": "customers/s", "role": "input",
+      "constraints": { "min": 0.1, "max": 5, "step": 0.1 }, "description": "How fast the server finishes one customer." },
+    { "id": "capacity", "type": "integer", "initialValue": 8, "unit": "customers", "role": "input", "mutable": "paused",
+      "constraints": { "min": 1, "max": 20, "step": 1 }, "description": "How many customers can wait. Change it while paused." },
+
+    { "id": "queueLength", "type": "integer", "initialValue": 0, "unit": "customers", "role": "output", "history": true },
+    { "id": "inService", "type": "integer", "initialValue": 0, "role": "output" },
+    { "id": "utilization", "type": "number", "initialValue": 0, "role": "output", "history": true,
+      "description": "Share of recent time the server was busy (0 to 1)." },
+    { "id": "throughput", "type": "number", "initialValue": 0, "unit": "customers/s", "role": "output", "history": true },
+    { "id": "avgWait", "type": "number", "initialValue": 0, "unit": "s", "role": "output",
+      "description": "Average time customers waited before service started." },
+    { "id": "arrived", "type": "integer", "initialValue": 0, "role": "output" },
+    { "id": "served", "type": "integer", "initialValue": 0, "role": "output" },
+    { "id": "dropped", "type": "integer", "initialValue": 0, "role": "output" },
+
+    { "id": "load", "type": "number", "initialValue": 0.5, "role": "derived", "expression": "arrivalRate / serviceRate",
+      "description": "Arrival rate divided by service rate. Above 1, the server can never keep up." },
+    { "id": "occupancy", "type": "number", "initialValue": 0, "role": "derived", "expression": "queueLength / capacity" },
+    { "id": "dropShare", "type": "number", "initialValue": 0, "role": "derived", "expression": "arrived > 0 ? dropped / arrived : 0" },
+    { "id": "crowdSize", "type": "integer", "initialValue": 4, "role": "derived", "expression": "round(arrivalRate * 4)" }
+  ],
+  "simulation": {
+    "model": "queue",
+    "seed": 7,
+    "stepSeconds": 0.1,
+    "params": { "arrivalRate": "arrivalRate", "serviceRate": "serviceRate", "capacity": "capacity" },
+    "outputs": {
+      "queueLength": "queueLength", "inService": "inService", "utilization": "utilization",
+      "throughput": "throughput", "avgWait": "avgWait", "arrived": "arrived", "served": "served", "dropped": "dropped"
+    }
+  },
+  "elements": [
+    { "id": "arrivals", "type": "crowd", "label": "Arriving customers", "category": "customer", "count": "crowdSize", "position": { "x": 0, "y": 2 } },
+    { "id": "line", "type": "queue", "label": "Waiting line", "lengthRef": "queueLength", "capacity": "capacity", "position": { "x": 4, "y": 2 } },
+    { "id": "server", "type": "entity", "variant": "machine", "label": "Server", "stateRef": "utilization", "position": { "x": 8, "y": 2 } },
+    { "id": "exit", "type": "entity", "variant": "block", "label": "Served", "position": { "x": 12, "y": 2 } }
+  ],
+  "relations": [
+    { "id": "toQueue", "source": "arrivals", "target": "line", "direction": "directed", "flowOn": "arrival" },
+    { "id": "toServer", "source": "line", "target": "server", "direction": "directed", "flowOn": "start" },
+    { "id": "toExit", "source": "server", "target": "exit", "direction": "directed", "flowOn": "departure" }
+  ],
+  "overlays": {
+    "labels": [
+      { "id": "lineCount", "variant": "value", "target": "line", "text": "waiting", "valueRef": "queueLength" }
+    ],
+    "statuses": [
+      { "id": "serverStatus", "target": "server", "variableRef": "utilization", "thresholds": [
+        { "upTo": 0.7, "category": "success", "label": "Healthy" },
+        { "upTo": 0.95, "category": "warning", "label": "Busy" },
+        { "upTo": 1, "category": "critical", "label": "Saturated" }
+      ] }
+    ],
+    "metricCards": [
+      { "id": "mWaiting", "label": "Waiting now", "variableRef": "queueLength", "format": "integer" },
+      { "id": "mWait", "label": "Average wait", "variableRef": "avgWait", "format": "seconds", "precision": 1 },
+      { "id": "mThroughput", "label": "Throughput", "variableRef": "throughput", "format": "decimal", "precision": 2 },
+      { "id": "mDropped", "label": "Turned away", "variableRef": "dropped", "format": "integer",
+        "thresholds": [ { "upTo": 0, "category": "success" }, { "upTo": 1e9, "category": "critical" } ] },
+      { "id": "mDropShare", "label": "Share turned away", "variableRef": "dropShare", "format": "percent", "precision": 0,
+        "thresholds": [ { "upTo": 0.01, "category": "success" }, { "upTo": 0.1, "category": "warning" }, { "upTo": 1, "category": "critical" } ] },
+      { "id": "mLoad", "label": "Load (arrival / service)", "variableRef": "load", "format": "decimal", "precision": 2,
+        "thresholds": [ { "upTo": 0.9, "category": "success" }, { "upTo": 1, "category": "warning" }, { "upTo": 1e9, "category": "critical" } ] }
+    ],
+    "gauges": [
+      { "id": "gQueue", "label": "Line full", "variableRef": "occupancy", "min": 0, "max": 1, "thresholds": [
+        { "upTo": 0.5, "category": "success" }, { "upTo": 0.8, "category": "warning" }, { "upTo": 1, "category": "critical" }
+      ] },
+      { "id": "gServer", "label": "Server busy", "variableRef": "utilization", "min": 0, "max": 1, "thresholds": [
+        { "upTo": 0.7, "category": "success" }, { "upTo": 0.95, "category": "warning" }, { "upTo": 1, "category": "critical" }
+      ] }
+    ],
+    "charts": [
+      { "id": "cQueue", "title": "Customers waiting", "yMin": 0, "windowSeconds": 60,
+        "series": [ { "id": "sQueue", "label": "Waiting", "variableRef": "queueLength" } ] }
+    ],
+    "controls": [
+      { "id": "kStart", "kind": "action", "label": "Start", "action": "start" },
+      { "id": "kPause", "kind": "action", "label": "Pause", "action": "pause" },
+      { "id": "kStep", "kind": "action", "label": "Step", "action": "step" },
+      { "id": "kReset", "kind": "action", "label": "Reset", "action": "reset" },
+      { "id": "kScenario", "kind": "scenario", "label": "Scenario" },
+      { "id": "kArrival", "kind": "slider", "label": "Arrival rate", "variableRef": "arrivalRate" },
+      { "id": "kService", "kind": "slider", "label": "Service rate", "variableRef": "serviceRate" },
+      { "id": "kCapacity", "kind": "number", "label": "Line capacity", "variableRef": "capacity" }
+    ]
+  },
+  "scenarios": [
+    { "id": "normal", "label": "Normal day", "description": "The server is comfortably faster than arrivals.", "values": { "arrivalRate": 1, "serviceRate": 2, "capacity": 8 } },
+    { "id": "busy", "label": "Rush hour", "description": "Arrivals are close to the service rate.", "values": { "arrivalRate": 1.8, "serviceRate": 2, "capacity": 8 } },
+    { "id": "overload", "label": "Overload", "description": "Arrivals exceed what the server can handle.", "values": { "arrivalRate": 3, "serviceRate": 2, "capacity": 8 } }
+  ]
+}
