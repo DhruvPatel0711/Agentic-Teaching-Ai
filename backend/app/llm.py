@@ -25,6 +25,9 @@ CALL_TIMEOUT = (
 class Route:
     provider: str  # groq | gemini | ollama
     model: str
+    reasoning: str | None = (
+        None  # gpt-oss only: "low" | "medium" | "high"; fewer hidden tokens when low
+    )
 
 
 # Per-task routing table: the first route is tried first, the rest are fallbacks.
@@ -38,7 +41,14 @@ _BIG = [
 # (6 structured-output calls each): gpt-oss-20b 6/6, qwen3.8-27b 5/6 with function calling
 # and 0/6 with json_schema, so qwen is not used for structured output.
 _HELPER = [
-    Route("groq", "openai/gpt-oss-20b"),
+    Route("groq", "openai/gpt-oss-20b", reasoning="low"),
+    Route("gemini", "gemini-3.5-flash"),
+    Route("ollama", "qwen3:4b"),
+]
+# Writing a scene from rules and an example needs little hidden reasoning; the checker catches
+# mistakes. Measured: scene calls spent about 1,400 output tokens each, mostly reasoning.
+_SCENE = [
+    Route("groq", "openai/gpt-oss-120b", reasoning="low"),
     Route("gemini", "gemini-3.5-flash"),
     Route("ollama", "qwen3:4b"),
 ]
@@ -49,7 +59,7 @@ ROUTES: dict[str, list[Route]] = {
     "rag_answer": _BIG,
     "rag_rewrite": _HELPER,
     "rag_grade": _HELPER,
-    "lesson_scene": _BIG,
+    "lesson_scene": _SCENE,
     "lesson_critic": _HELPER,
     "lesson_plan": _HELPER,
     # measured: qwen3:4b on this PC needed over 90 s for one reflection, the helper models 3 s
@@ -64,7 +74,8 @@ def build_model(route: Route) -> BaseChatModel:
             raise RuntimeError("GROQ_API_KEY is not set")
         from langchain_groq import ChatGroq
 
-        return ChatGroq(model=route.model, api_key=settings.groq_api_key, max_retries=0)
+        effort = {"reasoning_effort": route.reasoning} if route.reasoning else {}
+        return ChatGroq(model=route.model, api_key=settings.groq_api_key, max_retries=0, **effort)
     if route.provider == "gemini":
         if not settings.gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY is not set")

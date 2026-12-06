@@ -54,3 +54,15 @@ async def test_all_routes_failing_raises(monkeypatch):
         assert "all models failed" in str(e)
     else:
         raise AssertionError("expected RuntimeError")
+
+
+def test_scene_and_helper_routes_ask_for_low_reasoning_but_chat_does_not():
+    from app.llm import ROUTES
+
+    assert ROUTES["lesson_scene"][0].reasoning == "low"
+    assert (
+        ROUTES["lesson_plan"][0].reasoning == "low"
+        and ROUTES["lesson_critic"][0].reasoning == "low"
+    )
+    assert ROUTES["tutor_agent"][0].reasoning is None  # the Tutor keeps its default depth
+    assert ROUTES["tutor_agent"][0] != ROUTES["lesson_scene"][0]  # and routes stay distinct values
