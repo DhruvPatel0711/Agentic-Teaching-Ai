@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from app.board_doc import BoardError, check, empty_doc, materials, scene_digests
 from app.db import Session
 from app.models import Board, BoardSnapshot, Conversation, ConversationDocument, Document
+from app.review import sync_cards
 from app.scenes import validate_scene
 
 router = APIRouter()
@@ -112,6 +113,7 @@ async def save_board(board_id: uuid.UUID, body: SaveBoard):
                 if not report.ok:
                     raise HTTPException(422, f"Scene block {block_id} does not pass the checker.")
         await _sync_materials(db, board.conversation_id, materials(old), materials(doc))
+        await sync_cards(db, board.id, doc)
         board.doc = doc.model_dump()
         board.version += 1
         if body.title:
@@ -227,3 +229,54 @@ async def list_snapshots(board_id: uuid.UUID):
         )
         for r in rows
     ]
+
+
+@router.get("/api/board-migration")
+async def migration_status() -> dict:
+    """How many chats have no board yet."""
+    from app.board_migrate import chats_without_boards
+
+    return {"chats": len(await chats_without_boards())}
+
+
+@router.post("/api/board-migration")
+async def migrate_all() -> dict:
+    """A board for every chat that has none. Safe to repeat: chats with a board are skipped."""
+    from app.board_migrate import board_for_chat, chats_without_boards
+
+    made = failed = 0
+    for conv_id in await chats_without_boards():
+        try:
+            _, created = await board_for_chat(conv_id)
+            made += created
+        except (BoardError, LookupError):
+            failed += 1
+    return {"made": made, "failed": failed}
+
+
+@router.post("/api/conversations/{conversation_id}/board", response_model=BoardOut)
+async def board_for_conversation(conversation_id: uuid.UUID):
+    """The board of a chat, made from its messages the first time."""
+    from app.board_migrate import board_for_chat
+
+    try:
+        board, _ = await board_for_chat(conversation_id)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except BoardError as e:
+        raise HTTPException(422, f"This chat could not become a board: {e}") from e
+    return _out(board)
+
+
+@router.get("/api/boards/{board_id}/snapshots/{snapshot_id}")
+async def get_snapshot(board_id: uuid.UUID, snapshot_id: uuid.UUID):
+    async with Session() as db:
+        snap = await db.get(BoardSnapshot, snapshot_id)
+    if snap is None or snap.board_id != board_id:
+        raise HTTPException(404, "restore point not found")
+    return {
+        "id": str(snap.id),
+        "reason": snap.reason,
+        "created_at": snap.created_at,
+        "doc": snap.doc,
+    }

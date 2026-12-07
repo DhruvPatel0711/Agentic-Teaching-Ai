@@ -4,8 +4,10 @@ import { build } from 'esbuild'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 mkdirSync('dist-share', { recursive: true })
+
+async function page(entry, name, dataId) {
 const out = await build({
-  entryPoints: ['src/share/main.tsx'],
+  entryPoints: [entry],
   bundle: true,
   minify: true,
   write: false,
@@ -25,15 +27,19 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__</title>
+<title>__TUTOR_TITLE__</title>
 <style>${css}</style>
 </head>
 <body>
 <div id="root"></div>
-<script type="application/json" id="scene-data">__SCENE__</script>
+<script type="application/json" id="${dataId}">__TUTOR_PAYLOAD__</script>
 <script>${js}</script>
 </body>
 </html>
 `
-writeFileSync('dist-share/share.html', html)
-console.log(`dist-share/share.html ${(html.length / 1024).toFixed(0)} KB`)
+writeFileSync(`dist-share/${name}`, html)
+console.log(`dist-share/${name} ${(html.length / 1024).toFixed(0)} KB`)
+}
+
+await page('src/share/main.tsx', 'share.html', 'scene-data')
+await page('src/share/board.tsx', 'board.html', 'board-data')

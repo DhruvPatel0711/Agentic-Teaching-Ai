@@ -760,3 +760,20 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .command-list button:hover { background: var(--bg); }
 /* React Flow turns text selection off inside nodes; block content must stay selectable to quote it */
 .board-block .block-body { user-select: text; -webkit-user-select: text; cursor: text; }
+
+/* ---- review ---- */
+.review-card { margin-top: 16px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); display: grid; gap: 12px; }
+.review-meta { margin: 0; font-size: 0.82rem; }
+.review-front { font-size: 1.1rem; }
+.review-back { padding-top: 12px; border-top: 1px solid var(--line); }
+.review-ask { margin: 0; font-size: 0.85rem; }
+.review-grades { display: flex; flex-wrap: wrap; gap: 8px; }
+.review-grades .btn .muted { font-size: 0.8rem; }
+.btn.primary .muted { color: inherit; opacity: 0.8; }
+kbd { font: 0.72rem var(--font-ui); padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink-2); }
+.migrate-banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.board-history ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.board-history li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line-soft); font-size: 0.88rem; }
+.home-actions { display: flex; gap: 8px; align-items: center; }
+.home-actions a.btn { text-decoration: none; }
+.board-export-foot { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; padding: 4px 12px; font-size: 0.8rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }

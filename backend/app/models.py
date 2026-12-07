@@ -140,6 +140,26 @@ class BoardSnapshot(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Flashcard(Base):
+    """A review card from a quiz or practice block on a board; FSRS state decides when it is due."""
+
+    __tablename__ = "flashcards"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    board_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), index=True
+    )
+    block_id: Mapped[str] = mapped_column(String(40))
+    item: Mapped[int] = mapped_column(default=0)  # which problem of a practice block
+    front: Mapped[str] = mapped_column(Text)
+    back: Mapped[str] = mapped_column(Text)
+    topic: Mapped[str] = mapped_column(String(200), default="")
+    state: Mapped[Any | None] = mapped_column(JSONB)  # FSRS card state from the page (ts-fsrs)
+    due: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
 class SavedScene(Base):
     """A visual the tutor built, kept so the same topic can be shown again without generating it."""
 

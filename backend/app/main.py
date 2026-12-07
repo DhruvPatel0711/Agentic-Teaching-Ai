@@ -13,6 +13,7 @@ from app.chat import router as chat_router
 from app.config import settings
 from app.documents import router as documents_router
 from app.profile import router as profile_router
+from app.review import router as review_router
 from app.scene_library import router as scene_library_router
 from app.share import router as share_router
 from app.tts import router as tts_router
@@ -48,6 +49,7 @@ app.include_router(cards_router)
 app.include_router(boards_router)
 app.include_router(share_router)
 app.include_router(scene_library_router)
+app.include_router(review_router)
 app.include_router(documents_router)
 app.include_router(voice_router)
 app.include_router(tts_router)

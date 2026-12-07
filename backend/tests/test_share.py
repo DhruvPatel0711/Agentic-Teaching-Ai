@@ -28,7 +28,10 @@ async def test_a_valid_scene_becomes_one_self_contained_page(client):
     assert (
         "http://" not in page.split('id="scene-data"')[0].split("<style>")[0]
     )  # nothing fetched from the net
-    assert "__SCENE__" not in page and "__TITLE__" not in page
+    assert "__TUTOR_PAYLOAD__" not in page and "__TUTOR_TITLE__" not in page
+    assert (
+        page.count('"schemaVersion":"1.0.0"') == 1
+    )  # the scene goes in once, never into the script
 
 
 @pytest.mark.skipif(not share.TEMPLATE.exists(), reason="run npm run build:share first")

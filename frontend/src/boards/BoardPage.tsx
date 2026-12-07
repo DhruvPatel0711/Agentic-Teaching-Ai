@@ -1,6 +1,6 @@
 import '@xyflow/react/dist/style.css'
 import { Background, BackgroundVariant, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Connection, type EdgeChangeset, type Node, type NodeChangeset } from '@xyflow/react'
-import { Clapperboard, FileText, Frame, ListTree, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
+import { BookOpenCheck, Clapperboard, Download, FileText, Frame, History, ListTree, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listSavedScenes } from './library'
 import { shrink } from '../chat/images'
@@ -8,7 +8,7 @@ import { fetchDocuments, type DocumentInfo } from '../chat/socket'
 import type { Scene } from '../engine/schema/types.generated'
 import { LAB_SCENES } from '../lab/scenes'
 import { SceneBody } from '../lab/SceneBody'
-import { getBoard } from './api'
+import { getBoard, saveBoard } from './api'
 import { BlockView, type BlockNode } from './blocks'
 import { addBlocks, freeSpot, removeBlocks, useBoard } from './store'
 import { newId, SIZE, type Block, type BlockType, type BoardDoc } from './types'
@@ -43,6 +43,8 @@ const editingText = (t: EventTarget | null) => {
 function Board({ id }: { id: string }) {
   const { doc, info, error, quiet, undo, redo, load, past, future } = useBoard()
   const flow = useReactFlow()
+  const flowRef = useRef(flow)
+  useEffect(() => { flowRef.current = flow }, [flow])
   const [nodes, setNodes] = useState<Node[]>([])
   const nodesRef = useRef<Node[]>([])
   const [focus, setFocus] = useState<string | null>(null)
@@ -50,6 +52,7 @@ function Board({ id }: { id: string }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [asking, setAsking] = useState(false)
   const [outline, setOutline] = useState(false)
+  const [history, setHistory] = useState(false)
   const [edgeEdit, setEdgeEdit] = useState<string | null>(null)
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
   const [quote, setQuote] = useState<{ text: string; block: string | null } | null>(null)
@@ -64,8 +67,13 @@ function Board({ id }: { id: string }) {
   const chat = useBoardChat(glideTo)
 
   useEffect(() => {
-    getBoard(id).then(load).catch((e) => useBoard.getState().setError(String(e.message ?? e)))
-  }, [id, load])
+    getBoard(id).then((info) => {
+      load(info)
+      // a board never looked at (made by hand elsewhere, or from a chat) opens showing everything
+      const v = info.doc.view
+      if (info.doc.blocks.length && v.x === 0 && v.y === 0 && v.zoom === 1) window.setTimeout(() => void flowRef.current.fitView({ padding: '8%' }), 60)
+    }).catch((e) => useBoard.getState().setError(String(e.message ?? e)))
+  }, [id, load]) // only when the board changes: reloading would throw away unsaved edits
 
   useEffect(() => {
     const next = toNodes(doc, nodesRef.current, setFocus)
@@ -209,12 +217,15 @@ function Board({ id }: { id: string }) {
             onChange={(e) => useBoard.setState((s) => ({ info: s.info && { ...s.info, title: e.target.value }, dirty: true }))} />
           <span className="board-status muted" role="status">{error ?? (useBoard.getState().dirty ? 'Saving…' : 'Saved')}</span>
           <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length || chat.busy} onClick={undo}><Undo2 size={16} aria-hidden="true" /></button>
+          <button type="button" className="icon-btn" aria-label="History" aria-pressed={history} title="Restore points" onClick={() => setHistory((v) => !v)}><History size={16} aria-hidden="true" /></button>
+          <button type="button" className="icon-btn" aria-label="Export as a web page" title="The whole board as one file that opens offline" onClick={() => void exportBoard(info.id, info.title).catch((e) => useBoard.getState().setError(String(e.message ?? e)))}><Download size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Outline" aria-pressed={outline} title="Outline: every block in reading order" onClick={() => setOutline((v) => !v)}><ListTree size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => void flow.fitView({ padding: '8%', duration: 300 })}><Maximize size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><Redo2 size={16} aria-hidden="true" /></button>
         </Panel>
         <Panel position="top-right" className="board-places" aria-label="Places">
           <a href="#/boards" title="Boards"><LayoutGrid size={16} aria-hidden="true" /><span className="sr-only">Boards</span></a>
+          <a href="#/review" title="Review due cards"><BookOpenCheck size={16} aria-hidden="true" /><span className="sr-only">Review</span></a>
           <a href="#/library" title="Materials library"><Library size={16} aria-hidden="true" /><span className="sr-only">Materials library</span></a>
           <a href="#/profile" title="What the tutor knows about me"><User size={16} aria-hidden="true" /><span className="sr-only">Profile</span></a>
           <a href="#/gallery" title="Visual lab"><FlaskConical size={16} aria-hidden="true" /><span className="sr-only">Visual lab</span></a>
@@ -262,6 +273,7 @@ function Board({ id }: { id: string }) {
           }}
         />
       )}
+      {history && <HistoryPanel boardId={info.id} onClose={() => setHistory(false)} />}
       {outline && (
         <nav className="board-outline" aria-label="Outline">
           <header><h2>Outline</h2><button type="button" className="icon-btn" aria-label="Close outline" onClick={() => setOutline(false)}><X size={16} aria-hidden="true" /></button></header>
@@ -303,6 +315,52 @@ function Board({ id }: { id: string }) {
         </div>
       )}
     </main>
+  )
+}
+
+async function exportBoard(id: string, title: string) {
+  const { info, doc, saved } = useBoard.getState()
+  if (info) { const r = await saveBoard(info.id, info.version, doc, info.title); saved(r.version, doc, r.title) } // export what is on screen
+  const r = await fetch(`/api/boards/${id}/export`, { method: 'POST' })
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? 'export failed')
+  const url = URL.createObjectURL(await r.blob())
+  Object.assign(document.createElement('a'), { href: url, download: `${title.replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-') || 'board'}.html` }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
+
+type Point = { id: string; reason: string; created_at: string; blocks: number }
+const REASON: Record<string, string> = { tutor: 'Before the tutor changed blocks', timer: 'Automatic', manual: 'Saved by you', migration: 'Made from the chat' }
+
+/** Restore points: save one now, or go back to one (that step can itself be undone). */
+function HistoryPanel({ boardId, onClose }: { boardId: string; onClose: () => void }) {
+  const [points, setPoints] = useState<Point[] | null>(null)
+  const load = useCallback(() => { fetch(`/api/boards/${boardId}/snapshots`).then((r) => r.json()).then(setPoints).catch(() => setPoints([])) }, [boardId])
+  useEffect(load, [load])
+  const savePoint = () => {
+    const { doc } = useBoard.getState()
+    void fetch(`/api/boards/${boardId}/snapshots`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'manual', doc }) }).then(load)
+  }
+  const restore = async (p: Point) => {
+    if (!confirm(`Go back to the board as it was at ${new Date(p.created_at.endsWith('Z') ? p.created_at : `${p.created_at}Z`).toLocaleString()}? You can undo this.`)) return
+    const snap = await fetch(`/api/boards/${boardId}/snapshots/${p.id}`).then((r) => r.json())
+    const s = useBoard.getState()
+    s.commit({ ...snap.doc, view: s.doc.view })
+    onClose()
+  }
+  return (
+    <div className="board-picker board-history" role="dialog" aria-label="Restore points">
+      <header><h2>Restore points</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button></header>
+      <button type="button" className="btn primary" onClick={savePoint}>Save a restore point now</button>
+      <ul>
+        {points?.map((p) => (
+          <li key={p.id}>
+            <span>{REASON[p.reason] ?? p.reason}<br /><span className="muted">{new Date(p.created_at.endsWith('Z') ? p.created_at : `${p.created_at}Z`).toLocaleString()} · {p.blocks} blocks</span></span>
+            <button type="button" className="chip-btn" onClick={() => void restore(p)}>Restore</button>
+          </li>
+        ))}
+        {points?.length === 0 && <li className="muted">No restore points yet. One is made before the tutor changes your blocks and every ten minutes of work.</li>}
+      </ul>
+    </div>
   )
 }
 

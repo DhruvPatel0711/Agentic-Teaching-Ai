@@ -252,3 +252,61 @@ test('in chat too: select part of an answer and it lands in the message box as a
   await expect(page.getByLabel('Message')).toHaveValue(/^> delay before data\n\n/)
   await expect(page.getByLabel('Message')).toBeFocused()
 })
+
+test('review, restore points and the offline board page', async ({ page }, info) => {
+  test.skip(!(await backendUp(page)), 'needs the backend')
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const question = `E2E ${Date.now()}: which colour scatters most?` // unique, so cards left by other runs never match
+  const quiz = { id: 'c1', kind: 'quiz', mode: 'choice', topic: 'E2E review', question, options: ['Red', 'Blue'], correct_index: 1, explanation: 'Short waves scatter more.', key_points: ['short'] }
+  const b = await (await page.request.post('/api/boards', { data: { title: 'E2E history' } })).json()
+  const doc = { blocks: [
+    { id: 'n1', type: 'note', x: 0, y: 0, w: 360, h: 160, data: { text: 'First note', format: 'markdown' } },
+    { id: 'q1', type: 'quiz', x: 420, y: 0, w: 460, h: 360, data: { card: quiz } },
+  ], edges: [] }
+  expect((await page.request.put(`/api/boards/${b.id}`, { data: { version: b.version, doc } })).ok()).toBe(true)
+
+  // review: the quiz became a due card; recall, reveal, rate
+  await page.goto('/#/review')
+  const card = page.getByRole('region', { name: 'Review card' })
+  for (let i = 0; i < 50 && !(await card.textContent().catch(() => ''))?.includes(question); i++) {
+    if (!(await card.count())) break
+    await page.keyboard.press('Space')
+    await page.keyboard.press('3') // skip other people's due cards with Good
+  }
+  await expect(card).toContainText(question)
+  await page.getByRole('button', { name: /Show answer/ }).click()
+  await expect(card).toContainText('Blue')
+  await card.getByRole('button', { name: /^Good/ }).click()
+  await expect(page.getByText(question)).toHaveCount(0)
+
+  // restore points: save one, change the board, restore, then undo the restore
+  await page.goto(`/#/board/${b.id}`)
+  await expect(page.getByLabel('Board title')).toHaveValue('E2E history')
+  await page.getByRole('button', { name: 'History' }).click()
+  await page.getByRole('button', { name: 'Save a restore point now' }).click()
+  await expect(page.getByRole('dialog', { name: 'Restore points' }).getByText('Saved by you')).toBeVisible()
+  await page.getByRole('button', { name: 'History' }).click()
+  await page.getByRole('group', { name: /^Note: First note/ }).getByRole('button', { name: 'Delete note' }).click()
+  await expect(page.getByRole('group', { name: /^Note: First note/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'History' }).click()
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('dialog', { name: 'Restore points' }).getByRole('listitem').filter({ hasText: '2 blocks' }).first().getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByRole('group', { name: /^Note: First note/ })).toBeVisible()
+
+  // the whole board as one offline page
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export as a web page' }).click()
+  const file = info.outputPath('board.html')
+  await (await download).saveAs(file)
+  const offline = await page.context().newPage()
+  const requests: string[] = []
+  offline.on('request', (r) => requests.push(r.url()))
+  offline.on('pageerror', (e) => errors.push(`offline: ${e.message}`))
+  await offline.goto('file:///' + file.replaceAll('\\', '/'))
+  await expect(offline.getByText('First note')).toBeVisible()
+  await expect(offline.getByText(question)).toBeVisible()
+  expect(requests.filter((u) => !u.startsWith('file:') && !u.startsWith('data:'))).toEqual([])
+  expect(errors).toEqual([])
+  await page.request.delete(`/api/boards/${b.id}`)
+})

@@ -25,14 +25,34 @@ export function BoardsHome() {
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(() => { listBoards().then(setBoards).catch((e) => setError(String(e.message ?? e))) }, [])
   useEffect(load, [load])
+  const [pending, setPending] = useState(0)
+  const [moving, setMoving] = useState(false)
+  const [due, setDue] = useState(0)
+  useEffect(() => {
+    fetch('/api/board-migration').then((r) => (r.ok ? r.json() : { chats: 0 })).then((d) => setPending(d.chats)).catch(() => {})
+    fetch('/api/review/count').then((r) => (r.ok ? r.json() : { due: 0 })).then((d) => setDue(d.due)).catch(() => {})
+  }, [])
+  const bringIn = () => {
+    setMoving(true)
+    fetch('/api/board-migration', { method: 'POST' }).then((r) => r.json()).then(() => { setPending(0); load() }).catch((e) => setError(String(e))).finally(() => setMoving(false))
+  }
   const make = () => createBoard().then((b) => { location.hash = `#/board/${b.id}` }).catch((e) => setError(String(e.message ?? e)))
   return (
     <main className="boards-home">
       <header>
         <h1>Boards</h1>
-        <button type="button" className="btn primary" onClick={() => void make()}><Plus size={16} aria-hidden="true" /> New board</button>
+        <div className="home-actions">
+          <a href="#/review" className="btn">Review{due ? ` · ${due} due` : ''}</a>
+          <button type="button" className="btn primary" onClick={() => void make()}><Plus size={16} aria-hidden="true" /> New board</button>
+        </div>
       </header>
       {error && <p className="error" role="alert">{error}</p>}
+      {pending > 0 && (
+        <div className="migrate-banner">
+          <span>{pending} chat{pending === 1 ? ' is' : 's are'} not on a board yet. Each becomes a board with its questions, answers, quizzes and visuals; the chats stay as they are.</span>
+          <button type="button" className="btn primary" disabled={moving} onClick={bringIn}>{moving ? 'Bringing them in…' : 'Bring them in'}</button>
+        </div>
+      )}
       {boards?.length === 0 && <p className="hint">No boards yet. A board is a canvas for one topic: notes, scenes, quizzes and your files, laid out the way you think.</p>}
       <ul className="boards-grid">
         {boards?.map((b) => (
