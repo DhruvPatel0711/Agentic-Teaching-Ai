@@ -656,3 +656,14 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .sent-pictures img { max-height: 160px; max-width: 100%; border-radius: var(--radius-md); }
 .gallery li.saved-scene { display: flex; align-items: center; gap: 8px; }
 .gallery li.saved-scene a { flex: 1; }
+
+/* ---- M0 board spike ---- */
+.spike { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.spike-bar { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 0.9rem; }
+.spike .react-flow { flex: 1; }
+.spike .react-flow__background { color: var(--line); }
+.spike-block { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+.spike-drag { padding: 6px 12px; font-size: 0.8rem; color: var(--ink-2); border-bottom: 1px solid var(--line); cursor: grab; }
+.spike-scene { height: calc(100% - 30px); overflow: auto; }
+.spike-still { display: block; width: 100%; height: calc(100% - 30px); object-fit: cover; }
+.spike-editor .ProseMirror { padding: 8px 14px; min-height: 120px; outline: none; }

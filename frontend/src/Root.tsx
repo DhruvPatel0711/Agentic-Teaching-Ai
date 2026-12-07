@@ -1,5 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { lazy, Suspense, useSyncExternalStore } from 'react'
 import App from './App.tsx'
+
+const Spike = lazy(() => import('./boards/spike/Spike').then((m) => ({ default: m.Spike })))
 import { useTheme } from './ui/theme'
 import { LAB_SCENES } from './lab/scenes'
 import { Gallery } from './lab/Gallery'
@@ -19,6 +21,7 @@ export default function Root() {
     },
     () => location.hash,
   )
+  if (hash.startsWith('#/spike')) return <Suspense fallback={null}><Spike /></Suspense>
   if (hash.startsWith('#/profile')) return <Profile />
   if (hash.startsWith('#/gallery')) return <Gallery />
   if (hash.startsWith('#/library')) return <Library />
