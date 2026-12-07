@@ -10,7 +10,8 @@ Blocks
 Choosing
 - A process or system with no numbers: stage + steps.
 - A function or formula to play with: plot (add steps only if the learner asked to be walked through).
-- A sorting algorithm: array. Several algorithms or "why is it slow": array + plot (cost growth) is allowed.
+- One sorting algorithm (bubble, insertion, merge, quick, heap sort...): array, with steps if asked to be walked through. Never plot.
+- Only when the learner compares algorithms or asks how the cost grows: array + plot.
 - A graph or tree algorithm: graph.
 - If the learner asked to be "shown" or "explained" step by step, add steps.
 

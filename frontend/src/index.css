@@ -672,6 +672,7 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .board-page { position: fixed; inset: 0; background: var(--bg); }
 .board-page .react-flow__background { color: color-mix(in srgb, var(--ink) 18%, transparent); }
 .board-loading { padding: 24px; }
+.board-minimap.react-flow__minimap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; --xy-minimap-mask-background-color: color-mix(in srgb, var(--ink) 8%, transparent); --xy-minimap-mask-stroke-color: var(--accent); --xy-minimap-mask-stroke-width: 2; --xy-minimap-node-background-color: color-mix(in srgb, var(--ink) 22%, transparent); --xy-minimap-node-stroke-color: transparent; }
 .board-bar, .board-places, .board-add { display: flex; gap: 6px; align-items: center; padding: 6px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
 .board-title { font: inherit; font-weight: 500; border: 0; background: transparent; color: var(--ink); padding: 4px 6px; border-radius: var(--radius-md); min-width: 180px; }
 .board-title:hover, .board-title:focus { background: var(--bg); }

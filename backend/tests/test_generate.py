@@ -88,3 +88,45 @@ async def test_a_scene_missing_what_the_blocks_need_is_sent_back(monkeypatch):
 async def test_the_mixed_example_validates_so_it_is_safe_to_show_the_model():
     report: ValidationReport = await validate_scene(_fixture("sorting-cost-lesson"))
     assert report.ok and report.issues == []
+
+
+async def test_a_repair_drops_the_example_to_stay_under_the_rate_limit(monkeypatch):
+    bad = _fixture("quadratic-explorer")
+    bad["overlays"]["plots"][0]["curves"][0]["expression"] = "a*x^2 + q*x"
+    script = Script(bad, _fixture("quadratic-explorer"))
+    monkeypatch.setattr(generate, "complete_structured", script)
+    await generate_visual("parabolas", Plan(blocks=["plot"], title="t", idea="i"))
+    first, repair = script.seen[0][1][0].content, script.seen[1][1][0].content
+    assert "Example of a valid scene" in first and "Example of a valid scene" not in repair
+    assert '", "' not in script.seen[1][1][-1].content  # the scene is sent without spaces
+
+
+def test_tidy_fixes_plain_slips_and_the_scene_then_checks():
+    scene = _fixture("dns-lesson")
+    scene["stage"]["elements"] = scene.pop("elements")  # nested by mistake
+    scene["variables"][0]["expression"] = ""  # an empty optional field
+    scene["elements"] = []
+    scene["overlays"] = {**(scene.get("overlays") or {}), "controls": []}
+    step = scene["timeline"]["steps"][0]
+    step["actions"].append({"type": "show", "targets": []})
+    step["actions"].append(
+        {
+            "type": "highlight",
+            "targets": [scene["stage"]["elements"][0]["id"]],
+            "cue": "words not said",
+        }
+    )
+    out = generate.tidy(scene)
+    assert out["elements"] and "elements" not in out["stage"]
+    assert "expression" not in out["variables"][0]
+    assert all(
+        a.get("targets") for a in out["timeline"]["steps"][0]["actions"] if a["type"] == "show"
+    )
+    assert "cue" not in out["timeline"]["steps"][0]["actions"][-1]
+
+
+async def test_a_tidied_scene_passes_the_checker():
+    scene = _fixture("dns-lesson")
+    scene["stage"]["elements"] = scene.pop("elements")
+    report = await validate_scene(generate.tidy(scene))
+    assert report.ok, report.errors

@@ -1,5 +1,5 @@
 import '@xyflow/react/dist/style.css'
-import { Background, BackgroundVariant, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Connection, type EdgeChangeset, type Node, type NodeChangeset } from '@xyflow/react'
+import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Connection, type EdgeChangeset, type Node, type NodeChangeset } from '@xyflow/react'
 import { BookOpenCheck, Clapperboard, Download, FileText, Frame, History, ListTree, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listSavedScenes } from './library'
@@ -211,14 +211,16 @@ function Board({ id }: { id: string }) {
         minZoom={0.1}
         maxZoom={2}
         deleteKeyCode={['Delete', 'Backspace']}
-        selectionOnDrag={!coarse}
-        panOnDrag={coarse ? true : [1, 2]}
+        panOnDrag
+        panOnScroll
+        zoomOnScroll={false}
         zoomOnPinch
-        panActivationKeyCode="Space"
-        zoomActivationKeyCode={null}
+        selectionKeyCode="Shift"
+        zoomActivationKeyCode={['Control', 'Meta']}
         proOptions={{ hideAttribution: false }}
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} />
+        {!coarse && <MiniMap className="board-minimap" pannable zoomable ariaLabel="Board map: drag to move around" nodeBorderRadius={4} />}
         <Panel position="top-left" className="board-bar">
           <input className="board-title" aria-label="Board title" value={info.title} maxLength={200}
             onChange={(e) => useBoard.setState((s) => ({ info: s.info && { ...s.info, title: e.target.value }, dirty: true }))} />

@@ -102,7 +102,8 @@ function Shell({ block, selected, children, actions, onFocus }: { block: Block; 
           <Trash2 size={13} aria-hidden="true" />
         </button>
       </header>
-      <div className="block-body nodrag nowheel" data-askable data-block={block.id}>{children}</div>
+      {/* the wheel scrolls a block only once it is selected; otherwise it moves the board */}
+      <div className={`block-body nodrag${selected ? ' nowheel' : ''}`} data-askable data-block={block.id}>{children}</div>
       {menu && (
         <BlockMenu at={menu} onClose={() => setMenu(null)} items={[
           { label: 'Ask about this block', run: () => window.dispatchEvent(new CustomEvent('board:ask-about', { detail: block.id })) },

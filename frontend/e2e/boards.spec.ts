@@ -205,6 +205,27 @@ test('select text in an answer, one click puts it in the prompt, and it is sent 
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.board-block.is-selected')).toHaveCount(1)
 
+  // moving around needs no scroll bars: drag empty space, or turn the wheel anywhere
+  const view = () => page.locator('.react-flow__viewport').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform))
+  const empty = await page.evaluate(() => {
+    for (let y = 200; y < 800; y += 40) for (let x = 100; x < 1300; x += 40) {
+      if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y }
+    }
+    return null
+  })
+  expect(empty).not.toBeNull()
+  const v0 = await view()
+  await page.mouse.move(empty!.x, empty!.y)
+  await page.mouse.down()
+  await page.mouse.move(empty!.x + 150, empty!.y + 80, { steps: 6 })
+  await page.mouse.up()
+  const v1 = await view()
+  expect(Math.round(v1.e - v0.e)).toBeGreaterThan(100)
+  expect(v1.a).toBeCloseTo(v0.a) // a pan, not a zoom
+  await page.mouse.wheel(0, 300)
+  await expect.poll(async () => Math.round(v1.f - (await view()).f)).toBeGreaterThan(100)
+  await expect(page.getByRole('img', { name: /Board map/ })).toBeVisible()
+
   // draw a connector from the first answer to the note, then name it
   const from = answer.locator('.react-flow__handle-right')
   const to = page.getByRole('group', { name: /^Note: Remember: chlorophyll/ }).locator('.react-flow__handle-left')

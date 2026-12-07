@@ -82,6 +82,43 @@ def _issue_text(issues: list[ValidationIssue]) -> str:
     )
 
 
+def tidy(scene: dict) -> dict:
+    """Fix, without a model call, slips the checker would reject but whose meaning is plain.
+
+    Each case was seen in live runs: elements nested inside `stage`, empty optional formulas
+    (Gemini fills every optional field), controls listed in `show` (they are always on screen),
+    show actions left with no targets, and cues not copied from the narration.
+    """
+    stage = scene.get("stage")
+    if isinstance(stage, dict):
+        for key in ("elements", "relations", "zones"):
+            if key in stage and not scene.get(key):
+                scene[key] = stage.pop(key)
+            else:
+                stage.pop(key, None)
+    known = {v.get("id") for v in scene.get("variables", []) if isinstance(v, dict)}
+    for v in scene.get("variables", []):
+        if isinstance(v, dict) and v.get("expression") == "":
+            del v["expression"]
+    for e in scene.get("elements", []):
+        if isinstance(e, dict) and "stateRef" in e and e["stateRef"] not in known:
+            del e["stateRef"]
+    controls = {c.get("id") for c in (scene.get("overlays") or {}).get("controls", []) or []}
+    for step in (scene.get("timeline") or {}).get("steps", []):
+        narration = step.get("narration", "")
+        kept = []
+        for a in step.get("actions", []):
+            if a.get("type") in ("show", "hide") and isinstance(a.get("targets"), list):
+                a["targets"] = [t for t in a["targets"] if t not in controls]
+                if not a["targets"]:
+                    continue
+            if "cue" in a and a["cue"] not in narration:
+                del a["cue"]
+            kept.append(a)
+        step["actions"] = kept
+    return scene
+
+
 def missing_for(blocks: list[str], scene: dict) -> str | None:
     """What a scene of these blocks must contain that the schema alone cannot demand."""
     o = scene.get("overlays") or {}
@@ -121,6 +158,7 @@ async def generate_visual(topic: str, plan: Plan | None = None) -> LessonResult:
             prompt_hash=None if attempt == 0 else repair_hash,
             agent="visualizer",
         )
+        scene = tidy(scene)
         report = await validate_scene(scene)
         result.attempts, result.route, result.issues = attempt + 1, route, report.errors
         notes = _issue_text(report.errors) if not report.ok else ""
@@ -137,9 +175,16 @@ async def generate_visual(topic: str, plan: Plan | None = None) -> LessonResult:
                     result.critic_notes = problems
         if not notes or attempt == MAX_REPAIRS:
             return result
+        # Groq's free tier caps one request at 8,000 tokens a minute: the repair drops the example
+        # (the model has its own scene now) and sends that scene without spaces.
         messages = [
-            *messages[:2],
-            HumanMessage(repair.format(issues=notes) + "\n\nYour scene:\n" + json.dumps(scene)),
+            SystemMessage(compose_prompt(blocks, examples=False)),
+            messages[1],
+            HumanMessage(
+                repair.format(issues=notes)
+                + "\n\nYour scene:\n"
+                + json.dumps(scene, separators=(",", ":"), ensure_ascii=False)
+            ),
         ]
     return result
 

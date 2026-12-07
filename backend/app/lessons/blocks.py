@@ -98,6 +98,8 @@ def compose_schema(blocks: list[str], provider: str = "groq") -> dict:
     defs = schema["$defs"]
     if "elements" in top:
         defs["element"]["oneOf"] = [{"$ref": "#/$defs/entity"}, {"$ref": "#/$defs/crowd"}]
+        # never drawn and never taught by the rules; models filled it with state names
+        defs["entity"]["properties"].pop("stateRef", None)
     else:
         props["elements"] = {"type": "array", "items": {"type": "object"}, "maxItems": 0}
     if not any(b.keeps_variable_roles for b in chosen):  # narrated diagrams only use input numbers
@@ -131,7 +133,8 @@ def _fixture(name: str) -> str:
     )
 
 
-def compose_prompt(blocks: list[str]) -> str:
+def compose_prompt(blocks: list[str], examples: bool = True) -> str:
+    """The rules for these blocks; no examples for a repair, which already has its own scene."""
     names = normalize(blocks)
     template = (PROMPTS_DIR / "compose_scene.md").read_text(encoding="utf-8")
     rules = "\n\n".join(
@@ -140,17 +143,19 @@ def compose_prompt(blocks: list[str]) -> str:
     combined = (
         "steps" in names and len(names) > 1 and any(b in names for b in ("plot", "array", "graph"))
     )
-    if combined:
-        examples = [
+    if not examples:
+        shown_examples: list[tuple[str, str | None]] = []
+    elif combined:
+        shown_examples = [
             ("narrated steps with a real sort, live numbers and a plot together", MIXED_EXAMPLE)
         ]
     else:
-        examples = [
+        shown_examples = [
             (f"{b}: {BLOCKS[b].description}", BLOCKS[b].example) for b in names if BLOCKS[b].example
         ]
     shown = "\n\n".join(
         f"Example of a valid scene ({what}). Copy the shape, not the content:\n{_fixture(name)}"
-        for what, name in examples
+        for what, name in shown_examples
         if name
     )
     return (
