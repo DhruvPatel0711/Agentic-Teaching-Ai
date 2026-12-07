@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -105,6 +106,21 @@ def build_model(route: Route) -> BaseChatModel:
     raise ValueError(f"unknown provider {route.provider}")
 
 
+MAX_RETRY_WAIT = 20.0  # seconds worth waiting for a per-minute limit to reset
+
+
+def short_wait(error: str | None) -> float | None:
+    """Seconds to wait when a provider says a per-minute limit resets soon; None otherwise
+    (a daily limit, or any other error, goes straight to the next route)."""
+    if not error or "429" not in error or "per day" in error:
+        return None
+    m = re.search(r"try again in (?:(\d+)m)?([\d.]+)s", error)
+    if not m:
+        return None
+    seconds = int(m.group(1) or 0) * 60 + float(m.group(2))
+    return seconds + 0.5 if seconds <= MAX_RETRY_WAIT else None
+
+
 @dataclass
 class StreamResult:
     """Filled in while streaming; read after the stream ends."""
@@ -153,7 +169,10 @@ async def stream_chat(
     The complete reply (including tool calls) ends up in `result.message`.
     """
     log_input = _describe(messages)
-    for i, route in enumerate(ROUTES[task]):
+    attempts = [(i, r) for i, r in enumerate(ROUTES[task])]
+    retried: set[int] = set()
+    while attempts:
+        i, route = attempts.pop(0)
         start = time.perf_counter()
         full: AIMessageChunk | None = None
         error: str | None = None
@@ -212,6 +231,12 @@ async def stream_chat(
         if result.route is not None:
             result.message = full
             return
+        wait = short_wait(error)
+        if wait is not None and i not in retried:
+            # a per-minute limit that frees up within seconds: waiting beats a slower, weaker model
+            retried.add(i)
+            await asyncio.sleep(wait)
+            attempts.insert(0, (i, route))
     raise RuntimeError("all models failed: " + " | ".join(result.errors))
 
 
@@ -233,7 +258,10 @@ async def complete_structured[T: BaseModel](
     """
     log_input = [{"role": m.type, "content": m.content} for m in messages]
     errors: list[str] = []
-    for i, route in enumerate(ROUTES[task]):
+    attempts = list(enumerate(ROUTES[task]))
+    retried: set[int] = set()
+    while attempts:
+        i, route = attempts.pop(0)
         start = time.perf_counter()
         raw = None
         parsed: T | None = None
@@ -262,6 +290,11 @@ async def complete_structured[T: BaseModel](
         )  # fmt: skip
         if parsed is not None:
             return parsed, route, i > 0
+        wait = short_wait(error)
+        if wait is not None and i not in retried:
+            retried.add(i)
+            await asyncio.sleep(wait)
+            attempts.insert(0, (i, route))
     raise RuntimeError("all models failed: " + " | ".join(errors))
 
 

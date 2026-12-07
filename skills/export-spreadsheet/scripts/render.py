@@ -84,7 +84,7 @@ def with_cached_values(path: Path) -> bool:
 
 
 def main() -> None:
-    spec = json.load(sys.stdin)
+    spec = json.loads(sys.stdin.buffer.read().decode("utf-8"))  # stdin text mode would use the Windows code page
     out_dir = Path(sys.argv[1])
     out_dir.mkdir(parents=True, exist_ok=True)
     sheets = spec.get("sheets") or []

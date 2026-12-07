@@ -208,3 +208,27 @@ def test_the_skill_tools_are_offered_to_the_model():
     base = {"materials": [], "pending_question": None, "lesson_elements": [], "lesson_steps": False}
     names = {t.name for t in tools.tools_for(base)}  # ty: ignore[invalid-argument-type]
     assert {"load_skill", "run_skill_script", "read_skill_resource"} <= names
+
+
+def test_unicode_survives_the_trip_into_the_file():
+    """Windows reads stdin in its code page unless told otherwise: curly quotes and arrows broke once."""  # noqa: E501
+    from docx import Document
+    from pptx import Presentation
+
+    text = "Earth’s light‑dependent reactions → O₂, 25 °C, café"
+    d = skills.run_script(
+        skills.discover(), "export-document", "render.py", {**DOC, "title": text, "sections": []}
+    )
+    assert d.ok, d.message
+    assert (
+        Document(str(skills.EXPORTS_DIR / str(d.file_id) / str(d.file_name))).paragraphs[0].text
+        == text
+    )
+    s = skills.run_script(
+        skills.discover(),
+        "export-slides",
+        "render.py",
+        {"title": "T", "slides": [{"title": text, "bullets": [text]}]},
+    )
+    deck = Presentation(str(skills.EXPORTS_DIR / str(s.file_id) / str(s.file_name)))
+    assert deck.slides[1].shapes.title.text == text

@@ -116,25 +116,17 @@ class RunSkillArgs(BaseModel):
 
 
 class BoardOp(BaseModel):
-    op: str = Field(description="add_note, update_note, move, connect, group or delete")
-    id: str | None = Field(
-        default=None, description="The block to change (update_note, move, delete)"
-    )
-    text: str | None = Field(
-        default=None, description="Note text in markdown (add_note, update_note)"
-    )
-    near: str | None = Field(default=None, description="Place beside this block (add_note, move)")
-    source: str | None = Field(default=None, description="connect: from this block")
-    target: str | None = Field(default=None, description="connect: to this block")
-    label: str | None = Field(
-        default=None,
-        description="connect: one of " + ", ".join(EDGE_LABELS),
-    )
-    ids: list[str] | None = Field(default=None, description="group: the blocks to put in a frame")
-    connect_to: list[str] | None = Field(
-        default=None, description="add_note: connect the new note to these blocks (with label)"
-    )
-    title: str | None = Field(default=None, description="group: the frame's name")
+    # fields are described once in the tool description: every word here is sent on each call
+    op: str
+    id: str | None = None
+    text: str | None = None
+    near: str | None = None
+    source: str | None = None
+    target: str | None = None
+    label: str | None = None
+    ids: list[str] | None = None
+    connect_to: list[str] | None = None
+    title: str | None = None
 
 
 class BoardOpsArgs(BaseModel):
@@ -242,9 +234,9 @@ RUN_SKILL = _tool(
 )
 BOARD_OPS = _tool(
     "board_ops",
-    "Change the learner's board: add or rewrite notes, move, delete or connect blocks, or group "
-    "blocks into a named frame. One call carries all changes for this answer; the learner can "
-    "undo them in one step. To link a new note, give connect_to on its add_note.",
+    "Change the learner's board in one undoable step. ops: add_note {text, near?, connect_to?, "
+    "label?}, update_note {id, text}, move {id, near}, connect {source, target, label}, group "
+    "{ids, title}, delete {id}. Labels: " + ", ".join(EDGE_LABELS) + ". Text is markdown.",
     BoardOpsArgs,
 )
 ALL_TOOLS = [
@@ -259,7 +251,6 @@ ALL_TOOLS = [
     CHOICE,
     PRACTICE,
     SOLVE,
-    DOCUMENT,
     LOAD_SKILL,
     SKILL_RESOURCE,
     RUN_SKILL,

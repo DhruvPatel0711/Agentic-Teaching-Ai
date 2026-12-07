@@ -66,3 +66,13 @@ def test_scene_and_helper_routes_ask_for_low_reasoning_but_chat_does_not():
     )
     assert ROUTES["tutor_agent"][0].reasoning is None  # the Tutor keeps its default depth
     assert ROUTES["tutor_agent"][0] != ROUTES["lesson_scene"][0]  # and routes stay distinct values
+
+
+def test_short_per_minute_limits_are_waited_for_and_daily_ones_are_not():
+    from app.llm import short_wait
+
+    tpm = "RateLimitError: Error code: 429 - tokens per minute (TPM): Limit 8000. Please try again in 12.6s."  # noqa: E501
+    assert short_wait(tpm) == 13.1
+    assert short_wait("429 tokens per day (TPD). Please try again in 3m12.5s.") is None
+    assert short_wait("429 per minute. Please try again in 1m5s.") is None  # too long to wait
+    assert short_wait("TimeoutError: ") is None and short_wait(None) is None
