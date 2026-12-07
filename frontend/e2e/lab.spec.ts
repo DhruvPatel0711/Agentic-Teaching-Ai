@@ -7,6 +7,7 @@ async function stepTimes(page: Page, n: number) {
 }
 
 test('load, pick a scenario, run, reset and replay gives the same numbers', async ({ page }) => {
+  test.setTimeout(150_000) // 240 single steps; slow when the whole suite runs at once
   await page.goto('/#/lab')
   await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
 

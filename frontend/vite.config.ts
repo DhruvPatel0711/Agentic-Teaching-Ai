@@ -12,5 +12,5 @@ export default defineConfig({
   plugins: [react()],
   server: { proxy },
   preview: { proxy }, // the production build is checked end to end with the same wiring
-  test: { exclude: ['e2e/**', 'node_modules/**', 'dist-validator/**'], environment: 'jsdom', globals: true, setupFiles: ['./src/test-setup.ts'] },
+  test: { exclude: ['e2e/**', 'node_modules/**', 'dist-validator/**'], environment: 'jsdom', globals: true, setupFiles: ['./src/test-setup.ts'], testTimeout: 20_000 /* axe sweeps are slow when every file runs at once */ },
 })

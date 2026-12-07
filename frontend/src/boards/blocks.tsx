@@ -40,8 +40,8 @@ function title(block: Block): string {
 function Ends() {
   return (
     <>
-      <Handle type="target" position={Position.Left} isConnectable={false} className="board-end" />
-      <Handle type="source" position={Position.Right} isConnectable={false} className="board-end" />
+      <Handle type="target" position={Position.Left} className="board-end" title="Drop a connector here" />
+      <Handle type="source" position={Position.Right} className="board-end" title="Drag to connect to another block" />
     </>
   )
 }
@@ -62,7 +62,7 @@ function Shell({ block, selected, children, actions }: { block: Block; selected:
           <Trash2 size={13} aria-hidden="true" />
         </button>
       </header>
-      <div className="block-body nodrag nowheel">{children}</div>
+      <div className="block-body nodrag nowheel" data-askable data-block={block.id}>{children}</div>
     </div>
   )
 }
@@ -131,7 +131,11 @@ function FrameView({ block, selected }: { block: Block; selected: boolean }) {
     <div className={`board-frame${selected ? ' is-selected' : ''}`} role="group" aria-label={`Frame: ${String(block.data.title ?? 'Frame')}`}>
       <NodeResizer isVisible={selected} minWidth={200} minHeight={120} lineClassName="board-resize-line" handleClassName="board-resize-handle" />
       <Ends />
-      <header className="block-drag frame-title">{String(block.data.title ?? 'Frame')}</header>
+      <header className="block-drag frame-title">
+        <input className="frame-title-input nodrag" aria-label="Frame name" defaultValue={String(block.data.title ?? 'Frame')}
+          onBlur={(e) => { if (e.target.value !== block.data.title) edit(block.id, { title: e.target.value || 'Frame' }) }}
+          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+      </header>
     </div>
   )
 }

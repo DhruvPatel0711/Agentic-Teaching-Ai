@@ -14,6 +14,7 @@ import { ShareBar } from './lab/ShareBar'
 import { Materials } from './materials/Materials'
 import { PassageViewer } from './materials/PassageViewer'
 import { Sidebar } from './shell/Sidebar'
+import { SelectionAsk, withQuote } from './ui/SelectionAsk'
 
 function LessonShare({ scene }: { scene: NonNullable<ChatMessage['lesson']> }) {
   const holder = useRef<HTMLElement | null>(null)
@@ -77,7 +78,7 @@ export default function App() {
           {chat.messages.map((m) => (
             <article key={m.id} className={`msg ${m.role}`}>
               {m.role === 'assistant' ? (
-                <Markdown text={m.content} sources={m.sources} onCite={setCited} />
+                <div data-askable><Markdown text={m.content} sources={m.sources} onCite={setCited} /></div>
               ) : (
                 <>
                   {m.images && m.images.length > 0 && (
@@ -127,6 +128,10 @@ export default function App() {
           }} />
       </main>
       {showMaterials && <Materials conversationId={chat.activeId} ensure={chat.ensureConversation} onClose={() => setShowMaterials(false)} onCount={setMaterialCount} />}
+      <SelectionAsk onAsk={(quote) => {
+        setDraft((d) => withQuote(quote, d) + '\n\n')
+        window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus(), 0)
+      }} />
       {cited && <PassageViewer source={cited} onClose={() => setCited(null)} />}
     </div>
   )

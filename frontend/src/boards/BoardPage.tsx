@@ -1,6 +1,6 @@
 import '@xyflow/react/dist/style.css'
-import { Background, BackgroundVariant, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Node, type NodeChangeset } from '@xyflow/react'
-import { Clapperboard, FileText, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
+import { Background, BackgroundVariant, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Connection, type EdgeChangeset, type Node, type NodeChangeset } from '@xyflow/react'
+import { Clapperboard, FileText, Frame, ListTree, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listSavedScenes } from './library'
 import { shrink } from '../chat/images'
@@ -12,9 +12,11 @@ import { getBoard } from './api'
 import { BlockView, type BlockNode } from './blocks'
 import { addBlocks, freeSpot, removeBlocks, useBoard } from './store'
 import { newId, SIZE, type Block, type BlockType, type BoardDoc } from './types'
+import { EDGE_LABELS, frameAround, nextInDirection, readingOrder, findBlocks, blockTitle } from './navigate'
 import { useAutosave } from './useAutosave'
 import { useBoardChat } from './useBoardChat'
 import { CommandBar } from './CommandBar'
+import { SelectionAsk } from '../ui/SelectionAsk'
 
 const nodeTypes = { block: BlockView }
 
@@ -47,6 +49,10 @@ function Board({ id }: { id: string }) {
   const [picker, setPicker] = useState<'scene' | 'material' | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [asking, setAsking] = useState(false)
+  const [outline, setOutline] = useState(false)
+  const [edgeEdit, setEdgeEdit] = useState<string | null>(null)
+  const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+  const [quote, setQuote] = useState<{ text: string; block: string | null } | null>(null)
   useAutosave()
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
   const glideTo = useCallback((blockId: string) => {
@@ -90,11 +96,36 @@ function Board({ id }: { id: string }) {
     useBoard.getState().commit(out)
   }, [])
 
+  /** Select one block and bring it to the middle of the screen. */
+  const jumpTo = useCallback((blockId: string) => {
+    const next = nodesRef.current.map((n) => ({ ...n, selected: n.id === blockId }))
+    nodesRef.current = next
+    setNodes(next)
+    glideTo(blockId)
+  }, [glideTo])
+
   // keys: undo, redo and duplicate; text editors keep their own
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (editingText(e.target)) return
       if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !e.ctrlKey && !e.metaKey)) { e.preventDefault(); setAsking(true); return }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.startsWith('Arrow')) {
+        const current = nodesRef.current.find((n) => n.selected)?.id ?? null
+        const dir = e.key.slice(5).toLowerCase() as 'up' | 'down' | 'left' | 'right'
+        const next = nextInDirection(useBoard.getState().doc, current, dir, flow.screenToFlowPosition({ x: innerWidth / 2, y: innerHeight / 2 }))
+        if (next) { e.preventDefault(); jumpTo(next) }
+        return
+      }
+      if (e.key === 'Enter' && !e.ctrlKey) {
+        const id = nodesRef.current.find((n) => n.selected)?.id
+        const b = id && useBoard.getState().doc.blocks.find((x) => x.id === id)
+        if (b && b.type === 'scene') { e.preventDefault(); setFocus(b.id) }
+        else if (b) {
+          const editor = document.querySelector<HTMLElement>(`[data-block="${b.id}"] .ProseMirror, [data-block="${b.id}"] button, [data-block="${b.id}"] input`)
+          if (editor) { e.preventDefault(); editor.focus() }
+        }
+        return
+      }
       if (e.shiftKey && e.code === 'Digit1') { e.preventDefault(); void flow.fitView({ padding: '8%', duration: 300 }); return }
       if (!(e.ctrlKey || e.metaKey)) return
       const k = e.key.toLowerCase()
@@ -110,7 +141,31 @@ function Board({ id }: { id: string }) {
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [undo, redo, flow])
+  }, [undo, redo, flow, jumpTo])
+
+  const addFrame = () => {
+    const s = useBoard.getState()
+    const chosen = nodesRef.current.filter((n) => n.selected).map((n) => n.id)
+    const frame = frameAround(s.doc, chosen, 'New frame')
+    if (frame) { s.commit({ ...s.doc, blocks: [frame, ...s.doc.blocks] }); return }
+    place('frame', { title: 'New frame' }, { w: 640, h: 420 })
+  }
+
+  const onConnect = useCallback((c: Connection) => {
+    if (!c.source || !c.target || c.source === c.target) return
+    const s = useBoard.getState()
+    if (s.doc.edges.some((e) => e.source === c.source && e.target === c.target)) return
+    const id = newId('e')
+    s.commit({ ...s.doc, edges: [...s.doc.edges, { id, source: c.source, target: c.target, label: 'related', by: 'user' }] })
+    setEdgeEdit(id) // pick what the link means right away
+  }, [])
+
+  const onEdgesChange = useCallback((changes: EdgeChangeset) => {
+    const removed = new Set(changes.toArray().filter((c) => c.type === 'remove').map((c) => c.id))
+    if (!removed.size) return
+    const s = useBoard.getState()
+    s.commit({ ...s.doc, edges: s.doc.edges.filter((e) => !removed.has(e.id)) })
+  }, [])
 
   /** Put a new block in a free spot near the middle of the screen and select it. */
   const place = (type: BlockType, data: Record<string, unknown>, size = SIZE[type]) => {
@@ -133,13 +188,17 @@ function Board({ id }: { id: string }) {
         edges={doc.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.label, className: 'board-edge', labelBgPadding: [6, 3] as [number, number], labelBgBorderRadius: 6 }))}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onEdgeDoubleClick={(_, edge) => setEdgeEdit(edge.id)}
         defaultViewport={doc.view}
         onMoveEnd={(_, v) => quiet({ ...useBoard.getState().doc, view: { x: Math.round(v.x), y: Math.round(v.y), zoom: Number(v.zoom.toFixed(3)) } })}
         minZoom={0.1}
         maxZoom={2}
         deleteKeyCode={['Delete', 'Backspace']}
-        selectionOnDrag
-        panOnDrag={[1, 2]}
+        selectionOnDrag={!coarse}
+        panOnDrag={coarse ? true : [1, 2]}
+        zoomOnPinch
         panActivationKeyCode="Space"
         zoomActivationKeyCode={null}
         proOptions={{ hideAttribution: false }}
@@ -150,6 +209,7 @@ function Board({ id }: { id: string }) {
             onChange={(e) => useBoard.setState((s) => ({ info: s.info && { ...s.info, title: e.target.value }, dirty: true }))} />
           <span className="board-status muted" role="status">{error ?? (useBoard.getState().dirty ? 'Saving…' : 'Saved')}</span>
           <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length || chat.busy} onClick={undo}><Undo2 size={16} aria-hidden="true" /></button>
+          <button type="button" className="icon-btn" aria-label="Outline" aria-pressed={outline} title="Outline: every block in reading order" onClick={() => setOutline((v) => !v)}><ListTree size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => void flow.fitView({ padding: '8%', duration: 300 })}><Maximize size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><Redo2 size={16} aria-hidden="true" /></button>
         </Panel>
@@ -165,6 +225,7 @@ function Board({ id }: { id: string }) {
           <button type="button" className="chip-btn" onClick={() => fileInput.current?.click()}><ImageIcon size={14} aria-hidden="true" /> Picture</button>
           <button type="button" className="chip-btn" onClick={() => setPicker('scene')}><Clapperboard size={14} aria-hidden="true" /> Scene</button>
           <button type="button" className="chip-btn" onClick={() => setPicker('material')}><FileText size={14} aria-hidden="true" /> Material</button>
+          <button type="button" className="chip-btn" onClick={addFrame} title="Frame around the selected blocks"><Frame size={14} aria-hidden="true" /> Frame</button>
           <input ref={fileInput} type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="Add a picture"
             onChange={(e) => {
               const f = e.target.files?.[0]
@@ -178,16 +239,60 @@ function Board({ id }: { id: string }) {
         <CommandBar
           busy={chat.busy}
           selected={nodes.filter((n) => n.selected).length}
-          onClose={() => setAsking(false)}
+          onClose={() => { setAsking(false); setQuote(null) }}
+          quote={quote?.text ?? null}
+          onCommand={(cmd, arg) => {
+            if (cmd === 'note') place('note', { text: arg })
+            else if (cmd === 'frame') addFrame()
+            else if (cmd === 'scene') setPicker('scene')
+            else if (cmd === 'material') setPicker('material')
+            else if (cmd === 'picture') fileInput.current?.click()
+            setAsking(false)
+          }}
+          findBlocks={(text) => findBlocks(useBoard.getState().doc, text)}
+          onJump={(id) => { setAsking(false); jumpTo(id) }}
+          onDropQuote={() => setQuote(null)}
           onAsk={async (q) => {
             const chosen = nodesRef.current.filter((n) => n.selected).map((n) => n.id)
+            if (quote?.block && !chosen.includes(quote.block)) chosen.push(quote.block) // the quoted block is what it is about
             const centre = flow.screenToFlowPosition({ x: innerWidth / 2, y: innerHeight / 2 })
             const ok = await chat.ask(q, chosen, centre)
-            if (ok) setAsking(false)
+            if (ok) { setAsking(false); setQuote(null) }
             return ok
           }}
         />
       )}
+      {outline && (
+        <nav className="board-outline" aria-label="Outline">
+          <header><h2>Outline</h2><button type="button" className="icon-btn" aria-label="Close outline" onClick={() => setOutline(false)}><X size={16} aria-hidden="true" /></button></header>
+          <ol>
+            {readingOrder(doc).map(({ block, depth }) => (
+              <li key={block.id} style={{ paddingLeft: depth * 14 }}>
+                <button type="button" onClick={() => jumpTo(block.id)}>
+                  <span className="outline-kind">{block.type === 'note' && block.data.role === 'answer' ? 'Answer' : block.type}</span> {blockTitle(block)}
+                </button>
+              </li>
+            ))}
+            {doc.blocks.length === 0 && <li className="muted">The board is empty.</li>}
+          </ol>
+        </nav>
+      )}
+      {edgeEdit && (() => {
+        const edge = doc.edges.find((e) => e.id === edgeEdit)
+        if (!edge) return null
+        return (
+          <div className="board-picker edge-editor" role="dialog" aria-label="What this connector means">
+            <header><h2>What this connector means</h2><button type="button" className="icon-btn" aria-label="Close" onClick={() => setEdgeEdit(null)}><X size={16} aria-hidden="true" /></button></header>
+            <ul>
+              {EDGE_LABELS.map((l) => (
+                <li key={l}><button type="button" aria-pressed={edge.label === l} onClick={() => { const s = useBoard.getState(); s.commit({ ...s.doc, edges: s.doc.edges.map((e) => (e.id === edge.id ? { ...e, label: l } : e)) }); setEdgeEdit(null) }}>{l}</button></li>
+              ))}
+              <li><button type="button" className="danger" onClick={() => { const s = useBoard.getState(); s.commit({ ...s.doc, edges: s.doc.edges.filter((e) => e.id !== edge.id) }); setEdgeEdit(null) }}>Remove connector</button></li>
+            </ul>
+          </div>
+        )
+      })()}
+      <SelectionAsk onAsk={(text, host) => { setQuote({ text, block: host.dataset.block ?? null }); setAsking(true) }} />
       {chat.busy && <p className="board-turn-status" role="status">{chat.status ?? 'The tutor is answering…'}</p>}
       {picker === 'scene' && <ScenePicker onClose={() => setPicker(null)} onPick={(scene) => { setPicker(null); place('scene', { scene }) }} />}
       {picker === 'material' && <MaterialPicker onClose={() => setPicker(null)} onPick={(d) => { setPicker(null); place('material', { document_id: d.id, title: d.title }) }} />}

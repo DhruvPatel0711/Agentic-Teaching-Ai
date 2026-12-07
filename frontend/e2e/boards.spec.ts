@@ -145,3 +145,110 @@ test('asking on a board: the answer streams into a note, a quiz lands beside it,
   expect(await violations(page), 'board after a turn').toEqual([])
   await page.request.delete(`/api/boards/${boardUrl.split('/board/')[1]}`)
 })
+
+test('select text in an answer, one click puts it in the prompt, and it is sent as a quote with your words', async ({ page }) => {
+  test.skip(!(await backendUp(page)), 'needs the backend')
+  const sent: string[] = []
+  await page.routeWebSocket('**/ws', (ws) => {
+    ws.onMessage((raw) => {
+      const msg = JSON.parse(String(raw))
+      sent.push(msg.content)
+      const send = (e: object) => ws.send(JSON.stringify(e))
+      send({ type: 'token', text: sent.length === 1 ? 'Chlorophyll absorbs red and blue light and reflects green.' : 'Because green is reflected.' })
+      send({ type: 'message_done', message_id: `m${sent.length}`, provider: 'test', model: 'test', fallback_used: false })
+    })
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/boards')
+  await page.getByRole('button', { name: 'New board' }).click()
+  await expect(page.getByLabel('Board title')).toBeVisible()
+  const boardId = page.url().split('/board/')[1]
+  await page.keyboard.press('/')
+  await page.getByRole('textbox', { name: 'Ask the tutor' }).fill('Why are leaves green?')
+  await page.keyboard.press('Enter')
+  const answer = page.getByRole('group', { name: /^Note: Chlorophyll/ })
+  await expect(answer).toContainText('reflects green')
+
+  // select a phrase in the answer: the button appears; one click and it is a quote in the prompt
+  const para = answer.locator('.note-markdown p').first()
+  await para.evaluate((el) => {
+    const text = el.firstChild as Text
+    const start = text.data.indexOf('reflects green')
+    const r = document.createRange()
+    r.setStart(text, start)
+    r.setEnd(text, start + 'reflects green'.length)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(r)
+    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+  })
+  await page.getByRole('button', { name: 'Ask about this' }).click()
+  await expect(page.locator('.quote-chip')).toContainText('reflects green')
+  await page.getByRole('textbox', { name: 'Ask the tutor' }).fill('so why do we see green?')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('group', { name: /^Note: Because green/ })).toBeVisible()
+  expect(sent[1]).toBe('> reflects green\n\nso why do we see green?')
+
+  // slash command adds a note; /find jumps; the outline lists every block
+  await page.keyboard.press('/')
+  await page.getByRole('textbox', { name: 'Ask the tutor' }).fill('/note Remember: chlorophyll')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('group', { name: /^Note: Remember: chlorophyll/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Outline' }).click()
+  const outline = page.getByRole('navigation', { name: 'Outline' })
+  await expect(outline.getByRole('button')).toHaveCount(6) // two questions, two answers, the note, the close button
+  await outline.getByRole('button', { name: /Remember: chlorophyll/ }).click()
+  await page.getByRole('button', { name: 'Close outline' }).click()
+
+  // arrow keys move the selection between blocks
+  await page.locator('.react-flow__pane').click({ position: { x: 5, y: 300 } })
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.board-block.is-selected')).toHaveCount(1)
+
+  // draw a connector from the first answer to the note, then name it
+  const from = answer.locator('.react-flow__handle-right')
+  const to = page.getByRole('group', { name: /^Note: Remember: chlorophyll/ }).locator('.react-flow__handle-left')
+  await page.getByRole('button', { name: 'Show everything' }).click()
+  await page.waitForTimeout(400)
+  await answer.hover()
+  await from.hover()
+  await page.mouse.down()
+  const target = await to.boundingBox()
+  await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2, { steps: 10 })
+  await page.mouse.up()
+  const editor = page.getByRole('dialog', { name: 'What this connector means' })
+  await expect(editor).toBeVisible()
+  await editor.getByRole('button', { name: 'example of' }).click()
+  await expect(page.locator('.react-flow__edge-text', { hasText: 'example of' })).toBeVisible()
+
+  expect(await violations(page), 'board with outline tools').toEqual([])
+  await page.request.delete(`/api/boards/${boardId}`)
+})
+
+test('in chat too: select part of an answer and it lands in the message box as a quote', async ({ page }) => {
+  await page.routeWebSocket('**/ws', (ws) => {
+    ws.onMessage(() => {
+      ws.send(JSON.stringify({ type: 'conversation', id: '00000000-0000-0000-0000-000000000001' }))
+      ws.send(JSON.stringify({ type: 'token', text: 'Latency is the delay before data arrives.' }))
+      ws.send(JSON.stringify({ type: 'message_done', message_id: 'm1', provider: 'test', model: 'test', fallback_used: false }))
+    })
+  })
+  await page.goto('/')
+  await page.getByLabel('Message').fill('What is latency?')
+  await page.keyboard.press('Enter')
+  const answer = page.locator('article.msg.assistant [data-askable] p').first()
+  await expect(answer).toContainText('delay before data')
+  await answer.evaluate((el) => {
+    const text = el.firstChild as Text
+    const start = text.data.indexOf('delay')
+    const r = document.createRange()
+    r.setStart(text, start)
+    r.setEnd(text, start + 'delay before data'.length)
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(r)
+    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+  })
+  await page.getByRole('button', { name: 'Ask about this' }).click()
+  await expect(page.getByLabel('Message')).toHaveValue(/^> delay before data\n\n/)
+  await expect(page.getByLabel('Message')).toBeFocused()
+})
