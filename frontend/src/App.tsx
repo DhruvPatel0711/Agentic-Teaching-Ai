@@ -4,6 +4,7 @@ import { Activity } from './chat/Activity'
 import { Cards } from './chat/Cards'
 import { Composer } from './chat/Composer'
 import { MAX_PICTURES, shrink, type Attached } from './chat/images'
+import { isPicture, useImports } from './chat/imports'
 import { Markdown } from './chat/Markdown'
 import { MessageActions } from './chat/MessageActions'
 import { saveLesson, type ChatMessage, type Source } from './chat/socket'
@@ -36,6 +37,7 @@ export default function App() {
   const [showMaterials, setShowMaterials] = useState(false)
   const [materialCount, setMaterialCount] = useState(0)
   const bottom = useRef<HTMLDivElement>(null)
+  const imports = useImports(chat.ensureConversation)
 
   useEffect(() => {
     // the home screen starts at the top; a conversation follows the newest message
@@ -136,11 +138,19 @@ export default function App() {
 
         <Composer value={draft} onChange={setDraft} onSend={submit} busy={chat.streaming} pictures={pictures} pictureError={pictureError}
           onRemovePicture={(i) => setPictures((p) => p.filter((_, j) => j !== i))}
-          onPictures={(files) => {
+          imports={imports.items} onDismissImport={imports.dismiss}
+          onFiles={(files) => {
             setPictureError(null)
-            void Promise.all(files.slice(0, MAX_PICTURES - pictures.length).map(shrink))
-              .then((added) => setPictures((p) => [...p, ...added].slice(0, MAX_PICTURES)))
-              .catch((e) => setPictureError(e instanceof Error ? e.message : String(e)))
+            // pictures go to the model with the message (up to three); everything else is read into this chat's materials
+            const pics = files.filter(isPicture)
+            const room = MAX_PICTURES - pictures.length
+            const rest = [...files.filter((f) => !isPicture(f)), ...pics.slice(Math.max(room, 0))]
+            if (pics.length && room > 0) {
+              void Promise.all(pics.slice(0, room).map(shrink))
+                .then((added) => setPictures((p) => [...p, ...added].slice(0, MAX_PICTURES)))
+                .catch((e) => setPictureError(e instanceof Error ? e.message : String(e)))
+            }
+            if (rest.length) void imports.add(rest).catch((e) => setPictureError(e instanceof Error ? e.message : String(e)))
           }} />
       </main>
       {showMaterials && <Materials conversationId={chat.activeId} ensure={chat.ensureConversation} onClose={() => setShowMaterials(false)} onCount={setMaterialCount} />}

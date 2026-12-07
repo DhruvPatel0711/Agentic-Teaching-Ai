@@ -3,6 +3,7 @@ import type { SimulationRunner } from '../engine/simulation/runner'
 import type { Scene } from '../engine/schema/types.generated'
 import { formatValue } from '../engine/format/format'
 import { useRunnerState, useVariable } from './hooks'
+import { Slider } from '../ui/Slider'
 
 type Control = NonNullable<NonNullable<Scene['overlays']>['controls']>[number]
 
@@ -44,9 +45,8 @@ export function Controls({ controls, scene, runner }: { controls: Control[]; sce
             Replay
             <span className="control-value">{state.seconds.toFixed(1)} s</span>
           </label>
-          <input
+          <Slider
             id="replay"
-            type="range"
             min={0}
             max={state.reached}
             step={1}
@@ -111,9 +111,8 @@ function ValueControl({ control, runner }: { control: Control; runner: Simulatio
         </span>
       </label>
       {control.kind === 'slider' && (
-        <input
+        <Slider
           id={control.id}
-          type="range"
           min={def.constraints?.min}
           max={def.constraints?.max}
           step={def.constraints?.step ?? 'any'}

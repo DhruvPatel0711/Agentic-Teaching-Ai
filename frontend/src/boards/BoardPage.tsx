@@ -1,9 +1,10 @@
 import '@xyflow/react/dist/style.css'
 import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Connection, type EdgeChangeset, type Node, type NodeChangeset } from '@xyflow/react'
-import { Clapperboard, MessageSquare, Download, FileText, Frame, History, ListTree, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Redo2, StickyNote, Undo2, X } from 'lucide-react'
+import { Clapperboard, MessageSquare, Download, Frame, Upload, History, ListTree, Maximize, Sparkles, LayoutGrid, Redo2, StickyNote, Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listSavedScenes } from './library'
 import { shrink } from '../chat/images'
+import { isPicture, useImports } from '../chat/imports'
 import { fetchDocuments, type DocumentInfo } from '../chat/socket'
 import type { Scene } from '../engine/schema/types.generated'
 import { LAB_SCENES } from '../lab/scenes'
@@ -65,6 +66,12 @@ function Board({ id }: { id: string }) {
     }, 40)
   }, [flow, reduce])
   const chat = useBoardChat(glideTo)
+  const placeRef = useRef<(type: BlockType, data: Record<string, unknown>) => void>(() => {})
+  const conversation = useBoard((st) => st.info?.conversation_id ?? null)
+  const imports = useImports(
+    useCallback(async () => { if (!conversation) throw new Error('The board is still opening.'); return conversation }, [conversation]),
+    useCallback((d: DocumentInfo) => placeRef.current('material', { document_id: d.id, title: d.title }), []),
+  )
 
   useEffect(() => {
     getBoard(id).then((info) => {
@@ -206,12 +213,23 @@ function Board({ id }: { id: string }) {
     s.commit(addBlocks(s.doc, [block]))
     window.setTimeout(() => flow.setCenter(block.x + block.w / 2, block.y + block.h / 2, { zoom: Math.max(flow.getZoom(), 0.7), duration: 300 }), 30)
   }
+  useEffect(() => { placeRef.current = place })
+
+  // pictures land as picture blocks; every other file is read into this board's chat and lands as a material
+  const importFiles = (files: File[]) => {
+    for (const f of files.filter(isPicture)) void shrink(f).then((p) => place('image', { src: p.url, title: f.name }))
+    const rest = files.filter((f) => !isPicture(f))
+    if (rest.length) void imports.add(rest)
+  }
 
   if (!info) return <main className="board-page"><p className="muted board-loading">{error ?? 'Opening the board…'}</p></main>
   const focused = focus ? doc.blocks.find((b) => b.id === focus) : null
 
   return (
-    <main className="board-page" aria-label={`Board: ${info.title}`}>
+    <main className="board-page" aria-label={`Board: ${info.title}`}
+      onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+      onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); importFiles([...e.dataTransfer.files]) } }}>
+      <h1 className="sr-only">{info.title}</h1>
       <ReactFlow
         nodes={nodes}
         edges={doc.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.label, className: 'board-edge', labelBgPadding: [6, 3] as [number, number], labelBgBorderRadius: 6 }))}
@@ -238,6 +256,10 @@ function Board({ id }: { id: string }) {
         <Panel position="top-left" className="board-bar">
           <input className="board-title" aria-label="Board title" value={info.title} maxLength={200}
             onChange={(e) => useBoard.setState((s) => ({ info: s.info && { ...s.info, title: e.target.value }, dirty: true }))} />
+          <div className="view-switch" role="group" aria-label="View">
+            <a href={`#/c/${info.conversation_id}`} aria-pressed="false" role="button"><MessageSquare size={14} aria-hidden="true" /> Chat</a>
+            <button type="button" aria-pressed="true"><LayoutGrid size={14} aria-hidden="true" /> Board</button>
+          </div>
           <span className="board-status muted" role="status">{error ?? (useBoard.getState().dirty ? 'Saving…' : 'Saved')}</span>
           <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length || chat.busy} onClick={undo}><Undo2 size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="History" aria-pressed={history} title="Restore points" onClick={() => setHistory((v) => !v)}><History size={16} aria-hidden="true" /></button>
@@ -246,26 +268,32 @@ function Board({ id }: { id: string }) {
           <button type="button" className="icon-btn" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => void flow.fitView({ padding: '8%', duration: 300 })}><Maximize size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><Redo2 size={16} aria-hidden="true" /></button>
         </Panel>
-        <Panel position="top-right" className="board-places">
-          <div className="view-switch" role="group" aria-label="View">
-            <a href={`#/c/${info.conversation_id}`} aria-pressed="false" role="button"><MessageSquare size={14} aria-hidden="true" /> Chat</a>
-            <button type="button" aria-pressed="true"><LayoutGrid size={14} aria-hidden="true" /> Board</button>
-          </div>
-        </Panel>
         <Panel position="bottom-center" className="board-add" aria-label="Add to the board">
           <button type="button" className="chip-btn ask" onClick={() => setAsking(true)} title="Ask the tutor (/ or Ctrl+K)"><Sparkles size={14} aria-hidden="true" /> Ask</button>
           <button type="button" className="chip-btn" onClick={() => place('note', { text: '' })}><StickyNote size={14} aria-hidden="true" /> Note</button>
-          <button type="button" className="chip-btn" onClick={() => fileInput.current?.click()}><ImageIcon size={14} aria-hidden="true" /> Picture</button>
+          <button type="button" className="chip-btn" onClick={() => fileInput.current?.click()} title="Pictures, documents, slides, spreadsheets, audio, video (or drop them on the board)"><Upload size={14} aria-hidden="true" /> Import</button>
           <button type="button" className="chip-btn" onClick={() => setPicker('scene')}><Clapperboard size={14} aria-hidden="true" /> Scene</button>
-          <button type="button" className="chip-btn" onClick={() => setPicker('material')}><FileText size={14} aria-hidden="true" /> Material</button>
           <button type="button" className="chip-btn" onClick={addFrame} title="Frame around the selected blocks"><Frame size={14} aria-hidden="true" /> Frame</button>
-          <input ref={fileInput} type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="Add a picture"
+          <input ref={fileInput} type="file" hidden multiple aria-label="Import files"
             onChange={(e) => {
-              const f = e.target.files?.[0]
+              const files = [...(e.target.files ?? [])]
               e.target.value = ''
-              if (f) void shrink(f).then((p) => place('image', { src: p.url, title: f.name }))
+              importFiles(files)
             }} />
         </Panel>
+        {imports.items.length > 0 && (
+          <Panel position="bottom-left" className="board-imports">
+            <ul className="imports" aria-label="Files">
+              {imports.items.map((i) => (
+                <li key={i.key} className={`import ${i.state}`}>
+                  <span className="import-name">{i.name}</span>
+                  <span className="import-state" role={i.state === 'failed' ? 'alert' : 'status'}>{i.state === 'uploading' ? 'Uploading…' : i.state === 'reading' ? 'Reading…' : i.state === 'ready' ? 'Added' : `Could not read it. ${i.detail ?? ''}`}</span>
+                  {(i.state === 'ready' || i.state === 'failed') && <button type="button" className="icon-btn" aria-label={`Dismiss ${i.name}`} onClick={() => imports.dismiss(i.key)}><X size={12} aria-hidden="true" /></button>}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
       </ReactFlow>
 
       {asking && (

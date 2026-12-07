@@ -6,19 +6,25 @@ const pic = { mime: 'image/jpeg', data: 'AAAA', url: 'data:image/jpeg;base64,AAA
 
 test('attached pictures show as thumbnails, can be removed, and let an empty message be sent', () => {
   const remove = vi.fn()
-  render(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[pic]} onPictures={() => {}} onRemovePicture={remove} />)
+  render(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[pic]} onFiles={() => {}} onRemovePicture={remove} />)
   expect(screen.getByRole('img', { name: 'Attached picture 1' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
   fireEvent.click(screen.getByRole('button', { name: 'Remove picture 1' }))
   expect(remove).toHaveBeenCalledWith(0)
 })
 
-test('the picture button stops at three, and a pasted image is taken instead of text', () => {
+test('any pasted file is handed on, and files being read show their state and why one failed', () => {
   const add = vi.fn()
-  const { rerender } = render(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[]} onPictures={add} onRemovePicture={() => {}} />)
-  const file = new File(['x'], 'p.png', { type: 'image/png' })
+  const { rerender } = render(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[]} onFiles={add} onRemovePicture={() => {}} />)
+  const file = new File(['x'], 'notes.pdf', { type: 'application/pdf' })
   fireEvent.paste(screen.getByLabelText('Message'), { clipboardData: { files: [file] } })
   expect(add).toHaveBeenCalledWith([file])
-  rerender(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[pic, pic, pic]} onPictures={add} onRemovePicture={() => {}} />)
-  expect(screen.getByRole('button', { name: 'Attach a picture' })).toBeDisabled()
+  const dismiss = vi.fn()
+  rerender(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[]} onFiles={add} onRemovePicture={() => {}} onDismissImport={dismiss}
+    imports={[{ key: 'a', name: 'talk.mp3', state: 'reading' }, { key: 'b', name: 'quiet.wav', state: 'failed', detail: 'No speech found in this file.' }]} />)
+  expect(screen.getByRole('status')).toHaveTextContent('Reading')
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not read it. No speech found in this file.')
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss quiet.wav' }))
+  expect(dismiss).toHaveBeenCalledWith('b')
+  expect(screen.getByRole('button', { name: 'Attach files' })).toBeEnabled()
 })

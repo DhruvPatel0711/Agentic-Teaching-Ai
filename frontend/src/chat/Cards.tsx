@@ -1,6 +1,6 @@
 import katex from 'katex'
 import { Check, Download, FileText, HelpCircle, Lightbulb, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { compileCurve, sampleCurve } from '../engine/math/curve'
 import { Markdown } from './Markdown'
 import { checkAnswer, downloadDocument, gradeSet, gradeShort, recordAnswer, type Card, type Grade, type Problem, type QuizItem } from './socket'
@@ -36,9 +36,16 @@ function QuizSetCard({ card, onChange, onAsk, conversationId, busy }: { card: Qu
   const [grading, setGrading] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const qs = card.questions
-  const set = (i: number, patch: Partial<QuizItem>) => onChange({ ...card, questions: qs.map((q, j) => (j === i ? { ...q, ...patch } : q)) })
+  // answers can come faster than the card re-renders: build each change on the newest card
+  const latest = useRef(card)
+  useEffect(() => { latest.current = card }, [card])
+  const set = (i: number, patch: Partial<QuizItem>) => {
+    const c = latest.current
+    latest.current = { ...c, questions: c.questions.map((q, j) => (j === i ? { ...q, ...patch } : q)) }
+    onChange(latest.current)
+  }
   const pick = (i: number, k: number) => {
-    if (qs[i].picked !== undefined) return
+    if (latest.current.questions[i].picked !== undefined) return
     set(i, { picked: k })
     void recordAnswer(card.topic, k === qs[i].correct_index ? 'correct' : 'incorrect', conversationId)
   }
@@ -52,7 +59,9 @@ function QuizSetCard({ card, onChange, onAsk, conversationId, busy }: { card: Qu
     try {
       const grades = shorts.length ? await gradeSet(card.topic, shorts.map(([q]) => ({ question: q.question, key_points: q.key_points, answer: q.text ?? '' })), conversationId) : []
       const byIndex = new Map(shorts.map(([, i], k) => [i, grades[k]]))
-      onChange({ ...card, submitted: true, questions: qs.map((q, i) => (byIndex.has(i) ? { ...q, grade: byIndex.get(i) } : q)) })
+      const c = latest.current
+      latest.current = { ...c, submitted: true, questions: c.questions.map((q, i) => (byIndex.has(i) ? { ...q, grade: byIndex.get(i) } : q)) }
+      onChange(latest.current)
     } catch (e) {
       setFailed(friendly(e instanceof Error ? e.message : String(e)))
     } finally {

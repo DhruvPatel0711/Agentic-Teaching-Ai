@@ -16,6 +16,31 @@ SUPPORTED = {
     ".md": "text",
     ".html": "html",
     ".htm": "html",
+    ".xlsx": "sheet",
+    ".xls": "sheet",
+    ".csv": "sheet",
+    ".json": "text",
+    ".xml": "text",
+    ".epub": "epub",
+    ".rtf": "text",
+    **{
+        e: "media"
+        for e in (
+            ".mp3",
+            ".wav",
+            ".m4a",
+            ".ogg",
+            ".flac",
+            ".aac",
+            ".opus",
+            ".mp4",
+            ".mov",
+            ".mkv",
+            ".avi",
+            ".webm",
+        )
+    },  # noqa: E501
+    **{e: "image" for e in (".png", ".jpg", ".jpeg", ".webp", ".gif")},
 }
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
@@ -39,6 +64,10 @@ def kind_for(filename: str) -> str | None:
 
 
 def parse_file(path: Path, kind: str) -> list[Section]:
+    if kind == "media":
+        from app.rag.media import transcribe
+
+        return transcribe(path)
     if kind == "pdf":
         return _parse_pdf(path)
     if kind == "text":

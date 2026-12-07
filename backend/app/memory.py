@@ -28,6 +28,9 @@ VERDICT_SCORE = {"correct": 1.0, "partly_correct": 0.5, "incorrect": 0.0}
 SIGNAL_NUDGE = {"covered": 0.0, "struggled": -0.15, "mastered": 0.15}
 
 
+MAX_ABOUT = 6  # notes kept on how the learner learns; the oldest goes first
+
+
 class TopicNote(BaseModel):
     name: str = Field(max_length=80)
     signal: Literal["covered", "struggled", "mastered"]
@@ -43,6 +46,7 @@ class Reflection(BaseModel):
     misconceptions: list[MisconceptionNote] = Field(default_factory=list, max_length=4)
     interests: list[str] = Field(default_factory=list, max_length=4)
     level_note: str = Field(default="", max_length=200)
+    learner_note: str = Field(default="", max_length=200)
 
 
 def _now() -> str:
@@ -106,13 +110,26 @@ def apply_reflection(profile: LearnerProfile, r: Reflection) -> None:
     profile.interests = mine[-MAX_INTERESTS:]
     if r.level_note.strip() and not (profile.level_notes or "").strip():
         profile.level_notes = r.level_note.strip()  # never overwrite what the learner wrote
+    note = " ".join(r.learner_note.split())
+    if note:
+        notes = [n for n in (profile.about or "").split("\n") if n.strip() and n != note]
+        profile.about = "\n".join([*notes, note][-MAX_ABOUT:])
 
 
 async def get_profile(db: AsyncSession) -> LearnerProfile:
     profile = await db.get(LearnerProfile, 1)
     if profile is None:
         profile = LearnerProfile(
-            id=1, level_notes="", goals="", topics={}, misconceptions=[], interests=[]
+            id=1,
+            level_notes="",
+            goals="",
+            topics={},
+            misconceptions=[],
+            interests=[],
+            name="",
+            style="",
+            language="",
+            about="",
         )
         db.add(profile)
         await db.flush()
@@ -123,9 +140,24 @@ def _band(mastery: float) -> str:
     return "confident" if mastery >= 0.7 else "learning" if mastery >= 0.4 else "new or shaky"
 
 
+STYLES = {
+    "brief": "Keep answers short: the key idea first, a few sentences, no long lists.",
+    "balanced": "",
+    "thorough": "Give full explanations: build the idea step by step with an example.",
+}
+
+
 def summary(profile: LearnerProfile) -> str:
     """A short text for the Tutor's instructions; empty when nothing is known."""
     lines: list[str] = []
+    if (profile.name or "").strip():
+        lines.append(f"Call the learner: {profile.name.strip()}")
+    if STYLES.get(profile.style or ""):
+        lines.append(f"Answer style: {STYLES[profile.style]}")
+    if (profile.language or "").strip():
+        lines.append(f"Answer in: {profile.language.strip()}")
+    if (profile.about or "").strip():
+        lines.append("How they learn: " + " ".join(profile.about.split("\n")))
     if (profile.level_notes or "").strip():
         lines.append(f"Level: {profile.level_notes.strip()}")
     if (profile.goals or "").strip():

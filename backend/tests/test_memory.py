@@ -100,3 +100,14 @@ def test_the_summary_is_empty_until_something_is_known_and_then_short_and_plain(
     )
     assert len(text) < 600
     assert str(uuid.uuid4()) not in text  # internal ids never reach the prompt
+
+
+def test_notes_on_how_the_learner_learns_are_kept_short_and_reach_the_tutor():
+    p = _profile(name="Sam", style="brief", language="", about="")
+    for i in range(8):
+        apply_reflection(p, Reflection(learner_note=f"note {i}"))
+    apply_reflection(p, Reflection(learner_note="note 7"))  # the same note is not repeated
+    notes = p.about.split(chr(10))
+    assert notes == [f"note {i}" for i in range(2, 8)]  # the six newest
+    text = summary(p)
+    assert "Call the learner: Sam" in text and "Keep answers short" in text and "note 7" in text

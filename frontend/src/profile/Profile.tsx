@@ -1,99 +1,92 @@
+import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { band, forgetMisconception, forgetTopic, getProfile, saveProfile, setMastery, type Profile as Data } from './api'
+import { getProfile, saveProfile, type Profile as Data } from './api'
 
-/** Everything the Tutor remembers about you, in plain words, with the means to change or forget it. */
+const STYLES: { id: Data['style']; label: string; hint: string }[] = [
+  { id: 'brief', label: 'Brief', hint: 'The key idea in a few sentences' },
+  { id: 'balanced', label: 'Balanced', hint: 'An explanation and an example' },
+  { id: 'thorough', label: 'Thorough', hint: 'Step by step, nothing skipped' },
+]
+
+/** Personalization: a short form about you, and what the tutor has noticed about how you learn. */
 export function Profile() {
   const [p, setP] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [goals, setGoals] = useState('')
-  const [level, setLevel] = useState('')
-  const [interests, setInterests] = useState('')
+  const [form, setForm] = useState({ name: '', goals: '', level: '', interests: '', style: '' as Data['style'], language: '' })
   const [saved, setSaved] = useState(false)
 
   const load = (d: Data) => {
     setP(d)
-    setGoals(d.goals)
-    setLevel(d.level_notes)
-    setInterests(d.interests.join(', '))
+    setForm({ name: d.name, goals: d.goals, level: d.level_notes, interests: d.interests.join(', '), style: d.style || 'balanced', language: d.language })
   }
   useEffect(() => {
     getProfile().then(load).catch((e) => setError(String(e)))
   }, [])
-
-  const run = (work: Promise<Data>, keepForm = false) =>
-    work.then((d) => (keepForm ? setP(d) : load(d))).catch((e) => setError(String(e)))
+  const field = (k: keyof typeof form) => (e: { target: { value: string } }) => { setSaved(false); setForm((f) => ({ ...f, [k]: e.target.value })) }
 
   if (!p) return <main className="profile"><p className="muted">{error ?? 'Loading…'}</p></main>
-  const empty = p.topics.length === 0 && p.misconceptions.length === 0 && p.interests.length === 0
 
   return (
-    <main className="profile">
-      
-      <h1>What your tutor knows about you</h1>
-      <p className="hint">
-        This is kept on your own computer. The tutor reads it before every answer to pitch explanations at your level, and you can change or delete any of it.
-      </p>
+    <main className="profile personalization">
+      <h1>Personalization</h1>
+      <p className="hint">The tutor reads this before every answer. It stays on your computer.</p>
       {error && <p className="error" role="alert">{error}</p>}
-      {empty && <p className="hint">Nothing yet. Topics appear as you learn and answer quiz questions.</p>}
 
       <form
         className="profile-form"
         onSubmit={(e) => {
           e.preventDefault()
           setSaved(false)
-          run(saveProfile({ goals, level_notes: level, interests: interests.split(',').map((x) => x.trim()).filter(Boolean) })).then(() => setSaved(true))
+          saveProfile({ name: form.name, goals: form.goals, level_notes: form.level, language: form.language, style: form.style, interests: form.interests.split(',').map((x) => x.trim()).filter(Boolean) })
+            .then((d) => { load(d); setSaved(true) })
+            .catch((e) => setError(String(e)))
         }}
       >
+        <div className="form-row">
+          <div>
+            <label htmlFor="p-name">What should the tutor call you?</label>
+            <input id="p-name" value={form.name} maxLength={60} onChange={field('name')} placeholder="Your first name, or leave empty" />
+          </div>
+          <div>
+            <label htmlFor="p-lang">Answer in</label>
+            <input id="p-lang" value={form.language} maxLength={40} onChange={field('language')} placeholder="English" />
+          </div>
+        </div>
         <label htmlFor="p-goals">What I want to learn</label>
-        <textarea id="p-goals" rows={2} value={goals} maxLength={500} onChange={(e) => setGoals(e.target.value)} placeholder="For example: pass my data structures course" />
+        <textarea id="p-goals" rows={2} value={form.goals} maxLength={500} onChange={field('goals')} placeholder="For example: pass my data structures course" />
         <label htmlFor="p-level">My level</label>
-        <input id="p-level" value={level} maxLength={500} onChange={(e) => setLevel(e.target.value)} placeholder="For example: comfortable with algebra, new to programming" />
+        <input id="p-level" value={form.level} maxLength={500} onChange={field('level')} placeholder="For example: comfortable with algebra, new to programming" />
         <label htmlFor="p-interests">Things I like (used for examples)</label>
-        <input id="p-interests" value={interests} onChange={(e) => setInterests(e.target.value)} placeholder="chess, football, music" />
+        <input id="p-interests" value={form.interests} onChange={field('interests')} placeholder="chess, football, music" />
+        <fieldset className="style-pick">
+          <legend>How long should answers be?</legend>
+          {STYLES.map((s) => (
+            <label key={s.id} className={form.style === s.id ? 'on' : ''}>
+              <input type="radio" name="style" value={s.id} checked={form.style === s.id} onChange={field('style')} />
+              <span className="style-label">{s.label}</span>
+              <span className="hint">{s.hint}</span>
+            </label>
+          ))}
+        </fieldset>
         <div className="editor-actions">
           <button type="submit">Save</button>
-          {saved && <span className="ok-note" role="status">Saved. The tutor will use this from the next message.</span>}
+          {saved && <span className="ok-note" role="status">Saved. The tutor uses this from your next message.</span>}
         </div>
       </form>
 
-      <section aria-label="Topics">
-        <h2>Topics</h2>
-        {p.topics.length === 0 ? <p className="hint">No topics yet.</p> : (
-          <ul className="topics">
-            {p.topics.map((t) => (
-              <li key={t.name}>
-                <div className="topic-head">
-                  <strong>{t.name}</strong>
-                  <span className="hint">{band(t.mastery)} · seen {t.evidence}×</span>
-                  <button type="button" className="secondary" onClick={() => run(forgetTopic(t.name))} aria-label={`Forget ${t.name}`}>Forget</button>
-                </div>
-                <label className="mastery">
-                  <span className="sr-only">How well I know {t.name}</span>
-                  <input
-                    type="range" min={0} max={1} step={0.05} value={t.mastery}
-                    aria-valuetext={`${Math.round(t.mastery * 100)}%, ${band(t.mastery)}`}
-                    onChange={(e) => setP({ ...p, topics: p.topics.map((x) => (x.name === t.name ? { ...x, mastery: Number(e.target.value) } : x)) })}
-                    onPointerUp={(e) => run(setMastery(t.name, Number((e.target as HTMLInputElement).value)), true)}
-                    onKeyUp={(e) => run(setMastery(t.name, Number((e.target as HTMLInputElement).value)), true)}
-                  />
-                  <span>{Math.round(t.mastery * 100)}%</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-label="Misconceptions">
-        <h2>Ideas to watch for</h2>
-        {p.misconceptions.length === 0 ? <p className="hint">None noted.</p> : (
-          <ul className="topics">
-            {p.misconceptions.map((m) => (
-              <li key={m.id}>
-                <div className="topic-head">
-                  <span>{m.text} <span className="hint">({m.topic})</span></span>
-                  <button type="button" className="secondary" onClick={() => run(forgetMisconception(m.id))} aria-label={`Forget: ${m.text}`}>Forget</button>
-                </div>
+      <section aria-label="What the tutor has noticed" className="gist">
+        <h2>What the tutor has noticed about you</h2>
+        {p.about.length === 0 ? (
+          <p className="hint">Nothing yet. After a few chats the tutor notes how you like to learn, for example that you prefer a worked example first.</p>
+        ) : (
+          <ul>
+            {p.about.map((n) => (
+              <li key={n}>
+                <span>{n}</span>
+                <button type="button" className="icon-btn" aria-label={`Forget: ${n}`} title="Forget this"
+                  onClick={() => saveProfile({ about: p.about.filter((x) => x !== n) }).then(setP).catch((e) => setError(String(e)))}>
+                  <X size={14} aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>

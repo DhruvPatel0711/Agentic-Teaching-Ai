@@ -1,6 +1,7 @@
-import { ArrowUp, ImagePlus, X } from 'lucide-react'
+import { AlertCircle, ArrowUp, Check, Paperclip, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { MAX_PICTURES, type Attached } from './images'
+import { type Attached } from './images'
+import type { Import } from './imports'
 import { MicButton } from './MicButton'
 
 /** The message box: grows with what you type, Enter sends, "/" jumps to it from anywhere. */
@@ -10,18 +11,22 @@ export function Composer({
   onSend,
   busy,
   pictures,
-  onPictures,
+  onFiles,
   onRemovePicture,
   pictureError,
+  imports = [],
+  onDismissImport,
 }: {
   value: string
   onChange: (v: string) => void
   onSend: () => void
   busy: boolean
   pictures: Attached[]
-  onPictures: (files: File[]) => void
+  onFiles: (files: File[]) => void
   onRemovePicture: (index: number) => void
   pictureError?: string | null
+  imports?: Import[]
+  onDismissImport?: (key: string) => void
 }) {
   const picker = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
@@ -50,10 +55,10 @@ export function Composer({
       className="composer-wrap"
       onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
       onDrop={(e) => {
-        const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'))
+        const files = [...e.dataTransfer.files]
         if (files.length) {
           e.preventDefault()
-          onPictures(files)
+          onFiles(files)
         }
       }}
     >
@@ -67,6 +72,22 @@ export function Composer({
         ))}
       </ul>
     )}
+    {imports.length > 0 && (
+      <ul className="imports" aria-label="Files">
+        {imports.map((i) => (
+          <li key={i.key} className={`import ${i.state}`}>
+            {i.state === 'failed' ? <AlertCircle size={14} aria-hidden="true" /> : i.state === 'ready' ? <Check size={14} aria-hidden="true" /> : <span className="spinner" aria-hidden="true" />}
+            <span className="import-name">{i.name}</span>
+            <span className="import-state" role={i.state === 'failed' ? 'alert' : 'status'}>
+              {i.state === 'uploading' ? 'Uploading…' : i.state === 'reading' ? 'Reading…' : i.state === 'ready' ? `Ready · ${i.detail}` : `Could not read it. ${i.detail ?? ''}`}
+            </span>
+            {i.state !== 'uploading' && i.state !== 'reading' && onDismissImport && (
+              <button type="button" className="icon-btn" aria-label={`Dismiss ${i.name}`} onClick={() => onDismissImport(i.key)}><X size={12} aria-hidden="true" /></button>
+            )}
+          </li>
+        ))}
+      </ul>
+    )}
     {pictureError && <p className="hint warn" role="alert">{pictureError}</p>}
     <form
       className="composer"
@@ -75,16 +96,16 @@ export function Composer({
         onSend()
       }}
     >
-      <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden aria-label="Attach pictures"
-        onChange={(e) => { onPictures([...(e.target.files ?? [])]); e.target.value = '' }} />
-      <button type="button" className="attach" aria-label="Attach a picture" title="Attach a picture (or paste or drop one)" disabled={busy || pictures.length >= MAX_PICTURES} onClick={() => picker.current?.click()}>
-        <ImagePlus size={18} aria-hidden="true" />
+      <input ref={picker} type="file" multiple hidden aria-label="Attach files"
+        onChange={(e) => { onFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
+      <button type="button" className="attach" aria-label="Attach files" title="Attach anything: pictures, documents, slides, spreadsheets, audio, video (or paste or drop them)" disabled={busy} onClick={() => picker.current?.click()}>
+        <Paperclip size={18} aria-hidden="true" />
       </button>
       <textarea
         ref={box}
         onPaste={(e) => {
-          const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
-          if (files.length) { e.preventDefault(); onPictures(files) }
+          const files = [...e.clipboardData.files]
+          if (files.length) { e.preventDefault(); onFiles(files) }
         }}
         value={value}
         onChange={(e) => onChange(e.target.value)}

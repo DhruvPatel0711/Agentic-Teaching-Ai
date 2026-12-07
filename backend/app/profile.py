@@ -1,6 +1,7 @@
 """The learner profile: read it, edit it, forget parts of it (everything the Tutor remembers)."""
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel, Field
@@ -31,12 +32,22 @@ class ProfileOut(BaseModel):
     topics: list[TopicOut]
     misconceptions: list[MisconceptionOut]
     interests: list[str]
+    name: str
+    style: str
+    language: str
+    about: list[str]  # the tutor's notes on how the learner learns
 
 
 class ProfileIn(BaseModel):
     level_notes: str | None = Field(default=None, max_length=500)
     goals: str | None = Field(default=None, max_length=500)
     interests: list[str] | None = Field(default=None, max_length=memory.MAX_INTERESTS)
+    name: str | None = Field(default=None, max_length=60)
+    style: Literal["", "brief", "balanced", "thorough"] | None = None
+    language: str | None = Field(default=None, max_length=40)
+    about: list[str] | None = Field(
+        default=None, max_length=memory.MAX_ABOUT
+    )  # edit or clear notes
 
 
 class TopicIn(BaseModel):
@@ -61,6 +72,10 @@ def _out(p) -> ProfileOut:
         topics=topics,
         misconceptions=[MisconceptionOut(**{"seen": None, **m}) for m in (p.misconceptions or [])],
         interests=list(p.interests or []),
+        name=p.name or "",
+        style=p.style or "",
+        language=p.language or "",
+        about=[n for n in (p.about or "").split(chr(10)) if n.strip()],
     )
 
 
@@ -84,6 +99,14 @@ async def edit_profile(body: ProfileIn):
             profile.interests = [
                 i for i in dict.fromkeys(memory._name(x) for x in body.interests) if i
             ]
+        if body.name is not None:
+            profile.name = body.name.strip()
+        if body.style is not None:
+            profile.style = body.style
+        if body.language is not None:
+            profile.language = body.language.strip()
+        if body.about is not None:
+            profile.about = chr(10).join(" ".join(n.split())[:200] for n in body.about if n.strip())
         await db.commit()
         return _out(profile)
 

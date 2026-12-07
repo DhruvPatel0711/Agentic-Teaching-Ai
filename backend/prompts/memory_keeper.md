@@ -5,5 +5,6 @@ Note only what the conversation shows:
 - misconceptions: up to 3 specific wrong ideas the learner actually expressed (for example "thinks a bigger sample means a bigger average"). Not facts the Tutor corrected without the learner showing the error.
 - interests: up to 3 things the learner said they like or care about (a hobby, a field, a goal) that would make good examples.
 - level_note: one short sentence about their level only if it is clear (for example "comfortable with algebra, new to programming"), otherwise empty.
+- learner_note: one short sentence about HOW this learner learns, only if the conversation clearly shows it (for example "asks for a worked example before the rule", "prefers short answers and pictures", "likes to predict the next step before it is shown"). Not what they studied. Otherwise empty.
 
 Privacy: never record names, emails, places, employers or anything that identifies a person. Do not guess. If nothing is worth noting, return empty lists.

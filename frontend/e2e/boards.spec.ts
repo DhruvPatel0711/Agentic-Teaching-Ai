@@ -91,7 +91,7 @@ test('a board built by hand (note, scene, moved, resized, undone) survives a rel
   expect(errors).toEqual([])
 })
 
-test('asking on a board: the answer streams into a note, a quiz lands beside it, the tutor tidies, one undo removes it all', async ({ page }) => {
+test('asking on a board: question and answer are one block, a quiz lands beside it, the tutor tidies, one undo removes it all', async ({ page }) => {
   test.skip(!(await backendUp(page)), 'needs the backend')
   // a scripted tutor: the real socket is replaced, so no model quota is used
   await page.routeWebSocket('**/ws', (ws) => {
@@ -118,15 +118,16 @@ test('asking on a board: the answer streams into a note, a quiz lands beside it,
   await page.getByRole('textbox', { name: 'Ask the tutor' }).fill('Why is the sky blue?')
   await page.keyboard.press('Enter')
 
-  await expect(page.getByRole('group', { name: /^Note: Why is the sky blue/ })).toBeVisible()
-  const answer = page.getByRole('group', { name: /^Note: Light scatters/ })
-  await expect(answer).toContainText('blue scatters most')
+  const answer = page.getByRole('group', { name: /^Note: Why is the sky blue/ })
+  await expect(answer).toContainText('blue scatters most') // the question heads the block its answer streams into
   await expect(page.getByRole('group', { name: /^Quiz/ })).toContainText('Which colour scatters most?')
   await expect(page.getByRole('group', { name: /^Note: Summary/ })).toBeVisible()
-  await expect(page.locator('.react-flow__edge-text', { hasText: 'answers' })).toBeVisible()
+  await expect(page.locator('.react-flow__edge-text', { hasText: 'answers' })).toHaveCount(0)
   await expect(page.locator('.react-flow__edge-text', { hasText: 'quiz for' })).toBeVisible()
 
-  // the quiz works in place
+  // the quiz works in place (bring the whole turn into view first: the quiz block is tall)
+  await page.getByRole('button', { name: 'Show everything' }).click()
+  await page.waitForTimeout(500)
   await page.getByRole('group', { name: /^Quiz/ }).getByRole('button', { name: /^B/ }).click()
   await expect(page.getByRole('group', { name: /^Quiz/ })).toContainText('Correct')
 
@@ -136,12 +137,12 @@ test('asking on a board: the answer streams into a note, a quiz lands beside it,
   await page.keyboard.press('Control+z')
   await expect(page.locator('.react-flow__node')).toHaveCount(0)
   await page.keyboard.press('Control+Shift+z')
-  await expect(page.locator('.react-flow__node')).toHaveCount(4)
+  await expect(page.locator('.react-flow__node')).toHaveCount(3)
 
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible({ timeout: 10_000 })
   await page.goto(boardUrl)
   await page.reload()
-  await expect(page.getByRole('group', { name: /^Note: Light scatters/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /^Note: Why is the sky blue/ })).toContainText('blue scatters most')
   expect(await violations(page), 'board after a turn').toEqual([])
   await page.request.delete(`/api/boards/${boardUrl.split('/board/')[1]}`)
 })
@@ -166,11 +167,11 @@ test('select text in an answer, one click puts it in the prompt, and it is sent 
   await page.keyboard.press('/')
   await page.getByRole('textbox', { name: 'Ask the tutor' }).fill('Why are leaves green?')
   await page.keyboard.press('Enter')
-  const answer = page.getByRole('group', { name: /^Note: Chlorophyll/ })
+  const answer = page.getByRole('group', { name: /^Note: Why are leaves green/ })
   await expect(answer).toContainText('reflects green')
 
   // select a phrase in the answer: the button appears; one click and it is a quote in the prompt
-  const para = answer.locator('.note-markdown p').first()
+  const para = answer.locator('.note-markdown p:not(.note-question)').first()
   await para.evaluate((el) => {
     const text = el.firstChild as Text
     const start = text.data.indexOf('reflects green')
@@ -186,7 +187,7 @@ test('select text in an answer, one click puts it in the prompt, and it is sent 
   await expect(page.locator('.quote-chip')).toContainText('reflects green')
   await page.getByRole('textbox', { name: 'Ask the tutor' }).fill('so why do we see green?')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('group', { name: /^Note: Because green/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /^Note: reflects green/ })).toContainText('Because green') // named by its quoted question
   expect(sent[1]).toBe('> reflects green\n\nso why do we see green?')
 
   // slash command adds a note; /find jumps; the outline lists every block
@@ -196,7 +197,7 @@ test('select text in an answer, one click puts it in the prompt, and it is sent 
   await expect(page.getByRole('group', { name: /^Note: Remember: chlorophyll/ })).toBeVisible()
   await page.getByRole('button', { name: 'Outline' }).click()
   const outline = page.getByRole('navigation', { name: 'Outline' })
-  await expect(outline.getByRole('button')).toHaveCount(6) // two questions, two answers, the note, the close button
+  await expect(outline.getByRole('button')).toHaveCount(4) // two turns, the note, the close button
   await outline.getByRole('button', { name: /Remember: chlorophyll/ }).click()
   await page.getByRole('button', { name: 'Close outline' }).click()
 

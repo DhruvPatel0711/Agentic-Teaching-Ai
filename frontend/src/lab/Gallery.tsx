@@ -39,7 +39,7 @@ export function Gallery() {
   return (
     <main className="gallery">
       
-      <h1>Visual lab</h1>
+      <h1>Scenes</h1>
       <p className="hint">Hand-made examples of what the tutor can draw for you. In chat it builds new ones from the same parts, for whatever you ask.</p>
       <YourScenes />
       {kits.map((kit) => (

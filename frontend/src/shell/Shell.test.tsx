@@ -4,7 +4,8 @@ import { Composer } from '../chat/Composer'
 import { MessageActions } from '../chat/MessageActions'
 import { Starters } from '../chat/Starters'
 import { Gallery } from '../lab/Gallery'
-import { Sidebar } from './Sidebar'
+import { useChats } from './chats'
+import { Nav } from './Nav'
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })))
@@ -13,33 +14,36 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const convos = [{ id: 'a', title: 'Binary search', updated_at: '' }, { id: 'b', title: 'DNS', updated_at: '' }]
+const convos = [{ id: '11111111-1111-4111-8111-111111111111', title: 'Binary search', updated_at: '' }, { id: '22222222-2222-4222-8222-222222222222', title: 'DNS', updated_at: '' }]
 
-test('the sidebar lists conversations, marks the open one and opens another', () => {
-  const open = vi.fn()
-  render(<Sidebar conversations={convos} activeId="a" connected onOpen={open} />)
-  expect(screen.getByRole('button', { name: 'Binary search' })).toHaveAttribute('aria-current', 'page')
-  fireEvent.click(screen.getByRole('button', { name: 'DNS' }))
-  expect(open).toHaveBeenCalledWith('b')
-  fireEvent.click(screen.getByRole('button', { name: /New conversation/ }))
-  expect(open).toHaveBeenLastCalledWith(null)
-  expect(screen.getByRole('status')).toHaveTextContent('Connected')
+test('the navbar lists chats, marks the open one, and folds to an icon rail that is remembered', () => {
+  useChats.setState({ list: convos, refresh: () => {} })
+  location.hash = `#/c/${convos[0].id}`
+  render(<Nav />)
+  expect(screen.getByRole('link', { name: 'Binary search' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByRole('link', { name: 'DNS' })).toHaveAttribute('href', `#/c/${convos[1].id}`)
+  expect(screen.getByRole('link', { name: /New chat/ })).toHaveAttribute('href', '#/')
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse the menu' }))
+  expect(screen.queryByRole('link', { name: 'DNS' })).toBeNull() // the rail shows places only
+  expect(screen.getByRole('link', { name: 'Boards' })).toBeTruthy() // named by its title
+  expect(localStorage.getItem('nav-collapsed')).toBe('1')
+  expect(document.documentElement.dataset.nav).toBe('rail')
 })
 
 test('on a phone the menu opens as a drawer and Escape closes it', () => {
-  render(<Sidebar conversations={convos} activeId={null} connected={false} onOpen={() => {}} />)
+  useChats.setState({ list: convos, refresh: () => {} })
+  render(<Nav />)
   const button = screen.getByRole('button', { name: 'Open the menu' })
   expect(button).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(button)
   expect(button).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByRole('complementary', { name: 'Menu' })).toHaveClass('open')
+  expect(screen.getByRole('navigation', { name: 'Main' })).toHaveClass('open')
   fireEvent.keyDown(window, { key: 'Escape' })
-  expect(screen.getByRole('complementary', { name: 'Menu' })).not.toHaveClass('open')
-  expect(screen.getByRole('status')).toHaveTextContent('Reconnecting')
+  expect(screen.getByRole('navigation', { name: 'Main' })).not.toHaveClass('open')
 })
 
 test('the colour choice is applied to the page and remembered', () => {
-  render(<Sidebar conversations={[]} activeId={null} connected onOpen={() => {}} />)
+  render(<Nav />)
   fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
   expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
   expect(localStorage.getItem('tutor-theme')).toBe('dark')
@@ -57,7 +61,7 @@ test('a starter card sends its question', () => {
 
 test('the message box sends on Enter, not on Shift+Enter, and "/" jumps to it', () => {
   const send = vi.fn()
-  render(<Composer value="hello" onChange={() => {}} onSend={send} busy={false} pictures={[]} onPictures={() => {}} onRemovePicture={() => {}} />)
+  render(<Composer value="hello" onChange={() => {}} onSend={send} busy={false} pictures={[]} onFiles={() => {}} onRemovePicture={() => {}} />)
   const box = screen.getByLabelText('Message')
   fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
   expect(send).not.toHaveBeenCalled()
@@ -69,9 +73,9 @@ test('the message box sends on Enter, not on Shift+Enter, and "/" jumps to it', 
 })
 
 test('the send button waits while the tutor answers or the box is empty', () => {
-  const { rerender } = render(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[]} onPictures={() => {}} onRemovePicture={() => {}} />)
+  const { rerender } = render(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[]} onFiles={() => {}} onRemovePicture={() => {}} />)
   expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
-  rerender(<Composer value="hi" onChange={() => {}} onSend={() => {}} busy pictures={[]} onPictures={() => {}} onRemovePicture={() => {}} />)
+  rerender(<Composer value="hi" onChange={() => {}} onSend={() => {}} busy pictures={[]} onFiles={() => {}} onRemovePicture={() => {}} />)
   expect(screen.getByRole('button', { name: 'Waiting for the answer' })).toBeDisabled()
 })
 
@@ -88,7 +92,7 @@ test('answer actions: copy shows a confirmation, and a visual can be asked for o
 })
 
 test('the gallery lists every scene with what to try, and the shell has no accessibility violations', async () => {
-  const { container } = render(<><Sidebar conversations={convos} activeId="a" connected onOpen={() => {}} /><Gallery /></>)
+  const { container } = render(<><Nav /><Gallery /></>)
   expect(screen.getByRole('link', { name: /Quadratic explorer/ })).toHaveAttribute('href', '#/lab/quadratic')
   expect(screen.getByRole('link', { name: /Why sorting gets expensive/ })).toBeInTheDocument()
   const r = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })

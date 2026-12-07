@@ -9,6 +9,7 @@ from app.db import Session
 from app.models import Chunk, Document
 from app.rag.chunk import chunk_sections
 from app.rag.embed import embed_documents
+from app.rag.media import describe_image
 from app.rag.parse import parse_file, parse_url
 
 log = logging.getLogger(__name__)
@@ -24,6 +25,10 @@ async def ingest_document(document_id: uuid.UUID) -> None:
 
         if kind == "url":
             title, sections = await asyncio.to_thread(parse_url, source)
+        elif kind == "image":
+            assert stored is not None
+            seen, sections = await describe_image(Path(stored))
+            title = f"{seen} (picture)"
         else:
             assert stored is not None
             title = None
@@ -67,5 +72,8 @@ async def ingest_document(document_id: uuid.UUID) -> None:
             doc = await db.get(Document, document_id)
             if doc is not None:
                 doc.status = "failed"
-                doc.error = f"{type(e).__name__}: {e}"[:1000]
+                # our own checks say what is wrong in plain words; anything else keeps its type
+                doc.error = (str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}")[
+                    :1000
+                ]
                 await db.commit()

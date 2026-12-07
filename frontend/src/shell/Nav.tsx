@@ -30,12 +30,11 @@ export function Nav() {
   const active = chatIdFrom(hash)
   const onChat = hash.startsWith('#/c/')
 
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => { refresh() }, [refresh, hash]) // also catches a backend that was still starting
   useEffect(() => {
     localStorage.setItem(KEY, collapsed ? '1' : '0')
     document.documentElement.dataset.nav = collapsed ? 'rail' : 'panel'
   }, [collapsed])
-  useEffect(() => setOpen(false), [hash])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -50,7 +49,7 @@ export function Nav() {
         <Menu size={18} aria-hidden="true" />
       </button>
       {open && <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
-      <nav id="nav" className={`nav${wide ? '' : ' rail'}${open ? ' open' : ''}`} aria-label="Main">
+      <nav id="nav" className={`nav${wide ? '' : ' rail'}${open ? ' open' : ''}`} aria-label="Main" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setOpen(false) }}>
         <div className="nav-head">
           <a className="nav-brand" href="#/" title="Tutor"><span className="logo" aria-hidden="true">T</span>{wide && <strong>Tutor</strong>}</a>
           <button type="button" className="icon-btn nav-fold" aria-label={collapsed ? 'Expand the menu' : 'Collapse the menu'} title={collapsed ? 'Expand' : 'Collapse'} onClick={() => setCollapsed((c) => !c)}>

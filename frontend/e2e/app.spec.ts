@@ -48,7 +48,7 @@ test('the gallery lists every scene, and every scene opens and draws without err
   for (const href of hrefs) {
     await page.goto('/' + href)
     await expect(page.locator('.lab h1')).toBeVisible()
-    await expect(page.locator('svg').first()).toBeVisible()
+    await expect(page.locator('.lab svg').first()).toBeVisible()
   }
 })
 
@@ -182,14 +182,16 @@ test('materials belong to one chat: add, ready, remove from the chat, delete fro
 test('a saved conversation reopens with its lesson as a working player', async ({ page }) => {
   test.skip(!(await backendUp(page)), 'needs the backend')
   await page.goto('/')
-  const list = page.getByRole('navigation', { name: 'Conversations' })
-  await expect(list.getByRole('button').first()).toBeVisible()
-  const withLesson = list.getByRole('button', { name: /^Show me how/ })
+  const list = page.getByRole('list', { name: 'Chats' })
+  await expect(list.getByRole('link').first()).toBeVisible()
+  const withLesson = list.getByRole('link', { name: /^Show me how/ })
   test.skip((await withLesson.count()) === 0, 'no saved lesson yet')
   await withLesson.first().click()
   await expect(page.getByRole('toolbar', { name: 'Lesson controls' }).first()).toBeVisible()
   const toolbar = page.getByRole('toolbar', { name: 'Lesson controls' }).first()
-  await toolbar.getByRole('button', { name: 'Next', exact: true }).click()
+  const next = toolbar.getByRole('button', { name: 'Next', exact: true })
+  test.skip(await next.isDisabled(), 'that saved lesson has a single step')
+  await next.click()
   await expect(page.locator('.explain .step-count').first()).toContainText('Step 2')
 })
 
@@ -205,7 +207,7 @@ test('the dark theme and the phone layout both hold together', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Open the menu' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
   await page.getByRole('button', { name: 'Open the menu' }).click()
-  await expect(page.getByRole('button', { name: 'New conversation' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'New chat' })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.goto('/#/lab/dns')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
@@ -277,8 +279,13 @@ test('the library lists materials with the chats using them, and the voice picke
 test('pictures can be attached to a message and taken off again, and a bad file type is refused', async ({ page }) => {
   await page.goto('/')
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
-  await page.locator('input[aria-label="Attach pictures"]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png })
+  await page.locator('input[aria-label="Attach files"]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png })
   await expect(page.getByRole('img', { name: 'Attached picture 1' })).toBeVisible()
   await page.getByRole('button', { name: 'Remove picture 1' }).click()
   await expect(page.getByRole('img', { name: 'Attached picture 1' })).toHaveCount(0)
+  // any other file is read into the chat's materials; one that cannot be read says why
+  if (!(await backendUp(page))) return
+  await page.locator('input[aria-label="Attach files"]').setInputFiles({ name: 'tool.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') })
+  await expect(page.getByRole('list', { name: 'Files' }).getByRole('alert')).toContainText('.exe files cannot be read')
+  await expect(page).toHaveURL(/#\/c\//) // the file made the chat, so it has an address
 })

@@ -13,7 +13,7 @@ from app.config import ROOT
 from app.db import Session
 from app.models import Chunk, Conversation, ConversationDocument, Document
 from app.rag.ingest import ingest_document
-from app.rag.parse import SUPPORTED, kind_for
+from app.rag.parse import kind_for
 
 router = APIRouter()
 
@@ -63,8 +63,12 @@ async def _store(file: UploadFile | None, url: str | None) -> Document:
         name = file.filename or "upload"
         kind = kind_for(name)
         if kind is None:
-            allowed = ", ".join(sorted(SUPPORTED))
-            raise HTTPException(415, f"unsupported file type; allowed: {allowed}")
+            ext = name[name.rfind(".") :].lower() if "." in name else "this kind of"
+            raise HTTPException(
+                415,
+                f"{ext} files cannot be read. It reads documents (PDF, Word, slides, "
+                "spreadsheets, text, web pages, e-books), pictures, audio and video.",
+            )
         folder = UPLOAD_DIR / str(doc_id)
         folder.mkdir(parents=True, exist_ok=True)
         # Stored under a generated name; the client's file name is never used as a path.

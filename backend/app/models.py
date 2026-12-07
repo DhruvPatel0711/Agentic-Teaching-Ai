@@ -89,6 +89,13 @@ class LearnerProfile(Base):
     # [{"id": uuid, "topic": str, "text": str, "seen": iso}]
     misconceptions: Mapped[Any] = mapped_column(JSONB, default=list, server_default="[]")
     interests: Mapped[Any] = mapped_column(JSONB, default=list, server_default="[]")
+    name: Mapped[str] = mapped_column(Text, default="", server_default="")  # what to call them
+    style: Mapped[str] = mapped_column(
+        Text, default="", server_default=""
+    )  # brief|balanced|thorough
+    language: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # the memory keeper's short notes on how this learner learns (not what they studied)
+    about: Mapped[str] = mapped_column(Text, default="", server_default="")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 

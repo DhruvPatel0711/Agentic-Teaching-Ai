@@ -6,6 +6,10 @@ export type Profile = {
   topics: Topic[]
   misconceptions: Misconception[]
   interests: string[]
+  name: string
+  style: '' | 'brief' | 'balanced' | 'thorough'
+  language: string
+  about: string[]
 }
 
 async function call(path: string, init?: RequestInit): Promise<Profile> {
@@ -16,7 +20,7 @@ async function call(path: string, init?: RequestInit): Promise<Profile> {
 const json = (body: unknown): RequestInit => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 export const getProfile = () => call('')
-export const saveProfile = (p: Partial<Pick<Profile, 'level_notes' | 'goals' | 'interests'>>) => call('', { method: 'PUT', ...json(p) })
+export const saveProfile = (p: Partial<Pick<Profile, 'level_notes' | 'goals' | 'interests' | 'name' | 'style' | 'language' | 'about'>>) => call('', { method: 'PUT', ...json(p) })
 export const setMastery = (name: string, mastery: number) => call(`/topics/${encodeURIComponent(name)}`, { method: 'PUT', ...json({ mastery }) })
 export const forgetTopic = (name: string) => call(`/topics/${encodeURIComponent(name)}`, { method: 'DELETE' })
 export const forgetMisconception = (id: string) => call(`/misconceptions/${id}`, { method: 'DELETE' })
