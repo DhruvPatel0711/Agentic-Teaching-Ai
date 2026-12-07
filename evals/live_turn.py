@@ -1,3 +1,4 @@
+# One live tutor turn over the WebSocket, for manual checks: uv run python ../evals/live_turn.py "question" [image.png]
 import asyncio, json, sys, base64
 import websockets
 async def ask(text, images=None, conv=None, timeout=300):
