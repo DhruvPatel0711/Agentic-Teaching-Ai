@@ -226,6 +226,9 @@ ALL_TOOLS = [
     PRACTICE,
     SOLVE,
     DOCUMENT,
+    LOAD_SKILL,
+    SKILL_RESOURCE,
+    RUN_SKILL,
 ]
 
 

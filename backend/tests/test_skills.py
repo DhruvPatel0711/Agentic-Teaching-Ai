@@ -202,3 +202,9 @@ def test_excel_totals_carry_their_calculated_values():
     path = str(skills.EXPORTS_DIR / str(r.file_id) / str(r.file_name))
     assert load_workbook(path)["Plan"]["B4"].value == "=SUM(B2:B3)"  # still a formula
     assert load_workbook(path, data_only=True)["Plan"]["B4"].value == 3.5  # and it has its value
+
+
+def test_the_skill_tools_are_offered_to_the_model():
+    base = {"materials": [], "pending_question": None, "lesson_elements": [], "lesson_steps": False}
+    names = {t.name for t in tools.tools_for(base)}  # ty: ignore[invalid-argument-type]
+    assert {"load_skill", "run_skill_script", "read_skill_resource"} <= names
