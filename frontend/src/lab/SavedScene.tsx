@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Scene } from '../engine/schema/types.generated'
+import { validateScene } from '../engine/validate/validate'
 import { SceneBody } from './SceneBody'
 import { ShareBar } from './ShareBar'
 
@@ -9,7 +10,11 @@ export function SavedScene({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const main = useRef<HTMLElement>(null)
   useEffect(() => {
-    fetch(`/api/scenes/${id}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error('That scene is gone.')))).then((d) => setScene(d.scene)).catch((e) => setError(String(e.message ?? e)))
+    fetch(`/api/scenes/${id}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error('That scene is gone.')))).then((d) => {
+      // a stored scene is checked again before it is drawn, like a shared one
+      if (!validateScene(d.scene).ok) throw new Error('This saved scene is damaged and cannot be opened.')
+      setScene(d.scene)
+    }).catch((e) => setError(String(e.message ?? e)))
   }, [id])
   return (
     <main className="lab" ref={main}>

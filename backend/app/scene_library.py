@@ -24,7 +24,10 @@ def _words(text: str) -> set[str]:
 
 
 async def remember(scene: dict) -> uuid.UUID | None:
-    """Keep a built scene once (the same content is not saved twice)."""
+    """Keep a built scene once (the same content is not saved twice). Only real scenes are
+    kept: a scene without a title is not something the learner could open again."""
+    if not isinstance(scene.get("metadata"), dict) or not scene["metadata"].get("title"):
+        return None
     digest = hashlib.sha256(json.dumps(scene, sort_keys=True).encode()).hexdigest()
     title = str(scene.get("metadata", {}).get("title", "Untitled"))[:200]
     kit = str(scene.get("metadata", {}).get("kit", ""))[:40]

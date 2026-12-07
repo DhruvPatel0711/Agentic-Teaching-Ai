@@ -54,3 +54,7 @@ async def test_saved_scenes_can_be_listed_opened_and_deleted(clean):
         ] == "ZZ test listing"
         assert (await c.delete(f"/api/scenes/{sid}")).status_code == 204
         assert (await c.get(f"/api/scenes/{sid}")).status_code == 404
+
+
+async def test_a_scene_without_a_title_is_not_kept():
+    assert await scene_library.remember({"elements": [], "timeline": {}}) is None

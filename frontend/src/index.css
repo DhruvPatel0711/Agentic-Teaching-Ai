@@ -162,7 +162,7 @@ button.cite:hover { background: var(--accent); color: var(--on-accent); }
 .scene .item { animation: appear 0.35s ease-out; }
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 .scene.spot .item:not(.hl) { opacity: 0.3; transition: opacity 0.25s; }
-.scene .halo { fill: rgba(47, 111, 79, 0.1); stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; animation: pulse 1.6s ease-in-out infinite; }
+.scene .halo { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { stroke-opacity: 0.35; fill-opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .scene .item, .scene .halo { animation: none; } .scene.spot .item:not(.hl) { transition: none; } }
 .narration { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
