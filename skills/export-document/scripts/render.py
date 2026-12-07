@@ -103,7 +103,7 @@ def light_borders(table) -> None:
         el = OxmlElement(f"w:{edge}")
         el.set(qn("w:val"), "single")
         el.set(qn("w:sz"), "4")
-        el.set(qn("w:color"), "C9D1D9")
+        el.set(qn("w:color"), "D4D4D4")
         borders.append(el)
     pr.append(borders)
 
@@ -112,6 +112,7 @@ def build_docx(spec: dict, path: Path) -> dict:
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
     from docx.shared import Cm, Pt, RGBColor
 
     doc = Document()
@@ -125,7 +126,7 @@ def build_docx(spec: dict, path: Path) -> dict:
     normal.font.name, normal.font.size = "Calibri", Pt(11)
     normal.paragraph_format.space_after = Pt(6)
     normal.paragraph_format.line_spacing = 1.15
-    ink = RGBColor(0x2B, 0x3A, 0x4A)
+    ink = RGBColor(0x14, 0x14, 0x14)
     for name, size in (("Title", 22), ("Heading 1", 16), ("Heading 2", 13), ("Heading 3", 11.5)):
         style = doc.styles[name]
         style.font.name, style.font.size, style.font.bold = "Calibri", Pt(size), True
@@ -134,7 +135,13 @@ def build_docx(spec: dict, path: Path) -> dict:
         style.paragraph_format.keep_with_next = True
 
     title = str(spec.get("title") or "Untitled")
-    doc.add_paragraph(title, style="Title")
+    heading = doc.add_paragraph(title, style="Title")
+    rule = OxmlElement("w:pBdr")  # one orange rule under the title: the only colour on the page
+    bottom = OxmlElement("w:bottom")
+    for k, v in (("w:val", "single"), ("w:sz", "12"), ("w:space", "4"), ("w:color", "C2410C")):
+        bottom.set(qn(k), v)
+    rule.append(bottom)
+    heading._p.get_or_add_pPr().append(rule)
     if spec.get("subtitle"):
         sub = doc.add_paragraph()
         r = sub.add_run(str(spec["subtitle"]))
@@ -207,7 +214,7 @@ def build_docx(spec: dict, path: Path) -> dict:
                         cell.text = ""
                         run = cell.paragraphs[0].add_run(plain(h))
                         run.bold = True
-                        shade(cell, "E8EDF2")
+                        shade(cell, "F2F2F2")
                     tr_pr = table.rows[0]._tr.get_or_add_trPr()
                     tr_pr.append(OxmlElement("w:tblHeader"))
                     offset = 1

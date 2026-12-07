@@ -16,8 +16,8 @@ from openpyxl.utils import get_column_letter
 
 FUNCS = {"SUM", "AVERAGE", "MIN", "MAX", "COUNT"}
 BAD_NAME = re.compile(r"[\[\]:*?/\\]")
-HEADER_FILL = PatternFill("solid", fgColor="2F6F4F")
-THIN = Side(style="thin", color="D5DAD7")
+HEADER_FILL = PatternFill("solid", fgColor="141414")  # monochrome header; orange marks totals
+THIN = Side(style="thin", color="D9D9D9")
 MAX_ROWS = 20000
 
 
@@ -142,7 +142,7 @@ def main() -> None:
                     cell.font = Font(name="Arial", bold=True)
                     if col.get("format"):
                         cell.number_format = col["format"]
-                    cell.border = Border(top=Side(style="thin", color="2F6F4F"))
+                    cell.border = Border(top=Side(style="medium", color="C2410C"))
                     formulas += 1
         ws.freeze_panes = "A2"
         if cols and rows:

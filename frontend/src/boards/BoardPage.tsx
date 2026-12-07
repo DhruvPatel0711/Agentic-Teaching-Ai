@@ -151,6 +151,13 @@ function Board({ id }: { id: string }) {
     return () => removeEventListener('keydown', onKey)
   }, [undo, redo, flow, jumpTo])
 
+  // "Ask about this block" from a block's menu: select it and open the command bar
+  useEffect(() => {
+    const onAsk = (e: Event) => { jumpTo((e as CustomEvent<string>).detail); setAsking(true) }
+    addEventListener('board:ask-about', onAsk)
+    return () => removeEventListener('board:ask-about', onAsk)
+  }, [jumpTo])
+
   const addFrame = () => {
     const s = useBoard.getState()
     const chosen = nodesRef.current.filter((n) => n.selected).map((n) => n.id)

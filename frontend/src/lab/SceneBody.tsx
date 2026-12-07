@@ -30,23 +30,26 @@ export interface SceneBodyProps {
   detour?: { steps: DetourStep[]; n: number } | null
   /** Called with the lesson as it is after a detour was added, so it can be kept. */
   onLessonChange?: (scene: Scene) => void
+  /** False while the scene is off screen (on a board): narration, playback and simulations pause. */
+  active?: boolean
 }
 
-export function SceneBody({ scene, resumeKey, pointAt, detour, onLessonChange }: SceneBodyProps) {
+export function SceneBody({ scene, resumeKey, pointAt, detour, onLessonChange, active = true }: SceneBodyProps) {
   const store = useMemo(() => new VariableStore(scene.variables), [scene])
   const lesson = useMemo(() => (scene.timeline ? new LessonPlayer(scene, store) : null), [scene, store])
   const runner = useMemo(() => (scene.simulation ? new SimulationRunner(scene, 50, store) : null), [scene, store])
   const trace = useMemo(() => (scene.trace ? new TracePlayer(scene, store) : null), [scene, store])
-  return <Composed scene={scene} store={store} lesson={lesson} runner={runner} trace={trace} resumeKey={resumeKey} pointAt={pointAt} detour={detour} onLessonChange={onLessonChange} />
+  return <Composed scene={scene} store={store} lesson={lesson} runner={runner} trace={trace} resumeKey={resumeKey} pointAt={pointAt} detour={detour} onLessonChange={onLessonChange} active={active} />
 }
 
-function Composed({ scene, store, lesson, runner, trace, resumeKey, pointAt, detour, onLessonChange }: SceneBodyProps & { store: VariableStore; lesson: LessonPlayer | null; runner: SimulationRunner | null; trace: TracePlayer | null }) {
+function Composed({ scene, store, lesson, runner, trace, resumeKey, pointAt, detour, onLessonChange, active = true }: SceneBodyProps & { store: VariableStore; lesson: LessonPlayer | null; runner: SimulationRunner | null; trace: TracePlayer | null }) {
   const [selected, setSelected] = useState<string | null>(null)
   const o = scene.overlays ?? {}
 
   const lessonState = usePlayerState(lesson)
   const traceState = useTraceState(trace)
   useAnimationLoop({ tick: (s) => { runner?.tick(s); trace?.tick(s) } })
+  useEffect(() => { if (!active) runner?.pause() }, [active, runner]) // nothing runs where no one can see it
 
   useEffect(() => {
     if (pointAt && lesson) lesson.point(pointAt.ids)
@@ -125,7 +128,7 @@ function Composed({ scene, store, lesson, runner, trace, resumeKey, pointAt, det
   if (lesson && lessonState) {
     return (
       <>
-        <LessonLayout scene={scene} store={store} lesson={lesson} state={lessonState} packets={packets} visible={visible} selected={selected} onSelect={setSelected} hasStage={hasStage} mainPanels={mainPanels} sidePanels={sidePanels} resumeKey={resumeKey} />
+        <LessonLayout scene={scene} store={store} lesson={lesson} state={lessonState} packets={packets} visible={visible} selected={selected} onSelect={setSelected} hasStage={hasStage} mainPanels={mainPanels} sidePanels={sidePanels} resumeKey={resumeKey} active={active} />
         {runner && <Announcer scene={scene} store={store} />}
       </>
     )

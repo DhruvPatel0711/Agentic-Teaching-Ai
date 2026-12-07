@@ -3,14 +3,15 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { FileText, GripHorizontal, Image as ImageIcon, Maximize2, StickyNote, Trash2, Clapperboard, HelpCircle, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Cards } from '../chat/Cards'
 import { Markdown } from '../chat/Markdown'
 import type { Card } from '../chat/socket'
 import type { Scene } from '../engine/schema/types.generated'
 import { SceneBody } from '../lab/SceneBody'
 import { stageStill } from '../lab/shareScene'
-import { patchData, removeBlocks, useBoard } from './store'
-import type { Block, BlockType } from './types'
+import { addBlocks, patchData, removeBlocks, useBoard } from './store'
+import { newId, type Block, type BlockType } from './types'
 
 export type BlockNode = Node<{ block: Block; onFocus: (id: string) => void }, 'block'>
 
@@ -36,6 +37,29 @@ function title(block: Block): string {
   return LABEL[block.type]
 }
 
+/** A small menu at the pointer: right-click on a computer, long press on a touch screen. */
+function BlockMenu({ at, items, onClose }: { at: { x: number; y: number }; items: { label: string; run: () => void; danger?: boolean }[]; onClose: () => void }) {
+  const first = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    first.current?.focus()
+    const close = (e: Event) => { if (!(e.target as HTMLElement).closest?.('.block-menu')) onClose() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', key) }
+  }, [onClose])
+  // in a portal: inside the zoomed canvas, "fixed" would be relative to the moving board
+  return createPortal(
+    <div className="block-menu nodrag" role="menu" style={{ position: 'fixed', left: at.x, top: at.y }}>
+      {items.map((it, i) => (
+        <button key={it.label} ref={i === 0 ? first : undefined} type="button" role="menuitem" className={it.danger ? 'danger' : ''}
+          onClick={() => { onClose(); it.run() }}>{it.label}</button>
+      ))}
+    </div>,
+    document.body,
+  )
+}
+
 /** Where connectors attach: out on the right, in on the left (drawing your own comes later). */
 function Ends() {
   return (
@@ -47,13 +71,29 @@ function Ends() {
 }
 
 /** The frame every block shares: a drag strip with its kind and title, resize handles when selected. */
-function Shell({ block, selected, children, actions }: { block: Block; selected: boolean; children: ReactNode; actions?: ReactNode }) {
+function Shell({ block, selected, children, actions, onFocus }: { block: Block; selected: boolean; children: ReactNode; actions?: ReactNode; onFocus?: (id: string) => void }) {
   const Icon = ICON[block.type] ?? StickyNote
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const press = useRef<number | undefined>(undefined)
+  const openMenu = (x: number, y: number) => setMenu({ x, y })
+  const duplicate = () => {
+    const s = useBoard.getState()
+    s.commit(addBlocks(s.doc, [{ ...block, id: newId(), x: block.x + 40, y: block.y + 40, by: 'user' }]))
+  }
+  const remove = () => { const s = useBoard.getState(); s.commit(removeBlocks(s.doc, new Set([block.id]))) }
   return (
     <div className={`board-block kind-${block.type}${selected ? ' is-selected' : ''}`} role="group" aria-label={`${LABEL[block.type]}: ${title(block)}`}>
       <NodeResizer isVisible={selected} minWidth={160} minHeight={80} lineClassName="board-resize-line" handleClassName="board-resize-handle" />
       <Ends />
-      <header className="block-drag" title="Drag to move">
+      <header className="block-drag" title="Drag to move; right-click or long press for more"
+        onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY) }}
+        onPointerDown={(e) => {
+          if (e.pointerType !== 'touch') return
+          const { clientX, clientY } = e
+          press.current = window.setTimeout(() => openMenu(clientX, clientY), 550) // long press, like a right click
+        }}
+        onPointerUp={() => window.clearTimeout(press.current)}
+        onPointerMove={() => window.clearTimeout(press.current)}>
         <GripHorizontal size={14} aria-hidden="true" className="grip" />
         <Icon size={14} aria-hidden="true" />
         <span className="block-title">{title(block)}</span>
@@ -63,6 +103,14 @@ function Shell({ block, selected, children, actions }: { block: Block; selected:
         </button>
       </header>
       <div className="block-body nodrag nowheel" data-askable data-block={block.id}>{children}</div>
+      {menu && (
+        <BlockMenu at={menu} onClose={() => setMenu(null)} items={[
+          { label: 'Ask about this block', run: () => window.dispatchEvent(new CustomEvent('board:ask-about', { detail: block.id })) },
+          ...(block.type === 'scene' && onFocus ? [{ label: 'Open full screen', run: () => onFocus(block.id) }] : []),
+          { label: 'Duplicate', run: duplicate },
+          { label: 'Delete', run: remove, danger: true },
+        ]} />
+      )}
     </div>
   )
 }
@@ -108,6 +156,14 @@ function SceneBlockBody({ block }: { block: Block }) {
   const body = useRef<HTMLDivElement>(null)
   const [still, setStill] = useState(stills.get(block.id) ?? null)
   const live = near || !still
+  const [onScreen, setOnScreen] = useState(true)
+  useEffect(() => {
+    const el = body.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.05 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [live])
   useEffect(() => {
     if (!live || stills.has(block.id)) return
     const t = window.setTimeout(() => {
@@ -116,7 +172,7 @@ function SceneBlockBody({ block }: { block: Block }) {
     return () => window.clearTimeout(t)
   }, [block.id, live])
   const scene = block.data.scene as Scene
-  return live ? <div ref={body} className="block-scene"><SceneBody scene={scene} resumeKey={`board:${block.id}`} /></div> : <img className="block-still" src={still!} alt={`${scene.metadata.title} (zoom in to play)`} />
+  return live ? <div ref={body} className="block-scene"><SceneBody scene={scene} resumeKey={`board:${block.id}`} active={onScreen} /></div> : <img className="block-still" src={still!} alt={`${scene.metadata.title} (zoom in to play)`} />
 }
 
 function CardBody({ block }: { block: Block }) {
@@ -159,5 +215,5 @@ export function BlockView({ data, selected }: NodeProps<BlockNode>) {
       break
     default: body = block.data.card ? <CardBody block={block} /> : <p className="muted">Empty {LABEL[block.type].toLowerCase()}</p>
   }
-  return <Shell block={block} selected={!!selected} actions={actions}>{body}</Shell>
+  return <Shell block={block} selected={!!selected} actions={actions} onFocus={onFocus}>{body}</Shell>
 }

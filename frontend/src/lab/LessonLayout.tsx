@@ -9,7 +9,7 @@ import { SceneView, type PacketSource } from './SceneView'
 
 /** A lesson laid out like a video player: stage, timeline and controls on the left, the explanation beside it. */
 export function LessonLayout({
-  scene, store, lesson, state, packets, visible, selected, onSelect, hasStage, mainPanels, sidePanels, resumeKey,
+  scene, store, lesson, state, packets, visible, selected, onSelect, hasStage, mainPanels, sidePanels, resumeKey, active = true,
 }: {
   scene: Scene
   store: VariableStore
@@ -23,10 +23,13 @@ export function LessonLayout({
   mainPanels: ReactNode
   sidePanels: ReactNode
   resumeKey?: string
+  active?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const playback = usePlayback(lesson, state)
   const fullscreen = useFullscreen(box)
+  const { pause } = playback
+  useEffect(() => { if (!active) pause() }, [active, pause]) // off screen on a board: stop talking
   const on = (id: string) => visible === null || visible.has(id)
 
   // Reopening a conversation continues the lesson at the step the learner reached.

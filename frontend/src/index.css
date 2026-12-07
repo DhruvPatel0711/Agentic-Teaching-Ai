@@ -777,3 +777,9 @@ kbd { font: 0.72rem var(--font-ui); padding: 1px 5px; border: 1px solid var(--li
 .home-actions { display: flex; gap: 8px; align-items: center; }
 .home-actions a.btn { text-decoration: none; }
 .board-export-foot { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; padding: 4px 12px; font-size: 0.8rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+@media (max-width: 767px) { .wide-only { display: none !important; } }
+.phone-notice .btn { text-decoration: none; display: inline-flex; margin-top: 12px; }
+.block-menu { z-index: 70; min-width: 190px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow); display: grid; }
+.block-menu button { text-align: left; font: inherit; font-size: 0.88rem; color: var(--ink); background: none; border: 0; padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.block-menu button:hover, .block-menu button:focus-visible { background: var(--bg); }
+.block-menu .danger { color: var(--critical); }

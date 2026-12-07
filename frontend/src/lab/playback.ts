@@ -98,5 +98,6 @@ export function usePlayback(lesson: LessonPlayer, state: PlayerState) {
     setPlaying(true)
   }, [lesson])
 
-  return { playing, guided, muted, captions, speed, progress, voice, speaks, toggle, restart, setGuided, setMuted, setCaptions, setSpeed, pause: () => setPlaying(false) }
+  const pause = useCallback(() => setPlaying(false), [])
+  return { playing, guided, muted, captions, speed, progress, voice, speaks, toggle, restart, setGuided, setMuted, setCaptions, setSpeed, pause }
 }

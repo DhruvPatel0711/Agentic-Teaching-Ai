@@ -9,9 +9,9 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.util import Emu, Inches, Pt
 
-INK = RGBColor(0x1F, 0x2A, 0x37)
-MUTED = RGBColor(0x5B, 0x67, 0x75)
-ACCENT = RGBColor(0x2F, 0x6F, 0x4F)
+INK = RGBColor(0x14, 0x14, 0x14)
+MUTED = RGBColor(0x66, 0x66, 0x66)
+ACCENT = RGBColor(0xC2, 0x41, 0x0C)  # the app accent: one orange, everything else grey
 MAX_SLIDES = 30
 
 
@@ -147,7 +147,7 @@ def main() -> None:
                     cell = grid.cell(r_i + (1 if header else 0), c_i)
                     cell.text = value
                     cell.fill.solid()
-                    cell.fill.fore_color.rgb = RGBColor(0xF3, 0xF6, 0xF4) if r_i % 2 == 0 else RGBColor(0xFF, 0xFF, 0xFF)
+                    cell.fill.fore_color.rgb = RGBColor(0xF4, 0xF4, 0xF4) if r_i % 2 == 0 else RGBColor(0xFF, 0xFF, 0xFF)
                     for p in cell.text_frame.paragraphs:
                         for r in p.runs:
                             style_run(r, 20)

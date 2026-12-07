@@ -4,6 +4,7 @@ import App from './App.tsx'
 const BoardsHome = lazy(() => import('./boards/BoardsHome').then((m) => ({ default: m.BoardsHome })))
 const BoardPage = lazy(() => import('./boards/BoardPage').then((m) => ({ default: m.BoardPage })))
 const Review = lazy(() => import('./review/Review').then((m) => ({ default: m.Review })))
+const PhoneNotice = lazy(() => import('./boards/PhoneNotice').then((m) => ({ default: m.PhoneNotice })))
 const Spike = lazy(() => import('./boards/spike/Spike').then((m) => ({ default: m.Spike })))
 import { useTheme } from './ui/theme'
 import { LAB_SCENES } from './lab/scenes'
@@ -25,6 +26,10 @@ export default function Root() {
     () => location.hash,
   )
   if (hash.startsWith('#/review')) return <Suspense fallback={null}><Review /></Suspense>
+  const phone = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 767px)').matches
+  if (phone && (hash.startsWith('#/boards') || hash.startsWith('#/board/'))) {
+    return <Suspense fallback={null}><PhoneNotice boardId={/^#\/board\/([0-9a-f-]{36})/.exec(hash)?.[1] ?? null} /></Suspense>
+  }
   if (hash.startsWith('#/boards')) return <Suspense fallback={null}><BoardsHome /></Suspense>
   const board = /^#\/board\/([0-9a-f-]{36})/.exec(hash)
   if (board) return <Suspense fallback={null}><BoardPage key={board[1]} id={board[1]} /></Suspense>
