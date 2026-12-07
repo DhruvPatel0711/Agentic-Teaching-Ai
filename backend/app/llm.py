@@ -52,7 +52,15 @@ _SCENE = [
     Route("gemini", "gemini-3.5-flash"),
     Route("ollama", "qwen3:4b"),
 ]
+# A message with a picture needs a model that can see. Gemini first; the Groq model is a last
+# resort and may not accept images (not verified live).
+_VISION = [
+    Route("gemini", "gemini-3.5-flash"),
+    Route("gemini", "gemini-3.1-flash-lite"),
+    Route("groq", "qwen/qwen3.8-27b"),
+]
 ROUTES: dict[str, list[Route]] = {
+    "tutor_vision": _VISION,
     "tutor_chat": _BIG,
     "tutor_agent": _BIG,
     "write": _BIG,  # documents and slide decks: long output, quality matters

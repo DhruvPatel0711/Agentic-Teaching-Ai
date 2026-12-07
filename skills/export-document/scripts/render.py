@@ -33,6 +33,26 @@ def plain(text: str) -> str:
     return "".join(r[0] for r in runs(text))
 
 
+def equation_png(latex: str, size: int = 20) -> bytes | None:
+    """A LaTeX formula as a transparent PNG (matplotlib's maths renderer); None if it cannot be drawn."""
+    try:
+        import io
+
+        import matplotlib
+
+        matplotlib.use("Agg")
+        from matplotlib import pyplot as plt
+
+        fig = plt.figure(figsize=(0.01, 0.01))
+        fig.text(0, 0, "$" + latex.strip().strip("$") + "$", fontsize=size)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=220, transparent=True, bbox_inches="tight", pad_inches=0.05)
+        plt.close(fig)
+        return buf.getvalue()
+    except Exception:  # noqa: BLE001 - a formula the renderer rejects falls back to plain text
+        return None
+
+
 def soffice() -> str | None:
     for candidate in (
         os.environ.get("SOFFICE"),
@@ -129,7 +149,7 @@ def build_docx(spec: dict, path: Path) -> dict:
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         field(p, "PAGE")
 
-    headings = tables = bullets = 0
+    headings = tables = bullets = equations = 0
     for sec in list(spec.get("sections") or [])[:MAX_SECTIONS]:
         if sec.get("heading"):
             doc.add_heading(plain(str(sec["heading"])), int(sec.get("level", 1)))
@@ -157,6 +177,21 @@ def build_docx(spec: dict, path: Path) -> dict:
                 p = doc.add_paragraph()
                 r = p.add_run(str(b.get("text", "")))
                 r.font.name, r.font.size = "Consolas", Pt(9.5)
+            elif kind == "equation":
+                p = doc.add_paragraph()
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                png = equation_png(str(b.get("latex", "")))
+                if png:
+                    import io
+
+                    from PIL import Image
+
+                    px = Image.open(io.BytesIO(png)).width  # natural size: dpi 220
+                    p.add_run().add_picture(io.BytesIO(png), width=min(Cm(15), int(px / 220 * 914400)))
+                    equations += 1
+                else:
+                    r = p.add_run(str(b.get("latex", "")))
+                    r.font.name = "Consolas"
             elif kind == "table":
                 header = [str(h) for h in b.get("header") or []]
                 rows = [[str(c) for c in row] for row in b.get("rows") or []]
@@ -184,7 +219,7 @@ def build_docx(spec: dict, path: Path) -> dict:
     doc.save(path)
 
     check = Document(str(path))  # reopen: proves the file is valid
-    return {"paragraphs": len(check.paragraphs), "headings": headings, "tables": len(check.tables), "list_items": bullets}
+    return {"paragraphs": len(check.paragraphs), "headings": headings, "tables": len(check.tables), "list_items": bullets, "equations": equations}
 
 
 def build_markdown(spec: dict) -> str:
@@ -206,6 +241,8 @@ def build_markdown(spec: dict) -> str:
                 out += [f"{n}. {i}" for n, i in enumerate(b.get("items") or [], 1)] + [""]
             elif kind == "code":
                 out += ["```", str(b.get("text", "")), "```", ""]
+            elif kind == "equation":
+                out += ["$$", str(b.get("latex", "")), "$$", ""]
             elif kind == "table":
                 header = [str(h) for h in b.get("header") or []]
                 if header:

@@ -36,7 +36,7 @@ You write the slides as a JSON spec. The script lays them out 16:9. Never write 
 - At most 5 bullets, each under 12 words, no sub-bullets, no full stops at the end.
 - A table has at most 6 rows and 4 columns; split bigger tables across slides.
 - Put the explanation in `notes` (speaker notes), not on the slide.
-- Plain text only: no markdown symbols, no LaTeX.
+- Plain text only in titles and bullets: no markdown symbols. A slide may carry one formula in `equation` as LaTeX (for example `E=mc^2`), drawn as a picture.
 - Do not invent statistics or sources.
 
 Pitfalls the script already handles (do not work around them): the canvas is 13.333 x 7.5 inches, bullets use real list formatting, text is shrunk to fit, every slide gets a title.

@@ -1,5 +1,6 @@
 """Chat API: REST for history, WebSocket for streaming replies."""
 
+import re
 import uuid
 from datetime import datetime
 
@@ -16,6 +17,9 @@ from app.scenes import validate_scene
 router = APIRouter()
 
 MAX_MESSAGE_CHARS = 20_000
+MAX_IMAGES = 3
+MAX_IMAGE_CHARS = 2_500_000  # base64 text per picture (about 1.8 MB); the page shrinks them first
+IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 HISTORY_MESSAGES = 30  # shortcut: last N messages only; summarise older history in M6
 
 
@@ -35,13 +39,20 @@ class MessageOut(BaseModel):
     sources: list[dict] | None
     activity: list[dict] | None
     lesson: dict | None
+    images: list[dict] | None
     cards: list[dict] | None
     created_at: datetime
+
+
+class ImageIn(BaseModel):
+    mime: str
+    data: str  # base64, no prefix
 
 
 class UserMessageIn(BaseModel):
     type: str
     content: str
+    images: list[ImageIn] = []
     conversation_id: uuid.UUID | None = None
 
 
@@ -89,12 +100,25 @@ async def chat_socket(ws: WebSocket):
             if not content or len(content) > MAX_MESSAGE_CHARS:
                 await ws.send_json({"type": "error", "message": "message empty or too long"})
                 continue
-            await _answer(ws, msg.conversation_id, content)
+            images = [i.model_dump() for i in msg.images]
+            if len(images) > MAX_IMAGES or any(
+                i["mime"] not in IMAGE_TYPES
+                or len(i["data"]) > MAX_IMAGE_CHARS
+                or not re.fullmatch(r"[A-Za-z0-9+/=]+", i["data"])
+                for i in images
+            ):
+                await ws.send_json(
+                    {"type": "error", "message": "Pictures must be jpeg, png or webp, up to three."}
+                )
+                continue
+            await _answer(ws, msg.conversation_id, content, images)
     except WebSocketDisconnect:
         pass
 
 
-async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str) -> None:
+async def _answer(
+    ws: WebSocket, conversation_id: uuid.UUID | None, content: str, images: list[dict] | None = None
+) -> None:
     async with Session() as db:
         conv = await db.get(Conversation, conversation_id) if conversation_id else None
         if conv is None:
@@ -104,7 +128,7 @@ async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str
             conv.langgraph_thread_id = str(conv.id)
         if conv.title == "New chat":  # made empty so materials could be added first
             conv.title = content[:80]
-        db.add(Message(conversation=conv, role="user", content=content))
+        db.add(Message(conversation=conv, role="user", content=content, images=images or None))
         await db.commit()
         rows = list(
             await db.scalars(
@@ -122,7 +146,9 @@ async def _answer(ws: WebSocket, conversation_id: uuid.UUID | None, content: str
         HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in rows[:-1]
     ]
     try:
-        result = await run_turn(ws.app.state.graph, conv_id, content, history, ws.send_json)
+        result = await run_turn(
+            ws.app.state.graph, conv_id, content, history, ws.send_json, images or []
+        )
     except Exception as e:  # noqa: BLE001 - report to the learner, keep the socket open
         await ws.send_json({"type": "error", "message": f"The tutor could not answer: {e}"})
         return

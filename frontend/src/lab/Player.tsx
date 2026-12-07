@@ -12,6 +12,7 @@ import type { Scene } from '../engine/schema/types.generated'
 import type { VariableStore } from '../engine/variables/store'
 import { useVariable } from './hooks'
 import { SPEEDS, type usePlayback } from './playback'
+import { setVoicePref, useVoicePref } from './voice'
 
 type Playback = ReturnType<typeof usePlayback>
 type Step = NonNullable<Scene['timeline']>['steps'][number]
@@ -52,6 +53,22 @@ export function useFullscreen(ref: React.RefObject<HTMLElement | null>) {
     }
   }
   return { on, available: true, toggle }
+}
+
+/** Which voice reads the narration. Shown only when the natural voice is installed on this computer. */
+function VoicePick() {
+  const { pref, status } = useVoicePref()
+  if (!status?.available) return null
+  const value = pref.engine === 'browser' ? 'browser' : pref.voice
+  return (
+    <label className="speed-pick" title="Narration voice">
+      <span className="sr-only">Narration voice</span>
+      <select value={value} aria-label="Voice" onChange={(e) => (e.target.value === 'browser' ? setVoicePref({ engine: 'browser' }) : setVoicePref({ engine: 'natural', voice: e.target.value }))}>
+        {status.voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+        <option value="browser">Browser voice</option>
+      </select>
+    </label>
+  )
 }
 
 // ---- over the stage -----------------------------------------------------------------------------
@@ -191,6 +208,7 @@ export function ControlBar({
           {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
         </select>
       </label>
+      <VoicePick />
       <button type="button" className="ctl icon" aria-label="Start the lesson again" title="Start again" onClick={playback.restart}>
         <RotateCcw size={16} aria-hidden="true" />
       </button>

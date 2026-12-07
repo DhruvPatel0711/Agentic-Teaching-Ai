@@ -35,6 +35,9 @@ A local, single-user AI tutor you can talk to. Upload your own study material (P
 3. **Backend.** `cd backend`, then `uv sync` and `uv run alembic upgrade head`.
 4. **Frontend.** `cd frontend`, then `npm install`.
 5. **Scene checker.** `cd frontend`, then `npm run build:validator`. The backend runs this Node command to check scenes with exactly the rules the browser uses (its tests skip themselves until it is built).
+6. **Share page** (optional). `cd frontend`, then `npm run build:share`. A scene can then be saved as one HTML file that opens offline.
+7. **Natural voice** (optional). Download `kokoro-v1.0.onnx` (about 325 MB) and `voices-v1.0.bin` (about 28 MB) from the [kokoro-onnx releases](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) into `data/models/`. The page then offers a voice picker; without the files it keeps using the browser's own voice. On an NVIDIA card the backend uses CUDA automatically (about 3x faster than real time); otherwise the CPU is about 2x slower than real time.
+8. **PDF and Excel values** (optional). Install [LibreOffice](https://www.libreoffice.org) (`winget install TheDocumentFoundation.LibreOffice`). PDF export and calculated Excel totals need it.
 
 ## Run
 

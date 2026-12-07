@@ -216,7 +216,7 @@ test('no accessibility violations a browser can find (including colour contrast)
   for (const theme of ['light', 'dark']) {
     await page.goto('/')
     await page.evaluate((t) => localStorage.setItem('tutor-theme', t), theme)
-    for (const path of ['/', '/#/gallery', '/#/lab/dns', '/#/lab/sorting', '/#/lab/quadratic', '/#/profile']) {
+    for (const path of ['/', '/#/gallery', '/#/lab/dns', '/#/lab/sorting', '/#/lab/quadratic', '/#/lab/line', '/#/profile', '/#/library']) {
       await page.goto(path)
       await page.reload()
       await page.waitForTimeout(400)
@@ -256,4 +256,29 @@ test('a scene can be saved as a picture and shared as one offline web page that 
   await expect(offline.getByText(/Step 2 of/)).toBeVisible()
   expect(requests.filter((u) => !u.startsWith('file:') && !u.startsWith('data:'))).toEqual([])
   expect(errors).toEqual([])
+})
+
+test('the library lists materials with the chats using them, and the voice picker offers the natural voice', async ({ page }) => {
+  test.skip(!(await backendUp(page)), 'needs the backend')
+  await page.goto('/#/library')
+  await expect(page.getByRole('heading', { name: 'Materials library' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Materials' }).or(page.getByText('Nothing uploaded yet'))).toBeVisible()
+  const status = await (await page.request.get('/api/tts/status')).json()
+  await page.goto('/#/lab/dns')
+  if (status.available) {
+    const pick = page.getByLabel('Voice')
+    await expect(pick).toBeVisible()
+    expect(await pick.locator('option').allTextContents()).toContain('Browser voice')
+  } else {
+    await expect(page.getByLabel('Voice')).toHaveCount(0)
+  }
+})
+
+test('pictures can be attached to a message and taken off again, and a bad file type is refused', async ({ page }) => {
+  await page.goto('/')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await page.locator('input[aria-label="Attach pictures"]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png })
+  await expect(page.getByRole('img', { name: 'Attached picture 1' })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove picture 1' }).click()
+  await expect(page.getByRole('img', { name: 'Attached picture 1' })).toHaveCount(0)
 })

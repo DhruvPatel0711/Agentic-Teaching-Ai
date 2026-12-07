@@ -2,8 +2,12 @@
 
 import csv
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
@@ -32,6 +36,51 @@ def csv_cell(value):
     if isinstance(value, str) and value[:1] in ("=", "+", "-", "@") and not re.fullmatch(r"-?[\d.,]+", value):
         return "'" + value
     return value
+
+
+def soffice() -> str | None:
+    for candidate in (
+        os.environ.get("SOFFICE"),
+        shutil.which("soffice"),
+        r"C:\Program Files\LibreOffice\program\soffice.exe",
+        "/usr/bin/soffice",
+    ):
+        if candidate and Path(candidate).exists():
+            return candidate
+    return None
+
+
+def with_cached_values(path: Path) -> bool:
+    """openpyxl saves formulas without results, so viewers that do not calculate show blanks.
+    Let LibreOffice calculate and save a copy; keep the copy only if every formula survived,
+    every value is present and no formula is an error. Returns whether the file was replaced."""
+    exe = soffice()
+    if exe is None:
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(
+            [exe, "--headless", "--calc", "--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", tmp, str(path)],
+            capture_output=True, timeout=120,
+        )  # fmt: skip
+        calculated = Path(tmp) / path.name
+        if not calculated.exists():
+            return False
+        before, after = load_workbook(path), load_workbook(calculated)
+        values = load_workbook(calculated, data_only=True)
+        for ws in before.worksheets:
+            if ws.title not in after.sheetnames:
+                return False
+            for row in ws.iter_rows():
+                for cell in row:
+                    if isinstance(cell.value, str) and cell.value.startswith("="):
+                        kept = after[ws.title][cell.coordinate].value
+                        got = values[ws.title][cell.coordinate].value
+                        if not (isinstance(kept, str) and kept.startswith("=")) or got is None or str(got).startswith("#"):
+                            return False
+            if after[ws.title].freeze_panes != ws.freeze_panes:
+                return False
+        shutil.copyfile(calculated, path)
+    return True
 
 
 def main() -> None:
@@ -101,8 +150,9 @@ def main() -> None:
     path = out_dir / f"{base}.xlsx"
     wb.save(path)
 
+    cached = formulas > 0 and with_cached_values(path)
     check = load_workbook(path)  # reopen: proves the file is valid
-    print(json.dumps({"file": path.name, "format": "xlsx", "checks": {"sheets": len(check.sheetnames), "formulas": formulas, "bytes": path.stat().st_size}}))
+    print(json.dumps({"file": path.name, "format": "xlsx", "checks": {"sheets": len(check.sheetnames), "formulas": formulas, "values_cached": cached, "bytes": path.stat().st_size}}))
 
 
 if __name__ == "__main__":

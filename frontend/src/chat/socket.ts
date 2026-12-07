@@ -54,6 +54,7 @@ export type ChatMessage = {
   activity?: ActivityStep[] | null
   lesson?: Scene | null
   cards?: Card[] | null
+  images?: { mime: string; data: string }[] | null
 }
 
 export type ActivityStep = { agent: string; text: string }

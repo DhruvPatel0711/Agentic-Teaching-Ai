@@ -150,16 +150,16 @@ export function useChat() {
     }
   }, [onEvent, refreshList])
 
-  const send = useCallback((content: string) => {
+  const send = useCallback((content: string, images: { mime: string; data: string }[] = []) => {
     if (!ws.current || ws.current.readyState !== WebSocket.OPEN) {
       setError('Not connected to the backend.')
       return
     }
     setError(null)
     setStreaming(true)
-    setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'user', content }])
+    setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'user', content, images: images.length ? images : null }])
     ws.current.send(
-      JSON.stringify({ type: 'user_message', content, conversation_id: activeRef.current }),
+      JSON.stringify({ type: 'user_message', content, conversation_id: activeRef.current, images }),
     )
   }, [])
 

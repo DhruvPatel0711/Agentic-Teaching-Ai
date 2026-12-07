@@ -60,25 +60,51 @@ def _system_prompt(base: str, state: TutorState) -> str:
     return "\n\n".join(parts)
 
 
+def _has_image(message: AnyMessage) -> bool:
+    return isinstance(message.content, list) and any(
+        isinstance(p, dict) and p.get("type") == "image_url" for p in message.content
+    )
+
+
+def _text_only(message: AnyMessage) -> AnyMessage:
+    """An earlier learner message that had pictures: keep its words, say a picture was there."""
+    if not _has_image(message):
+        return message
+    text = " ".join(
+        p.get("text", "")
+        for p in message.content
+        if isinstance(p, dict) and p.get("type") == "text"
+    )
+    return HumanMessage(f"{text}\n[The learner attached a picture earlier in the conversation.]")
+
+
 def _trim(messages: list[AnyMessage]) -> list[AnyMessage]:
-    """Last HISTORY_MESSAGES messages, starting at a learner message."""
+    """Last HISTORY_MESSAGES messages, starting at a learner message. Only the newest learner
+    message keeps its pictures: sending old ones again would cost tokens on every turn."""
     recent = messages[-HISTORY_MESSAGES:]
     first_human = next((i for i, m in enumerate(recent) if isinstance(m, HumanMessage)), 0)
-    return recent[first_human:]
+    recent = recent[first_human:]
+    last_human = max((i for i, m in enumerate(recent) if isinstance(m, HumanMessage)), default=-1)
+    return [m if i >= last_human else _text_only(m) for i, m in enumerate(recent)]
 
 
 async def tutor(state: TutorState) -> dict:
     write = get_stream_writer()
     base, digest = load_prompt("tutor")
+    trimmed = _trim(state["messages"])
+    last_human = next((m for m in reversed(trimmed) if isinstance(m, HumanMessage)), None)
+    seeing = last_human is not None and _has_image(
+        last_human
+    )  # the whole tool loop stays on a model that sees
     prompt: list[BaseMessage] = [
         SystemMessage(_system_prompt(base, state)),
-        *_trim(state["messages"]),
+        *trimmed,
     ]
     tools = tools_for(state) if state["steps"] < MAX_TOOL_CALLS else None
 
     result = StreamResult()
     async for text in stream_chat(
-        "tutor_agent",
+        "tutor_vision" if seeing else "tutor_agent",
         prompt,
         result,
         prompt_name="tutor",

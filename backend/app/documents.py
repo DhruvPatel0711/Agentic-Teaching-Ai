@@ -178,6 +178,39 @@ async def new_conversation(body: ConversationIn | None = None):
         return conv
 
 
+class ChatRef(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
+class LibraryItem(DocumentOut):
+    chats: list[ChatRef]
+
+
+@router.get("/api/library", response_model=list[LibraryItem])
+async def library():
+    """Every material the tutor can reach, and which conversations may use each."""
+    async with Session() as db:
+        docs = list(await db.scalars(select(Document).order_by(Document.created_at.desc())))
+        rows = (
+            await db.execute(
+                select(ConversationDocument.document_id, Conversation.id, Conversation.title)
+                .join(Conversation, Conversation.id == ConversationDocument.conversation_id)
+                .order_by(Conversation.updated_at.desc())
+            )
+        ).all()
+    by_doc: dict[uuid.UUID, list[ChatRef]] = {}
+    for doc_id, chat_id, title in rows:
+        by_doc.setdefault(doc_id, []).append(ChatRef(id=chat_id, title=title))
+    return [
+        LibraryItem(
+            **DocumentOut.model_validate(d, from_attributes=True).model_dump(),
+            chats=by_doc.get(d.id, []),
+        )
+        for d in docs
+    ]
+
+
 @router.get("/api/documents", response_model=list[DocumentOut])
 async def list_documents():
     async with Session() as db:

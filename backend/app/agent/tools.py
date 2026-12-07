@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMes
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
-from app import cards, memory
+from app import cards, memory, scene_library
 from app import skills as skill_lib
 from app.agent import assessor
 from app.agent.state import TutorState
@@ -467,6 +467,18 @@ async def _create_visual(args: dict, ctx: ToolContext) -> ToolOutcome:
     topic = str(args.get("topic", "")).strip()
     if not topic:
         return ToolOutcome("create_visual needs a topic.")
+    saved = await scene_library.find(topic)
+    if saved is not None:  # already built before: show it again, no model calls
+        ctx.activity("visualizer", "Reused a visual you already have")
+        ctx.emit({"type": "lesson", "scene": saved})
+        elements = [
+            {"id": e["id"], "label": e.get("label", e["id"])} for e in saved.get("elements", [])
+        ]
+        return ToolOutcome(
+            "A saved visual now appears below your reply. Introduce it in one or two sentences and "
+            "suggest one thing to try. Do not repeat what is on the screen.",
+            {"lesson_elements": elements, "lesson_steps": bool(saved.get("timeline"))},
+        )
     ctx.activity("tutor", f"Asked the Visualizer for a visual on {topic}")
     ctx.status("Choosing what to draw…")
     result = await generate_visual(topic)
@@ -481,6 +493,10 @@ async def _create_visual(args: dict, ctx: ToolContext) -> ToolOutcome:
         )
     fixed = " after one fix" if result.attempts > 1 else ""
     ctx.activity("visualizer", f"Built a visual from {names}{fixed}")
+    try:
+        await scene_library.remember(result.scene)
+    except Exception:  # noqa: BLE001 - keeping it is a bonus; the learner still gets the visual
+        pass
     ctx.emit({"type": "lesson", "scene": result.scene})
     elements = [
         {"id": e["id"], "label": e.get("label", e["id"])} for e in result.scene.get("elements", [])

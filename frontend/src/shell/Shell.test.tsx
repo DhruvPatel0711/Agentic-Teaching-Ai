@@ -57,7 +57,7 @@ test('a starter card sends its question', () => {
 
 test('the message box sends on Enter, not on Shift+Enter, and "/" jumps to it', () => {
   const send = vi.fn()
-  render(<Composer value="hello" onChange={() => {}} onSend={send} busy={false} />)
+  render(<Composer value="hello" onChange={() => {}} onSend={send} busy={false} pictures={[]} onPictures={() => {}} onRemovePicture={() => {}} />)
   const box = screen.getByLabelText('Message')
   fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
   expect(send).not.toHaveBeenCalled()
@@ -69,9 +69,9 @@ test('the message box sends on Enter, not on Shift+Enter, and "/" jumps to it', 
 })
 
 test('the send button waits while the tutor answers or the box is empty', () => {
-  const { rerender } = render(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} />)
+  const { rerender } = render(<Composer value="" onChange={() => {}} onSend={() => {}} busy={false} pictures={[]} onPictures={() => {}} onRemovePicture={() => {}} />)
   expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
-  rerender(<Composer value="hi" onChange={() => {}} onSend={() => {}} busy />)
+  rerender(<Composer value="hi" onChange={() => {}} onSend={() => {}} busy pictures={[]} onPictures={() => {}} onRemovePicture={() => {}} />)
   expect(screen.getByRole('button', { name: 'Waiting for the answer' })).toBeDisabled()
 })
 

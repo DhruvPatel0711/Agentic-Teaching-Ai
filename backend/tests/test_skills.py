@@ -167,3 +167,38 @@ def _clean_exports():
     yield
     for p in set(skills.EXPORTS_DIR.glob("*")) - before:
         shutil.rmtree(p, ignore_errors=True)
+
+
+EQ = r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}"
+
+
+def test_equations_become_pictures_in_word_and_slides():
+    doc = {
+        **DOC,
+        "sections": [{"heading": "Formula", "blocks": [{"type": "equation", "latex": EQ}]}],
+    }
+    r = skills.run_script(skills.discover(), "export-document", "render.py", doc)
+    assert r.ok and '"equations": 1' in r.message, r.message
+    deck = {"title": "Q", "slides": [{"title": "Quadratic formula", "equation": EQ}]}
+    d = skills.run_script(skills.discover(), "export-slides", "render.py", deck)
+    assert d.ok and '"equations": 1' in d.message, d.message
+
+
+def test_a_formula_the_renderer_rejects_falls_back_to_text_without_failing():
+    doc = {**DOC, "sections": [{"blocks": [{"type": "equation", "latex": r"\badcommand{"}]}]}
+    assert skills.run_script(skills.discover(), "export-document", "render.py", doc).ok
+
+
+@pytest.mark.skipif(
+    not __import__("pathlib").Path(r"C:\Program Files\LibreOffice\program\soffice.exe").exists()
+    and not shutil.which("soffice"),
+    reason="needs LibreOffice",
+)
+def test_excel_totals_carry_their_calculated_values():
+    r = skills.run_script(skills.discover(), "export-spreadsheet", "render.py", SHEET)
+    assert r.ok and '"values_cached": true' in r.message, r.message
+    from openpyxl import load_workbook
+
+    path = str(skills.EXPORTS_DIR / str(r.file_id) / str(r.file_name))
+    assert load_workbook(path)["Plan"]["B4"].value == "=SUM(B2:B3)"  # still a formula
+    assert load_workbook(path, data_only=True)["Plan"]["B4"].value == 3.5  # and it has its value

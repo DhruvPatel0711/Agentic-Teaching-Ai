@@ -45,6 +45,9 @@ class Message(Base):
     sources: Mapped[Any | None] = mapped_column(JSONB)  # cited chunks for RAG answers
     activity: Mapped[Any | None] = mapped_column(JSONB)  # what the agents did for this reply
     lesson: Mapped[Any | None] = mapped_column(JSONB)  # animated lesson scene shown with the reply
+    images: Mapped[Any | None] = mapped_column(
+        JSONB
+    )  # pictures the learner attached: mime + base64
     cards: Mapped[Any | None] = mapped_column(
         JSONB
     )  # interactive cards (quiz, practice, maths, document)
@@ -106,6 +109,19 @@ class Observation(Base):
 
 
 EMBEDDING_DIM = 768  # nomic-embed-text
+
+
+class SavedScene(Base):
+    """A visual the tutor built, kept so the same topic can be shown again without generating it."""
+
+    __tablename__ = "saved_scenes"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    title: Mapped[str] = mapped_column(String(200))
+    kit: Mapped[str] = mapped_column(String(40), default="")
+    digest: Mapped[str] = mapped_column(String(64), unique=True)  # same scene saved once
+    scene: Mapped[Any] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class ConversationDocument(Base):

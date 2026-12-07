@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Activity } from './chat/Activity'
 import { Cards } from './chat/Cards'
 import { Composer } from './chat/Composer'
+import { MAX_PICTURES, shrink, type Attached } from './chat/images'
 import { Markdown } from './chat/Markdown'
 import { MessageActions } from './chat/MessageActions'
 import { saveLesson, type ChatMessage, type Source } from './chat/socket'
@@ -28,6 +29,8 @@ export default function App() {
   const chat = useChat()
   const [draft, setDraft] = useState('')
   const [cited, setCited] = useState<Source | null>(null)
+  const [pictures, setPictures] = useState<Attached[]>([])
+  const [pictureError, setPictureError] = useState<string | null>(null)
   const [showMaterials, setShowMaterials] = useState(false)
   const [materialCount, setMaterialCount] = useState(0)
   const bottom = useRef<HTMLDivElement>(null)
@@ -37,14 +40,26 @@ export default function App() {
     if (chat.messages.length > 0) bottom.current?.scrollIntoView({ block: 'end' })
   }, [chat.messages, chat.status])
 
+  useEffect(() => {
+    // arriving from the library: open the chat that was picked there
+    const wanted = sessionStorage.getItem('open-chat')
+    if (wanted) {
+      sessionStorage.removeItem('open-chat')
+      void chat.open(wanted)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const lastLesson = chat.messages.findLast((m) => m.lesson)
   const waiting = chat.streaming && chat.messages.at(-1)?.role !== 'assistant'
 
   const submit = () => {
-    const text = draft.trim()
+    const text = draft.trim() || (pictures.length ? 'Please look at this picture and help me with it.' : '')
     if (!text || chat.streaming) return
-    chat.send(text)
+    chat.send(text, pictures.map(({ mime, data }) => ({ mime, data })))
     setDraft('')
+    setPictures([])
+    setPictureError(null)
   }
 
   return (
@@ -64,7 +79,12 @@ export default function App() {
               {m.role === 'assistant' ? (
                 <Markdown text={m.content} sources={m.sources} onCite={setCited} />
               ) : (
-                <p>{m.content}</p>
+                <>
+                  {m.images && m.images.length > 0 && (
+                    <div className="sent-pictures">{m.images.map((im, i) => <img key={i} src={`data:${im.mime};base64,${im.data}`} alt={`Picture you attached ${i + 1}`} />)}</div>
+                  )}
+                  <p>{m.content}</p>
+                </>
               )}
               {m.lesson && m.id !== 'streaming' && <LessonShare scene={m.lesson} />}
               {m.lesson && (
@@ -97,7 +117,14 @@ export default function App() {
           <div ref={bottom} />
         </div>
 
-        <Composer value={draft} onChange={setDraft} onSend={submit} busy={chat.streaming} />
+        <Composer value={draft} onChange={setDraft} onSend={submit} busy={chat.streaming} pictures={pictures} pictureError={pictureError}
+          onRemovePicture={(i) => setPictures((p) => p.filter((_, j) => j !== i))}
+          onPictures={(files) => {
+            setPictureError(null)
+            void Promise.all(files.slice(0, MAX_PICTURES - pictures.length).map(shrink))
+              .then((added) => setPictures((p) => [...p, ...added].slice(0, MAX_PICTURES)))
+              .catch((e) => setPictureError(e instanceof Error ? e.message : String(e)))
+          }} />
       </main>
       {showMaterials && <Materials conversationId={chat.activeId} ensure={chat.ensureConversation} onClose={() => setShowMaterials(false)} onCount={setMaterialCount} />}
       {cited && <PassageViewer source={cited} onClose={() => setCited(null)} />}

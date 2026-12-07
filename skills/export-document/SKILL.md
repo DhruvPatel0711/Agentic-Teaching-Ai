@@ -35,7 +35,7 @@ You write the content as a small JSON spec. The script lays it out. Never write 
 ```
 
 - `format`: `docx` (default), `pdf` or `markdown`.
-- Block types: `p`, `bullets`, `numbered`, `table` (`header`, `rows`), `quote`, `code`.
+- Block types: `p`, `bullets`, `numbered`, `table` (`header`, `rows`), `quote`, `code`, `equation` (`latex`, a formula such as `x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}`, drawn centred as a picture).
 - In `text` and `items`, `**bold**`, `*italic*` and `` `code` `` work.
 - At most about 12 sections, 8 to 12 short blocks each. Table cells are short phrases.
 
@@ -43,7 +43,7 @@ You write the content as a small JSON spec. The script lays it out. Never write 
 
 - One idea per paragraph; headings say what the section says, not "Introduction".
 - Use real bullets and tables; never type bullet characters or align with spaces.
-- Maths in plain text (x^2, sqrt(x)); the file has no equation typesetting yet.
+- Put formulas in `equation` blocks as LaTeX (basic TeX: fractions, roots, sums, Greek letters, sub/superscripts). Inside sentences keep maths plain (x^2).
 - Write numbers with their units. Spell out acronyms once.
 - Do not claim sources you were not given.
 

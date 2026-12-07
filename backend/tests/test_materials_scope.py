@@ -55,3 +55,23 @@ async def test_search_with_no_allowed_documents_finds_nothing():
 
 async def test_unknown_conversation_is_404(client):
     assert (await client.get(f"/api/conversations/{uuid.uuid4()}/documents")).status_code == 404
+
+
+async def test_library_lists_every_material_with_the_chats_using_it(client):
+    a = (await client.post("/api/conversations")).json()["id"]
+    doc = await client.post(
+        f"/api/conversations/{a}/documents",
+        files={"file": ("lib.txt", b"Mitochondria make energy.", "text/plain")},
+    )
+    doc_id = doc.json()["id"]
+    try:
+        items = (await client.get("/api/library")).json()
+        mine = next(i for i in items if i["id"] == doc_id)
+        assert [c["id"] for c in mine["chats"]] == [a] and mine["title"] == "lib.txt"
+    finally:
+        await client.delete(f"/api/documents/{doc_id}")
+        async with Session() as db:
+            conv = await db.get(Conversation, uuid.UUID(a))
+            if conv:
+                await db.delete(conv)
+                await db.commit()

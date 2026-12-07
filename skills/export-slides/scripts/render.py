@@ -37,6 +37,26 @@ def fit_size(items: list[str], base: float) -> float:
     return max(size, 18)
 
 
+def equation_png(latex: str, size: int = 20) -> bytes | None:
+    """A LaTeX formula as a transparent PNG (matplotlib's maths renderer); None if it cannot be drawn."""
+    try:
+        import io
+
+        import matplotlib
+
+        matplotlib.use("Agg")
+        from matplotlib import pyplot as plt
+
+        fig = plt.figure(figsize=(0.01, 0.01))
+        fig.text(0, 0, "$" + latex.strip().strip("$") + "$", fontsize=size)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=220, transparent=True, bbox_inches="tight", pad_inches=0.05)
+        plt.close(fig)
+        return buf.getvalue()
+    except Exception:  # noqa: BLE001 - a formula the renderer rejects falls back to plain text
+        return None
+
+
 def add_notes(slide, notes) -> None:
     if notes:
         slide.notes_slide.notes_text_frame.text = clean(notes)
@@ -63,7 +83,7 @@ def main() -> None:
             for r in p.runs:
                 style_run(r, 20, color=MUTED)
 
-    tables = bullets = 0
+    tables = bullets = equations = 0
     for s in list(spec.get("slides") or [])[:MAX_SLIDES]:
         slide = prs.slides.add_slide(content_layout)
         title = slide.shapes.title
@@ -91,6 +111,20 @@ def main() -> None:
                 r.text = "•  " + text  # shortcut: typed bullet; python-pptx has no list API
                 style_run(r, size)
                 bullets += 1
+        if s.get("equation"):
+            png = equation_png(str(s["equation"]), 28)
+            if png:
+                import io
+
+                top = Inches(1.9 if not items else 4.6)
+                from PIL import Image
+
+                px = Image.open(io.BytesIO(png)).width
+                slide.shapes.add_picture(io.BytesIO(png), Inches(0.8), top, width=Inches(min(11.5, px / 220)))
+                equations += 1
+            else:
+                box = slide.shapes.add_textbox(Inches(0.8), Inches(4.6), Inches(11.7), Inches(1))
+                box.text_frame.text = str(s["equation"])
         t = s.get("table")
         if t and (t.get("rows") or t.get("header")):
             header = [clean(h) for h in t.get("header") or []]
@@ -125,7 +159,7 @@ def main() -> None:
     prs.save(path)
     check = Presentation(str(path))  # reopen: proves the file is valid
     notes = sum(1 for sl in check.slides if sl.has_notes_slide and sl.notes_slide.notes_text_frame.text)
-    print(json.dumps({"file": path.name, "format": "pptx", "checks": {"slides": len(check.slides), "tables": tables, "bullets": bullets, "with_notes": notes, "bytes": path.stat().st_size}}))
+    print(json.dumps({"file": path.name, "format": "pptx", "checks": {"slides": len(check.slides), "tables": tables, "bullets": bullets, "with_notes": notes, "equations": equations, "bytes": path.stat().st_size}}))
 
 
 if __name__ == "__main__":

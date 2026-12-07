@@ -3,6 +3,8 @@ import App from './App.tsx'
 import { useTheme } from './ui/theme'
 import { LAB_SCENES } from './lab/scenes'
 import { Gallery } from './lab/Gallery'
+import { Library } from './library/Library'
+import { SavedScene } from './lab/SavedScene'
 import { Profile } from './profile/Profile'
 import { Lab } from './lab/Lab.tsx'
 import type { LabSceneName } from './lab/scenes.ts'
@@ -19,6 +21,9 @@ export default function Root() {
   )
   if (hash.startsWith('#/profile')) return <Profile />
   if (hash.startsWith('#/gallery')) return <Gallery />
+  if (hash.startsWith('#/library')) return <Library />
+  const saved = /^#\/lab\/saved\/([0-9a-f-]{36})$/.exec(hash)
+  if (saved) return <SavedScene key={saved[1]} id={saved[1]} />
   if (!hash.startsWith('#/lab')) return <App />
   const name: LabSceneName =
     (Object.keys(LAB_SCENES) as LabSceneName[]).find((n) => n !== 'queueing' && hash.startsWith(LAB_SCENES[n].href)) ?? 'queueing'

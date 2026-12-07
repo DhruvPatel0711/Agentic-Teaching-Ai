@@ -12,6 +12,7 @@ dependencies = [
     "fastapi[standard]>=0.165.1",
     "fpdf2>=2.9.0",
     "httpx>=0.29.0",
+    "kokoro-onnx>=0.6.1",
     "langchain-core>=1.9.0",
     "langchain-google-genai>=4.5.4",
     "langchain-groq>=1.2.1",
@@ -19,6 +20,15 @@ dependencies = [
     "langgraph>=1.2.25",
     "langgraph-checkpoint-postgres>=3.2.1",
     "markitdown[docx,pdf,pptx]>=0.1.10",
+    "matplotlib>=3.11.2",
+    "nvidia-cublas==13.10.0.20",
+    "nvidia-cuda-nvrtc==13.5.37",
+    "nvidia-cuda-runtime==13.5.37",
+    "nvidia-cudnn-cu13==9.29.0.40",
+    "nvidia-cufft==12.5.0.14",
+    "nvidia-curand==10.4.5.25",
+    "nvidia-nvjitlink==13.5.37",
+    "onnxruntime-gpu>=1.32.0",
     "openpyxl>=3.1.5",
     "pgvector>=0.5.1",
     "psycopg[binary,pool]>=3.3.9",
@@ -26,6 +36,7 @@ dependencies = [
     "python-docx>=1.2.0",
     "python-multipart>=0.0.34",
     "pyyaml>=6.0.4",
+    "soundfile>=0.14.0",
     "sqlalchemy[asyncio]>=2.1.9",
     "sympy>=1.14.0",
     "tiktoken>=0.14.0",
@@ -41,6 +52,7 @@ dev = [
 ]
 
 [tool.uv]
+override-dependencies = ["onnxruntime; python_version < '0'"]
 package = false
 
 [tool.ruff]

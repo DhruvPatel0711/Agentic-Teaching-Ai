@@ -21,3 +21,16 @@ def _keep_the_real_profile_clean(monkeypatch, request):
     from app import memory
 
     monkeypatch.setattr(memory, "record_quiz", nothing)
+
+
+@pytest.fixture(autouse=True)
+def _tools_do_not_touch_the_real_scene_library(monkeypatch):
+    """Tool tests must neither reuse nor add to the learner's real saved visuals."""
+    import types
+
+    from app.agent import tools
+
+    async def none(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(tools, "scene_library", types.SimpleNamespace(find=none, remember=none))

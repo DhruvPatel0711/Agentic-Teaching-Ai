@@ -106,12 +106,25 @@ async def materials_hint(question: str, only: list[uuid.UUID]) -> str | None:
     )
 
 
+def human_message(content: str, images: list[dict]) -> HumanMessage:
+    """The learner's message; with pictures it carries them as image parts next to the text."""
+    if not images:
+        return HumanMessage(content)
+    parts: list = [{"type": "text", "text": content}]
+    parts += [
+        {"type": "image_url", "image_url": {"url": f"data:{i['mime']};base64,{i['data']}"}}
+        for i in images
+    ]
+    return HumanMessage(content=parts)
+
+
 async def run_turn(
     graph,
     conversation_id: uuid.UUID,
     content: str,
     history: list[BaseMessage],
     emit: Emit,
+    images: list[dict] | None = None,
 ) -> TurnResult:
     """`history` holds earlier messages from the database; it only seeds a thread that has no
     checkpoint yet (for example a conversation from before the graph existed)."""
@@ -124,7 +137,7 @@ async def run_turn(
     allowed = await conversation_documents(conversation_id)
     materials = await ready_materials(allowed) if allowed else []
     turn_input = {
-        "messages": [*seed, HumanMessage(content)],
+        "messages": [*seed, human_message(content, images or [])],
         "sources": [],
         "steps": 0,
         "materials": materials,
