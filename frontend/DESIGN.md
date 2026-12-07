@@ -4,10 +4,10 @@ The look of the Tutor in one place. Tokens live in `src/design/tokens.css`; comp
 `var(--name)` and never raw colours. If a colour you need is missing, add a token first.
 
 ## Themes
-Light is the default look; dark follows the system, or the learner's choice in the sidebar (stored in the browser, `data-theme` on `<html>`). Both are defined in `src/design/tokens.css` with the same names, so components never know which is active. Dark contrast measured: ink on background 14.3, muted 6.8, accent 8.1, each status colour at least 5.4 on its tint.
+Light is the default look; dark follows the system, or the learner's choice in the sidebar (stored in the browser, `data-theme` on `<html>`). Both are defined in `src/design/tokens.css` with the same names, so components never know which is active. Contrast is checked in both themes by the axe sweep in `e2e/app.spec.ts`.
 
 ## Principles
-1. **Calm and readable.** A warm paper background, dark ink, one green accent. The lesson is the star.
+1. **Calm and readable.** Monochrome greys, dark ink, one orange accent. The lesson is the star.
 2. **Meaning never by colour alone.** Every status has a word or a symbol next to its colour (`✓ Healthy`, `⚠ Busy`, `✕ Overloaded`).
 3. **Motion explains, never decorates.** Packets show where things go; `prefers-reduced-motion` turns them off and the meaning stays in text.
 4. **Keyboard first.** Every control is reachable and shows a visible focus ring (`--focus-ring`).
@@ -40,7 +40,7 @@ Space steps: 4, 8, 12, 16, 24 (`--space-1` to `--space-5`).
 - **Cards for tool results** (quiz question, grade) use `--surface` with a `--line` border and a status chip.
 
 ## Quiet chrome, rich moments
-The frame (sidebar, rows, buttons, borders) uses the warm paper ramp, hairlines at 11% of the ink colour, and one green accent for the primary action and the thing being learned. Colour and detail go into the visual the tutor draws: on the home screen a working graph, in chat the scene, plot, bars or graph. Hover is a surface step, never movement; the only motion is a quick press and the typing dots.
+The frame (sidebar, rows, buttons, borders) uses a true grey ramp (no tint), hairlines at 12% of the ink colour, and one orange accent (`#c2410c` light, `#fb8c4a` dark) for the primary action, selection, focus and the thing being learned. Nothing else in the chrome is coloured; status colours appear only with a word or symbol, and scene tones only inside drawings. Colour and detail go into the visual the tutor draws: on the home screen a working graph, in chat the scene, plot, bars or graph. Hover is a surface step, never movement; the only motion is a quick press and the typing dots.
 
 ## Not allowed
 Purple gradients, glass blur, glow effects, colour-only status, text under 12 px, motion that cannot be turned off.

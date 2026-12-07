@@ -1,40 +1,40 @@
 /* Design tokens: the only place raw colours, radii and spacing are chosen.
-   Documented in ../../DESIGN.md. Warm paper palette, one green accent. */
+   Documented in ../../DESIGN.md. Monochrome greys, one orange accent. */
 :root {
-  /* surfaces and text */
-  --bg: #f7f4ee;
-  --panel: #f1ede4;
-  --surface: #fdfbf7;
-  --scene-bg: #fdfbf7;
-  --ink: #1f1b16;
-  --ink-2: #5e554a;
-  --raised: #efe9df;
-  --muted: #6b6256;
-  --line: color-mix(in srgb, var(--ink) 11%, transparent);
+  /* surfaces and text: true greys, no tint */
+  --bg: #f5f5f4;
+  --panel: #efefee;
+  --surface: #ffffff;
+  --scene-bg: #ffffff;
+  --ink: #141414;
+  --ink-2: #4a4a4a;
+  --raised: #ececeb;
+  --muted: #666666;
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
   --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
 
-  /* accent (one) and its tints */
-  --accent: #2f6f4f;
-  --accent-tint: #e7efe9;
-  --accent-soft: #eef5f0;
-  --accent-mid: #9cc5ad;
+  /* accent (one, orange) and its tints; #c2410c keeps 5:1 on white for text and white text on it */
+  --accent: #c2410c;
+  --accent-tint: #fde9dd;
+  --accent-soft: #fff3ec;
+  --accent-mid: #f3a37a;
   --user: var(--raised);
 
   /* status: a strong colour for text and borders, a pale one for backgrounds; always with a word or symbol */
-  --success: #2f7a4f; --success-bg: #e3f2e9;
-  --information: #2b6cb0; --information-bg: #e3eefa;
-  --warning: #8f5d0a; --warning-bg: #fbf0d9;
-  --critical: #b32020; --critical-bg: #fbe3e3;
-  --neutral: #6b655d; --neutral-bg: #eeeae3;
-  --error-text: #a33;
-  --mark-bg: #fffbea; --mark-line: #f0e3a8; /* the cited passage */
+  --success: #2f7a4f; --success-bg: #e6f2ea;
+  --information: #4a4a4a; --information-bg: #efefee;
+  --warning: #a16207; --warning-bg: #fdf3de;
+  --critical: #b42318; --critical-bg: #fde7e5;
+  --neutral: #666666; --neutral-bg: #efefee;
+  --error-text: #b42318;
+  --mark-bg: #fff3ec; --mark-line: #f3a37a; /* the cited passage */
 
-  /* drawing (the scene) */
-  --stroke: #8a8277;
-  --block-top: #f4efe5; --block-left: #e6dfd0; --block-right: #d6cdba;
-  --machine-left: #d3e4d9; --machine-right: #bcd3c4;
-  --track: #e8e1d4;
-  --axis: #b9b0a1;
+  /* drawing (the scene): grey blocks, the accent for machines */
+  --stroke: #8a8a8a;
+  --block-top: #f3f3f2; --block-left: #e2e2e1; --block-right: #cfcfce;
+  --machine-left: #fbd9c5; --machine-right: #f3bf9f;
+  --track: #e6e6e5;
+  --axis: #b0b0b0;
 
   /* shape */
   --font-ui: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -48,42 +48,42 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
   --focus-ring: 2px solid var(--accent);
   /* scene tones: a colour role per kind of thing; shapes derive their faces from these */
-  --tone-neutral: #b9ad98; --tone-green: #7fb36b; --tone-orange: #e8964a; --tone-purple: #9a86d8; --tone-blue: #5b95d6; --tone-red: #d96a5f;
-  --tone-ink: #1f1b16;
+  --tone-neutral: #a8a8a8; --tone-green: #7fb36b; --tone-orange: #ea6a2a; --tone-purple: #9a86d8; --tone-blue: #5b95d6; --tone-red: #d96a5f;
+  --tone-ink: #141414;
 
   --on-accent: #ffffff;
-  --shadow: 0 6px 24px rgba(40, 30, 10, 0.12);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.10);
   color-scheme: light;
 }
 
 /* Dark theme: follows the system unless the learner chose one (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-  --bg: #161513; --panel: #12110f; --surface: #1c1a18; --scene-bg: #1c1a18; --raised: #262421;
-  --ink: #efe9de; --ink-2: #aaa398; --muted: #988f84; --line: color-mix(in srgb, var(--ink) 11%, transparent); --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
+  --bg: #0f0f0f; --panel: #0b0b0b; --surface: #171717; --scene-bg: #171717; --raised: #232323;
+  --ink: #ededed; --ink-2: #a8a8a8; --muted: #949494; --line: color-mix(in srgb, var(--ink) 12%, transparent); --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
   --user: var(--raised);
-  --accent: #6fbf94; --accent-tint: #223629; --accent-soft: #1d2b23; --accent-mid: #3d6a52; --on-accent: #0f1a14;
-  --success: #5fc489; --success-bg: #1d3326; --information: #6aa8e6; --information-bg: #1c2d42;
-  --warning: #e0a64a; --warning-bg: #3a2d14; --critical: #ef7b7b; --critical-bg: #3d2020;
-  --neutral: #988f84; --neutral-bg: #2a2723; --error-text: #f08a8a;
-  --mark-bg: #3a3416; --mark-line: #6b5f1f;
-  --stroke: #9a9183; --block-top: #3a342c; --block-left: #302b24; --block-right: #28241e;
-  --machine-left: #2c4a3a; --machine-right: #25402f; --track: #3a352e; --axis: #6b655d;
-  --tone-neutral: #8a8175; --tone-green: #6aa85a; --tone-orange: #d98a43; --tone-purple: #8c78cc; --tone-blue: #5088c8; --tone-red: #cf5f55; --tone-ink: #f2ece1;
+  --accent: #fb8c4a; --accent-tint: #3a1f10; --accent-soft: #24160e; --accent-mid: #8a4520; --on-accent: #1a0c04;
+  --success: #5fc489; --success-bg: #17291e; --information: #a8a8a8; --information-bg: #232323;
+  --warning: #e8b04a; --warning-bg: #33280f; --critical: #f0857a; --critical-bg: #3a1c19;
+  --neutral: #949494; --neutral-bg: #232323; --error-text: #f0857a;
+  --mark-bg: #2a1a10; --mark-line: #8a4520;
+  --stroke: #8f8f8f; --block-top: #343434; --block-left: #2a2a2a; --block-right: #222222;
+  --machine-left: #5a2e16; --machine-right: #4a2612; --track: #2e2e2e; --axis: #5e5e5e;
+  --tone-neutral: #808080; --tone-green: #6aa85a; --tone-orange: #f07a3a; --tone-purple: #8c78cc; --tone-blue: #5088c8; --tone-red: #cf5f55; --tone-ink: #f0f0f0;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #161513; --panel: #12110f; --surface: #1c1a18; --scene-bg: #1c1a18; --raised: #262421;
-  --ink: #efe9de; --ink-2: #aaa398; --muted: #988f84; --line: color-mix(in srgb, var(--ink) 11%, transparent); --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
+  --bg: #0f0f0f; --panel: #0b0b0b; --surface: #171717; --scene-bg: #171717; --raised: #232323;
+  --ink: #ededed; --ink-2: #a8a8a8; --muted: #949494; --line: color-mix(in srgb, var(--ink) 12%, transparent); --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
   --user: var(--raised);
-  --accent: #6fbf94; --accent-tint: #223629; --accent-soft: #1d2b23; --accent-mid: #3d6a52; --on-accent: #0f1a14;
-  --success: #5fc489; --success-bg: #1d3326; --information: #6aa8e6; --information-bg: #1c2d42;
-  --warning: #e0a64a; --warning-bg: #3a2d14; --critical: #ef7b7b; --critical-bg: #3d2020;
-  --neutral: #988f84; --neutral-bg: #2a2723; --error-text: #f08a8a;
-  --mark-bg: #3a3416; --mark-line: #6b5f1f;
-  --stroke: #9a9183; --block-top: #3a342c; --block-left: #302b24; --block-right: #28241e;
-  --machine-left: #2c4a3a; --machine-right: #25402f; --track: #3a352e; --axis: #6b655d;
-  --tone-neutral: #8a8175; --tone-green: #6aa85a; --tone-orange: #d98a43; --tone-purple: #8c78cc; --tone-blue: #5088c8; --tone-red: #cf5f55; --tone-ink: #f2ece1;
+  --accent: #fb8c4a; --accent-tint: #3a1f10; --accent-soft: #24160e; --accent-mid: #8a4520; --on-accent: #1a0c04;
+  --success: #5fc489; --success-bg: #17291e; --information: #a8a8a8; --information-bg: #232323;
+  --warning: #e8b04a; --warning-bg: #33280f; --critical: #f0857a; --critical-bg: #3a1c19;
+  --neutral: #949494; --neutral-bg: #232323; --error-text: #f0857a;
+  --mark-bg: #2a1a10; --mark-line: #8a4520;
+  --stroke: #8f8f8f; --block-top: #343434; --block-left: #2a2a2a; --block-right: #222222;
+  --machine-left: #5a2e16; --machine-right: #4a2612; --track: #2e2e2e; --axis: #5e5e5e;
+  --tone-neutral: #808080; --tone-green: #6aa85a; --tone-orange: #f07a3a; --tone-purple: #8c78cc; --tone-blue: #5088c8; --tone-red: #cf5f55; --tone-ink: #f0f0f0;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); color-scheme: dark;
 }
