@@ -1,6 +1,6 @@
 import '@xyflow/react/dist/style.css'
 import { Background, BackgroundVariant, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Node, type NodeChangeset } from '@xyflow/react'
-import { Clapperboard, FileText, Maximize, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
+import { Clapperboard, FileText, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listSavedScenes } from './library'
 import { shrink } from '../chat/images'
@@ -13,6 +13,8 @@ import { BlockView, type BlockNode } from './blocks'
 import { addBlocks, freeSpot, removeBlocks, useBoard } from './store'
 import { newId, SIZE, type Block, type BlockType, type BoardDoc } from './types'
 import { useAutosave } from './useAutosave'
+import { useBoardChat } from './useBoardChat'
+import { CommandBar } from './CommandBar'
 
 const nodeTypes = { block: BlockView }
 
@@ -25,6 +27,7 @@ function toNodes(doc: BoardDoc, prev: Node[], onFocus: (id: string) => void): Bl
     width: b.w,
     height: b.h,
     dragHandle: '.block-drag',
+    zIndex: b.type === 'frame' ? -1 : 0,
     selected: old.get(b.id)?.selected ?? false,
     data: { block: b, onFocus },
   }))
@@ -43,7 +46,16 @@ function Board({ id }: { id: string }) {
   const [focus, setFocus] = useState<string | null>(null)
   const [picker, setPicker] = useState<'scene' | 'material' | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [asking, setAsking] = useState(false)
   useAutosave()
+  const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  const glideTo = useCallback((blockId: string) => {
+    window.setTimeout(() => {
+      const b = useBoard.getState().doc.blocks.find((x) => x.id === blockId)
+      if (b) void flow.setCenter(b.x + b.w / 2, b.y + b.h / 2, { zoom: Math.max(flow.getZoom(), 0.7), duration: reduce ? 0 : 400 })
+    }, 40)
+  }, [flow, reduce])
+  const chat = useBoardChat(glideTo)
 
   useEffect(() => {
     getBoard(id).then(load).catch((e) => useBoard.getState().setError(String(e.message ?? e)))
@@ -82,6 +94,7 @@ function Board({ id }: { id: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (editingText(e.target)) return
+      if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !e.ctrlKey && !e.metaKey)) { e.preventDefault(); setAsking(true); return }
       if (e.shiftKey && e.code === 'Digit1') { e.preventDefault(); void flow.fitView({ padding: '8%', duration: 300 }); return }
       if (!(e.ctrlKey || e.metaKey)) return
       const k = e.key.toLowerCase()
@@ -117,7 +130,7 @@ function Board({ id }: { id: string }) {
     <main className="board-page" aria-label={`Board: ${info.title}`}>
       <ReactFlow
         nodes={nodes}
-        edges={doc.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.label }))}
+        edges={doc.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.label, className: 'board-edge', labelBgPadding: [6, 3] as [number, number], labelBgBorderRadius: 6 }))}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
         defaultViewport={doc.view}
@@ -136,7 +149,7 @@ function Board({ id }: { id: string }) {
           <input className="board-title" aria-label="Board title" value={info.title} maxLength={200}
             onChange={(e) => useBoard.setState((s) => ({ info: s.info && { ...s.info, title: e.target.value }, dirty: true }))} />
           <span className="board-status muted" role="status">{error ?? (useBoard.getState().dirty ? 'Saving…' : 'Saved')}</span>
-          <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><Undo2 size={16} aria-hidden="true" /></button>
+          <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length || chat.busy} onClick={undo}><Undo2 size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => void flow.fitView({ padding: '8%', duration: 300 })}><Maximize size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><Redo2 size={16} aria-hidden="true" /></button>
         </Panel>
@@ -147,6 +160,7 @@ function Board({ id }: { id: string }) {
           <a href="#/gallery" title="Visual lab"><FlaskConical size={16} aria-hidden="true" /><span className="sr-only">Visual lab</span></a>
         </Panel>
         <Panel position="bottom-center" className="board-add" aria-label="Add to the board">
+          <button type="button" className="chip-btn ask" onClick={() => setAsking(true)} title="Ask the tutor (/ or Ctrl+K)"><Sparkles size={14} aria-hidden="true" /> Ask</button>
           <button type="button" className="chip-btn" onClick={() => place('note', { text: '' })}><StickyNote size={14} aria-hidden="true" /> Note</button>
           <button type="button" className="chip-btn" onClick={() => fileInput.current?.click()}><ImageIcon size={14} aria-hidden="true" /> Picture</button>
           <button type="button" className="chip-btn" onClick={() => setPicker('scene')}><Clapperboard size={14} aria-hidden="true" /> Scene</button>
@@ -160,6 +174,21 @@ function Board({ id }: { id: string }) {
         </Panel>
       </ReactFlow>
 
+      {asking && (
+        <CommandBar
+          busy={chat.busy}
+          selected={nodes.filter((n) => n.selected).length}
+          onClose={() => setAsking(false)}
+          onAsk={async (q) => {
+            const chosen = nodesRef.current.filter((n) => n.selected).map((n) => n.id)
+            const centre = flow.screenToFlowPosition({ x: innerWidth / 2, y: innerHeight / 2 })
+            const ok = await chat.ask(q, chosen, centre)
+            if (ok) setAsking(false)
+            return ok
+          }}
+        />
+      )}
+      {chat.busy && <p className="board-turn-status" role="status">{chat.status ?? 'The tutor is answering…'}</p>}
       {picker === 'scene' && <ScenePicker onClose={() => setPicker(null)} onPick={(scene) => { setPicker(null); place('scene', { scene }) }} />}
       {picker === 'material' && <MaterialPicker onClose={() => setPicker(null)} onPick={(d) => { setPicker(null); place('material', { document_id: d.id, title: d.title }) }} />}
       {focused && focused.type === 'scene' && (

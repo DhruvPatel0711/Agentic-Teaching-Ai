@@ -1,7 +1,7 @@
 """Boards API: one canvas per chat, saved whole with a version number."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 
 from app.board_doc import BoardError, check, empty_doc, materials, scene_digests
 from app.db import Session
-from app.models import Board, Conversation, ConversationDocument, Document
+from app.models import Board, BoardSnapshot, Conversation, ConversationDocument, Document
 from app.scenes import validate_scene
 
 router = APIRouter()
@@ -155,3 +155,75 @@ async def delete_board(board_id: uuid.UUID):
         if conv is not None:
             await db.delete(conv)
         await db.commit()
+
+
+KEEP_RECENT = 50
+KEEP_DAYS = 30
+
+
+class SnapshotIn(BaseModel):
+    reason: str = Field(pattern=r"^(tutor|timer|manual|migration)$")
+    doc: dict
+
+
+class SnapshotOut(BaseModel):
+    id: uuid.UUID
+    reason: str
+    created_at: datetime
+    blocks: int
+
+
+@router.post("/api/boards/{board_id}/snapshots", response_model=SnapshotOut, status_code=201)
+async def create_snapshot(board_id: uuid.UUID, body: SnapshotIn):
+    """A restore point. Kept: the newest 50, plus the first of each day for 30 days."""
+    try:
+        doc = check(body.doc)
+    except BoardError as e:
+        raise HTTPException(422, str(e)) from e
+    async with Session() as db:
+        if await db.get(Board, board_id) is None:
+            raise HTTPException(404, "board not found")
+        snap = BoardSnapshot(board_id=board_id, reason=body.reason, doc=doc.model_dump())
+        db.add(snap)
+        await db.flush()
+        rows = list(
+            await db.scalars(
+                select(BoardSnapshot)
+                .where(BoardSnapshot.board_id == board_id)
+                .order_by(BoardSnapshot.created_at.desc())
+            )
+        )
+        days: set = set()
+        cutoff = datetime.now() - timedelta(days=KEEP_DAYS)
+        for i, row in enumerate(rows):
+            day = row.created_at.date() if row.created_at else None
+            keep = i < KEEP_RECENT or (
+                row.created_at and row.created_at > cutoff and day not in days
+            )
+            if day is not None:
+                days.add(day)
+            if not keep:
+                await db.delete(row)
+        await db.commit()
+        await db.refresh(snap)
+        return SnapshotOut(
+            id=snap.id, reason=snap.reason, created_at=snap.created_at, blocks=len(doc.blocks)
+        )
+
+
+@router.get("/api/boards/{board_id}/snapshots", response_model=list[SnapshotOut])
+async def list_snapshots(board_id: uuid.UUID):
+    async with Session() as db:
+        rows = list(
+            await db.scalars(
+                select(BoardSnapshot)
+                .where(BoardSnapshot.board_id == board_id)
+                .order_by(BoardSnapshot.created_at.desc())
+            )
+        )
+    return [
+        SnapshotOut(
+            id=r.id, reason=r.reason, created_at=r.created_at, blocks=len(r.doc.get("blocks", []))
+        )
+        for r in rows
+    ]

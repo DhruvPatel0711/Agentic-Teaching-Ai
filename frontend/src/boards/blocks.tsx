@@ -1,9 +1,10 @@
-import { NodeResizer, useViewportStore, type Node, type NodeProps } from '@xyflow/react'
+import { Handle, NodeResizer, Position, useViewportStore, type Node, type NodeProps } from '@xyflow/react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { FileText, GripHorizontal, Image as ImageIcon, Maximize2, StickyNote, Trash2, Clapperboard, HelpCircle, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Cards } from '../chat/Cards'
+import { Markdown } from '../chat/Markdown'
 import type { Card } from '../chat/socket'
 import type { Scene } from '../engine/schema/types.generated'
 import { SceneBody } from '../lab/SceneBody'
@@ -31,8 +32,18 @@ function title(block: Block): string {
   const d = block.data as Record<string, unknown>
   if (block.type === 'scene') return String((d.scene as Scene | undefined)?.metadata?.title ?? 'Scene')
   if (block.type === 'material' || block.type === 'image') return String(d.title ?? LABEL[block.type])
-  if (block.type === 'note') return String(d.text ?? '').split('\n')[0].slice(0, 60) || 'Note'
+  if (block.type === 'note') return String(d.text ?? '').replace(/[#*_`>]/g, '').trim().split('\n')[0].slice(0, 60) || (d.role === 'answer' ? 'Answer' : 'Note')
   return LABEL[block.type]
+}
+
+/** Where connectors attach: out on the right, in on the left (drawing your own comes later). */
+function Ends() {
+  return (
+    <>
+      <Handle type="target" position={Position.Left} isConnectable={false} className="board-end" />
+      <Handle type="source" position={Position.Right} isConnectable={false} className="board-end" />
+    </>
+  )
 }
 
 /** The frame every block shares: a drag strip with its kind and title, resize handles when selected. */
@@ -41,6 +52,7 @@ function Shell({ block, selected, children, actions }: { block: Block; selected:
   return (
     <div className={`board-block kind-${block.type}${selected ? ' is-selected' : ''}`} role="group" aria-label={`${LABEL[block.type]}: ${title(block)}`}>
       <NodeResizer isVisible={selected} minWidth={160} minHeight={80} lineClassName="board-resize-line" handleClassName="board-resize-handle" />
+      <Ends />
       <header className="block-drag" title="Drag to move">
         <GripHorizontal size={14} aria-hidden="true" className="grip" />
         <Icon size={14} aria-hidden="true" />
@@ -51,6 +63,26 @@ function Shell({ block, selected, children, actions }: { block: Block; selected:
         </button>
       </header>
       <div className="block-body nodrag nowheel">{children}</div>
+    </div>
+  )
+}
+
+/** Tutor answers (and notes the tutor writes) are markdown with maths; Edit switches to plain text. */
+function MarkdownNote({ block }: { block: Block }) {
+  const [editing, setEditing] = useState(false)
+  const text = String(block.data.text ?? '')
+  const saw = block.data.saw as string[] | undefined
+  if (editing) {
+    return (
+      <textarea className="note-markdown-edit" aria-label="Note text" autoFocus defaultValue={text}
+        onChange={(e) => edit(block.id, { text: e.target.value }, `note:${block.id}`)} onBlur={() => setEditing(false)} />
+    )
+  }
+  return (
+    <div className="note-markdown" onDoubleClick={() => block.status !== 'streaming' && setEditing(true)}>
+      {text ? <Markdown text={text} /> : <p className="muted">{block.status === 'streaming' ? 'Thinking…' : 'Empty note'}</p>}
+      {block.status === 'streaming' && text && <span className="note-cursor" aria-hidden="true" />}
+      {saw && block.status !== 'streaming' && <p className="note-saw muted">Tutor saw the board outline and {saw.length} block{saw.length === 1 ? '' : 's'} in full</p>}
     </div>
   )
 }
@@ -93,12 +125,26 @@ function CardBody({ block }: { block: Block }) {
   return <Cards cards={[card]} conversationId={conversation} busy={false} onAsk={() => {}} onChange={(c) => edit(block.id, { card: c })} />
 }
 
+/** A named area behind a group of blocks. */
+function FrameView({ block, selected }: { block: Block; selected: boolean }) {
+  return (
+    <div className={`board-frame${selected ? ' is-selected' : ''}`} role="group" aria-label={`Frame: ${String(block.data.title ?? 'Frame')}`}>
+      <NodeResizer isVisible={selected} minWidth={200} minHeight={120} lineClassName="board-resize-line" handleClassName="board-resize-handle" />
+      <Ends />
+      <header className="block-drag frame-title">{String(block.data.title ?? 'Frame')}</header>
+    </div>
+  )
+}
+
 export function BlockView({ data, selected }: NodeProps<BlockNode>) {
   const { block, onFocus } = data
   let body: ReactNode
   let actions: ReactNode = null
   switch (block.type) {
-    case 'note': body = <NoteBody block={block} />; break
+    case 'note':
+      body = block.data.format === 'markdown' ? <MarkdownNote block={block} /> : <NoteBody block={block} />
+      break
+    case 'frame': return <FrameView block={block} selected={!!selected} />
     case 'scene':
       body = <SceneBlockBody block={block} />
       actions = <button type="button" className="block-btn nodrag" aria-label="Open full screen" onClick={() => onFocus(block.id)}><Maximize2 size={13} aria-hidden="true" /></button>

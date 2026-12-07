@@ -13,6 +13,9 @@ export interface BoardState {
   future: BoardDoc[]
   dirty: boolean
   error: string | null
+  /** The tutor turn in progress: all its changes are one undo step, and undo waits for it. */
+  turn: string | null
+  setTurn: (turn: string | null) => void
   load: (info: BoardInfo) => void
   /** A change worth undoing. `key` merges rapid edits of the same thing (typing) into one step. */
   commit: (next: BoardDoc, key?: string) => void
@@ -32,25 +35,29 @@ export const useBoard = create<BoardState>((set, get) => ({
   future: [],
   dirty: false,
   error: null,
+  turn: null,
+  setTurn: (turn) => set({ turn }),
   load: (info) => set({ info, doc: info.doc, past: [], future: [], dirty: false, error: null }),
   commit: (next, key) => {
     const { doc, past } = get()
     if (next === doc) return
     const last = past[past.length - 1]
     const now = Date.now()
-    const merge = key && last?.key === key && now - last.at < COALESCE_MS
+    const merge = !!key && last?.key === key && (key === get().turn || now - last.at < COALESCE_MS)
     const nextPast = merge ? [...past.slice(0, -1), { ...last, at: now }] : [...past, { doc, key, at: now }].slice(-HISTORY)
     set({ doc: next, past: nextPast, future: [], dirty: true })
   },
   quiet: (next) => set({ doc: next, dirty: true }),
   undo: () => {
-    const { doc, past, future } = get()
+    const { doc, past, future, turn } = get()
+    if (turn) return // finish or stop the answer first
     const last = past[past.length - 1]
     if (!last) return
     set({ doc: { ...last.doc, view: doc.view }, past: past.slice(0, -1), future: [doc, ...future], dirty: true })
   },
   redo: () => {
-    const { doc, past, future } = get()
+    const { doc, past, future, turn } = get()
+    if (turn) return
     const next = future[0]
     if (!next) return
     set({ doc: { ...next, view: doc.view }, past: [...past, { doc, at: Date.now() }], future: future.slice(1), dirty: true })

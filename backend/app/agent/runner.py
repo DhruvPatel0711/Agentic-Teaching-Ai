@@ -125,6 +125,7 @@ async def run_turn(
     history: list[BaseMessage],
     emit: Emit,
     images: list[dict] | None = None,
+    board: dict | None = None,
 ) -> TurnResult:
     """`history` holds earlier messages from the database; it only seeds a thread that has no
     checkpoint yet (for example a conversation from before the graph existed)."""
@@ -145,6 +146,7 @@ async def run_turn(
         "profile": await memory.profile_summary(),
         "conversation_id": str(conversation_id),
         "hint": await materials_hint(content, allowed) if materials else None,
+        "board": board,
     }
     result = TurnResult()
     segment = ""  # text of the Tutor call in progress; a tool call after it discards it

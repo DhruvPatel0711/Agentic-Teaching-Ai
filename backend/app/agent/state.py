@@ -21,4 +21,5 @@ class TutorState(TypedDict):
     lesson_steps: (
         bool  # the latest visual has narrated steps, so detour steps can be added (persists)
     )
+    board: dict | None  # when asked from a board: {id, blocks: {id: type}, context: str}
     pending_question: dict | None  # quiz question awaiting the learner's answer (persists)

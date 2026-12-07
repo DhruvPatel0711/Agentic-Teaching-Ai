@@ -14,6 +14,7 @@ from app import cards, memory, scene_library
 from app import skills as skill_lib
 from app.agent import assessor
 from app.agent.state import TutorState
+from app.board_doc import EDGE_LABELS
 from app.exports import FORMATS
 from app.lessons.generate import generate_visual
 from app.mathsolve import OPERATIONS, MathError
@@ -112,6 +113,32 @@ class RunSkillArgs(BaseModel):
     name: str = Field(description="The skill's name, for example export-document")
     script: str = Field(description="The script file name listed by load_skill, like render.py")
     spec: dict = Field(description="The JSON spec the skill's instructions describe")
+
+
+class BoardOp(BaseModel):
+    op: str = Field(description="add_note, update_note, move, connect, group or delete")
+    id: str | None = Field(
+        default=None, description="The block to change (update_note, move, delete)"
+    )
+    text: str | None = Field(
+        default=None, description="Note text in markdown (add_note, update_note)"
+    )
+    near: str | None = Field(default=None, description="Place beside this block (add_note, move)")
+    source: str | None = Field(default=None, description="connect: from this block")
+    target: str | None = Field(default=None, description="connect: to this block")
+    label: str | None = Field(
+        default=None,
+        description="connect: one of " + ", ".join(EDGE_LABELS),
+    )
+    ids: list[str] | None = Field(default=None, description="group: the blocks to put in a frame")
+    connect_to: list[str] | None = Field(
+        default=None, description="add_note: connect the new note to these blocks (with label)"
+    )
+    title: str | None = Field(default=None, description="group: the frame's name")
+
+
+class BoardOpsArgs(BaseModel):
+    ops: list[BoardOp] = Field(min_length=1, max_length=20)
 
 
 class NoArgs(BaseModel):
@@ -213,6 +240,13 @@ RUN_SKILL = _tool(
     "use it to produce the file, which then appears on the learner's screen to download.",
     RunSkillArgs,
 )
+BOARD_OPS = _tool(
+    "board_ops",
+    "Change the learner's board: add or rewrite notes, move, delete or connect blocks, or group "
+    "blocks into a named frame. One call carries all changes for this answer; the learner can "
+    "undo them in one step. To link a new note, give connect_to on its add_note.",
+    BoardOpsArgs,
+)
 ALL_TOOLS = [
     SEARCH,
     FETCH,
@@ -226,6 +260,10 @@ ALL_TOOLS = [
     PRACTICE,
     SOLVE,
     DOCUMENT,
+    LOAD_SKILL,
+    SKILL_RESOURCE,
+    RUN_SKILL,
+    BOARD_OPS,
 ]
 
 
@@ -258,6 +296,8 @@ def tools_for(state: TutorState) -> list[StructuredTool]:
         tools.remove(HIGHLIGHT)
     if not state.get("lesson_steps"):
         tools.remove(DETOUR)
+    if not state.get("board"):
+        tools.remove(BOARD_OPS)
     found = skill_lib.discover()
     if not found:
         tools.remove(LOAD_SKILL)
@@ -284,6 +324,7 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "load_skill": _load_skill,
         "read_skill_resource": _read_skill_resource,
         "run_skill_script": _run_skill_script,
+        "board_ops": _board_ops,
     }
     handler = handlers.get(name)
     if handler is None:
@@ -667,4 +708,112 @@ async def _run_skill_script(args: dict, ctx: ToolContext) -> ToolOutcome:
         f"The file '{result.file_name}' was made ({result.message}) and is on the learner's screen "
         "with a download button. Say in one or two sentences what it holds and offer one change. "
         "Do not paste its content or mention file paths."
+    )
+
+
+EDIT_OPS = {
+    "update_note",
+    "move",
+    "delete",
+    "group",
+}  # change what is already there: snapshot first
+
+
+async def _board_ops(args: dict, ctx: ToolContext) -> ToolOutcome:
+    board = ctx.state.get("board")
+    if not board:
+        return ToolOutcome("board_ops only works when the learner asks from a board.")
+    blocks: dict[str, str] = dict(board["blocks"])
+    done: set[str] = set(
+        board.get("done", [])
+    )  # the same change asked twice in one turn is made once
+    out, problems = [], []
+    for raw in args.get("ops", [])[:20]:
+        op = str(raw.get("op", ""))
+        if op == "add_note":
+            text = str(raw.get("text") or "").strip()
+            if not text:
+                problems.append("add_note needs text")
+                continue
+            new = f"t_{uuid.uuid4().hex[:8]}"
+            sig = f"add_note:{text[:200]}"
+            if sig in done:
+                continue
+            done.add(sig)
+            near = raw.get("near") if raw.get("near") in blocks else None
+            out.append({"op": "add_note", "id": new, "text": text[:20_000], "near": near})
+            blocks[new] = "note"
+            label = str(raw.get("label") or "related")
+            for other in (raw.get("connect_to") or [])[:6]:
+                if other in blocks:  # the new note's id is only known here, so links are made here
+                    out.append(
+                        {
+                            "op": "connect",
+                            "id": f"e_{uuid.uuid4().hex[:8]}",
+                            "source": new,
+                            "target": other,
+                            "label": label if label in EDGE_LABELS else "related",
+                        }
+                    )
+        elif op == "update_note":
+            if blocks.get(raw.get("id")) != "note" or not str(raw.get("text") or "").strip():
+                problems.append(f"update_note needs an existing note id and text ({raw.get('id')})")
+                continue
+            out.append({"op": "update_note", "id": raw["id"], "text": str(raw["text"])[:20_000]})
+        elif op == "move":
+            if raw.get("id") not in blocks or raw.get("near") not in blocks:
+                problems.append(f"move needs existing id and near ({raw.get('id')})")
+                continue
+            out.append({"op": "move", "id": raw["id"], "near": raw["near"]})
+        elif op == "connect":
+            label = str(raw.get("label") or "related")
+            if (
+                raw.get("source") not in blocks
+                or raw.get("target") not in blocks
+                or label not in EDGE_LABELS
+            ):
+                problems.append("connect needs existing source and target and a known label")
+                continue
+            out.append(
+                {
+                    "op": "connect",
+                    "id": f"e_{uuid.uuid4().hex[:8]}",
+                    "source": raw["source"],
+                    "target": raw["target"],
+                    "label": label,
+                }
+            )
+        elif op == "group":
+            ids = [i for i in (raw.get("ids") or []) if i in blocks and blocks[i] != "frame"]
+            if len(ids) < 2:
+                problems.append("group needs at least two existing blocks")
+                continue
+            title = str(raw.get("title") or "Group")[:80]
+            if f"group:{title}" in done:
+                continue
+            done.add(f"group:{title}")
+            new = f"f_{uuid.uuid4().hex[:8]}"
+            out.append({"op": "group", "id": new, "ids": ids, "title": title})
+            blocks[new] = "frame"
+        elif op == "delete":
+            if raw.get("id") not in blocks:
+                problems.append(f"delete needs an existing id ({raw.get('id')})")
+                continue
+            out.append({"op": "delete", "id": raw["id"]})
+            blocks.pop(raw["id"], None)
+        else:
+            problems.append(f"unknown op {op}")
+    if out:
+        ctx.emit(
+            {"type": "board_ops", "ops": out, "snapshot": any(o["op"] in EDIT_OPS for o in out)}
+        )
+        ctx.activity(
+            "tutor", f"Changed the board ({len(out)} change{'s' if len(out) != 1 else ''})"
+        )
+    note = f" Skipped: {'; '.join(problems)}." if problems else ""
+    return ToolOutcome(
+        f"Applied {len(out)} change{'s' if len(out) != 1 else ''} to the board.{note} "
+        "The learner sees them now and can undo them in one step. Do not call board_ops again "
+        "for the same changes; say briefly what you changed.",
+        {"board": {**board, "blocks": blocks, "done": sorted(done)}},
     )

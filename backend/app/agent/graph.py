@@ -45,6 +45,17 @@ def _system_prompt(base: str, state: TutorState) -> str:
     hint = state.get("hint")
     if hint and state["steps"] == 0:
         parts.append(hint)
+    board = state.get("board")
+    if board:
+        parts.append(
+            "You are answering on the learner's board, a canvas of blocks. Your written reply "
+            "streams into a note block beside their question automatically, and any visual, quiz, "
+            "practice set, worked maths or file you make appears as a block next to it, joined by "
+            "a connector. Keep replies short and well structured, since they live on a canvas. To "
+            "change the board itself (add a note, rewrite a note, move or delete a block, connect "
+            "blocks, group blocks into a named frame), call board_ops with block ids from the "
+            "outline. Do not paste board contents back.\n\n" + board["context"]
+        )
     elements = state.get("lesson_elements")
     if elements:
         listing = "; ".join(f"{e['id']} = {e['label']}" for e in elements)
@@ -149,6 +160,7 @@ async def tools(state: TutorState) -> dict:
     pending = state.get("pending_question")
     elements = state.get("lesson_elements") or []
     has_steps = bool(state.get("lesson_steps"))
+    board = state.get("board")
     results: list[ToolMessage] = []
     for call in last.tool_calls:
         if steps >= MAX_TOOL_CALLS:
@@ -162,6 +174,7 @@ async def tools(state: TutorState) -> dict:
                 "pending_question": pending,
                 "lesson_elements": elements,
                 "lesson_steps": has_steps,
+                "board": board,
             }
             outcome = await run_tool(call["name"], call["args"], ToolContext(view, write))
             content = outcome.content
@@ -170,6 +183,7 @@ async def tools(state: TutorState) -> dict:
                 pending = outcome.updates["pending_question"]
             elements = outcome.updates.get("lesson_elements", elements)
             has_steps = outcome.updates.get("lesson_steps", has_steps)
+            board = outcome.updates.get("board", board)
         steps += 1
         results.append(
             ToolMessage(content=content, tool_call_id=call["id"] or "", name=call["name"])
@@ -181,6 +195,7 @@ async def tools(state: TutorState) -> dict:
         "pending_question": pending,
         "lesson_elements": elements,
         "lesson_steps": has_steps,
+        "board": board,
     }
 
 

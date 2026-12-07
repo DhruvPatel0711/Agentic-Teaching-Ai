@@ -9,9 +9,11 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import exists, func, select
 
+from app import board_context
 from app.agent.runner import run_turn
+from app.board_doc import check
 from app.db import Session
-from app.models import Conversation, ConversationDocument, Message
+from app.models import Board, Conversation, ConversationDocument, Message
 from app.scenes import validate_scene
 
 router = APIRouter()
@@ -54,6 +56,9 @@ class UserMessageIn(BaseModel):
     content: str
     images: list[ImageIn] = []
     conversation_id: uuid.UUID | None = None
+    board_id: uuid.UUID | None = None  # asked from a board: its blocks are context
+    selected: list[str] = []
+    center: tuple[float, float] | None = None
 
 
 @router.get("/api/conversations", response_model=list[ConversationOut])
@@ -111,13 +116,43 @@ async def chat_socket(ws: WebSocket):
                     {"type": "error", "message": "Pictures must be jpeg, png or webp, up to three."}
                 )
                 continue
-            await _answer(ws, msg.conversation_id, content, images)
+            board = None
+            if msg.board_id:
+                board = await _board_for_turn(msg.board_id, msg.selected[:50], msg.center)
+                if board is None:
+                    await ws.send_json({"type": "error", "message": "That board does not exist."})
+                    continue
+                await ws.send_json({"type": "board_context", "seen": board["seen"]})
+            conversation_id = uuid.UUID(board["conversation_id"]) if board else msg.conversation_id
+            await _answer(ws, conversation_id, content, images, board)
     except WebSocketDisconnect:
         pass
 
 
+async def _board_for_turn(
+    board_id: uuid.UUID, selected: list[str], center: tuple[float, float] | None
+) -> dict | None:
+    async with Session() as db:
+        board = await db.get(Board, board_id)
+    if board is None:
+        return None
+    doc = check(board.doc)
+    context, seen = board_context.build(doc, selected, center)
+    return {
+        "id": str(board.id),
+        "conversation_id": str(board.conversation_id),
+        "blocks": {b.id: b.type for b in doc.blocks},
+        "context": context,
+        "seen": seen,
+    }
+
+
 async def _answer(
-    ws: WebSocket, conversation_id: uuid.UUID | None, content: str, images: list[dict] | None = None
+    ws: WebSocket,
+    conversation_id: uuid.UUID | None,
+    content: str,
+    images: list[dict] | None = None,
+    board: dict | None = None,
 ) -> None:
     async with Session() as db:
         conv = await db.get(Conversation, conversation_id) if conversation_id else None
@@ -147,7 +182,7 @@ async def _answer(
     ]
     try:
         result = await run_turn(
-            ws.app.state.graph, conv_id, content, history, ws.send_json, images or []
+            ws.app.state.graph, conv_id, content, history, ws.send_json, images or [], board
         )
     except Exception as e:  # noqa: BLE001 - report to the learner, keep the socket open
         await ws.send_json({"type": "error", "message": f"The tutor could not answer: {e}"})
