@@ -7,7 +7,7 @@ export const EDGE_LABELS = ['answers', 'explains', 'example of', 'builds on', 'q
 
 export function blockTitle(b: Block): string {
   const d = b.data as Record<string, unknown>
-  if (b.type === 'note') return String(d.text ?? '').replace(/[#*_`>]/g, '').trim().split('\n')[0].slice(0, 70) || 'Empty note'
+  if (b.type === 'note') return String(d.question ?? d.text ?? '').replace(/[#*_`>]/g, '').trim().split('\n')[0].slice(0, 70) || 'Empty note'
   if (b.type === 'scene') return String((d.scene as { metadata?: { title?: string } })?.metadata?.title ?? 'Scene')
   if (b.type === 'frame' || b.type === 'material' || b.type === 'image') return String(d.title ?? b.type)
   const card = d.card as Record<string, unknown> | undefined

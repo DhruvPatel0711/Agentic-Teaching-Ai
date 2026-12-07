@@ -12,7 +12,6 @@ from langgraph.checkpoint.memory import InMemorySaver
 from app import llm
 from app.agent import runner
 from app.agent import tools as agent_tools
-from app.agent.assessor import Grade, Question
 from app.agent.graph import build_graph
 from app.agent.state import MAX_TOOL_CALLS
 from app.rag.answer import Retrieval
@@ -100,37 +99,22 @@ async def test_plain_answer_uses_no_tools_and_streams_text(setup):
     assert [e["type"] for e in events if e["type"] == "token"] == ["token"]
 
 
-async def test_quiz_flow_keeps_pending_question_across_turns(setup, monkeypatch):
+async def test_a_quiz_is_one_card_and_leaves_nothing_pending(setup, monkeypatch):
     graph, conv, play = setup
 
-    async def fake_question(topic, difficulty, history):
-        return Question(question="Why three steps?", key_points=["both sides sync"])
+    async def fake_set(topic, count, difficulty, style, history):
+        assert style == "short"
+        return [
+            {"mode": "short", "question": f"Q{i}", "explanation": "e", "key_points": ["k"]}
+            for i in range(5)
+        ]  # noqa: E501
 
-    async def fake_grade(question, key_points, answer):
-        assert question == "Why three steps?" and answer == "to be fast"
-        return Grade(verdict="incorrect", feedback="Not speed.", misconception="speed")
-
-    monkeypatch.setattr(agent_tools.assessor, "make_question", fake_question)
-    monkeypatch.setattr(agent_tools.assessor, "grade_answer", fake_grade)
-
+    monkeypatch.setattr(agent_tools.cards, "make_quiz_set", fake_set)
     ask = AIMessage("", tool_calls=[call("start_quiz", topic="TCP", format="short")])
-    r1, _, m1 = await play([ask, AIMessage("Q: Why three steps?")], "quiz me on TCP")
+    r1, _, m1 = await play([ask, AIMessage("Here is a quiz.")], "quiz me on TCP")
     assert [a["agent"] for a in r1.activity] == ["tutor", "assessor"]
-    assert "grade_answer" not in m1.seen_tool_names[0]  # nothing to grade yet
     state = await graph.aget_state({"configurable": {"thread_id": str(conv)}})
-    assert state.values["pending_question"]["question"] == "Why three steps?"
-
-    r2, _, m2 = await play(
-        [
-            AIMessage("", tool_calls=[call("grade_answer", answer="to be fast")]),
-            AIMessage("Not quite: it is about agreeing on numbers."),
-        ],
-        "to be fast",
-    )
-    assert "grade_answer" in m2.seen_tool_names[0]  # offered because a question is pending
-    assert r2.activity[-1]["text"] == "Graded the answer: incorrect"
-    state = await graph.aget_state({"configurable": {"thread_id": str(conv)}})
-    assert state.values["pending_question"] is None
+    assert state.values.get("pending_question") is None
 
 
 async def test_tool_traffic_is_removed_from_memory_after_the_turn(setup, monkeypatch):

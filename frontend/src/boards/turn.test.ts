@@ -1,20 +1,21 @@
 import { expect, test } from 'vitest'
 import type { Card } from '../chat/socket'
-import { addMade, appendAnswer, applyOps, startTurn } from './turn'
+import { addMade, addStep, appendAnswer, applyOps, startTurn } from './turn'
 import { emptyDoc, type BoardDoc } from './types'
 
 const overlap = (doc: BoardDoc) =>
   doc.blocks.some((a, i) => doc.blocks.some((b, j) => i < j && a.type !== 'frame' && b.type !== 'frame' && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y))
 
-test('a question gets an answer beside it, joined by "answers", streaming until done', () => {
+test('a question and its answer are one block, streaming until done', () => {
   const r = startTurn(emptyDoc(), 'Why is the sky blue?', { x: 0, y: 0 }, 't1')
-  const q = r.doc.blocks.find((b) => b.id === r.questionId)!
-  const a = r.doc.blocks.find((b) => b.id === r.answerId)!
-  expect(a.x).toBeGreaterThan(q.x + q.w) // to the right
-  expect(a.status).toBe('streaming')
-  expect(r.doc.edges).toEqual([expect.objectContaining({ source: q.id, target: a.id, label: 'answers' })])
+  expect(r.doc.blocks).toHaveLength(1)
+  expect(r.doc.edges).toEqual([])
+  const a = r.doc.blocks[0]
+  expect(a).toMatchObject({ id: r.answerId, status: 'streaming', data: { question: 'Why is the sky blue?', text: '' } })
   const d = appendAnswer(appendAnswer(r.doc, a.id, 'Rayleigh '), a.id, 'scattering.')
-  expect(d.blocks.find((b) => b.id === a.id)!.data.text).toBe('Rayleigh scattering.')
+  expect(d.blocks[0].data.text).toBe('Rayleigh scattering.')
+  const s = addStep(addStep(addStep(d, a.id, 'Searching'), a.id, 'Searching'), a.id, 'Drawing')
+  expect(s.blocks[0].data.steps).toEqual(['Searching', 'Drawing']) // repeats fold into one
 })
 
 test('things the tutor makes land beside the answer without covering anything', () => {
@@ -28,7 +29,8 @@ test('things the tutor makes land beside the answer without covering anything', 
 })
 
 test('board operations: add, rewrite, connect, group (frame behind), delete', () => {
-  const r = startTurn(emptyDoc(), 'Tidy up', { x: 0, y: 0 }, 't1')
+  const r0 = startTurn(emptyDoc(), 'Tidy up', { x: 0, y: 0 }, 't1')
+  const r = { ...r0, questionId: 'n0', doc: applyOps(r0.doc, [{ op: 'add_note', id: 'n0', text: 'Earlier', near: r0.answerId }], r0.answerId, 't1').doc }
   const { doc } = applyOps(r.doc, [
     { op: 'add_note', id: 'n9', text: 'Summary', near: r.answerId },
     { op: 'update_note', id: r.questionId, text: 'Tidy up, please' },

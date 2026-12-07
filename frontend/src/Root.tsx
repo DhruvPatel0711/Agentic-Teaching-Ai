@@ -1,5 +1,6 @@
 import { lazy, Suspense, useSyncExternalStore } from 'react'
 import App from './App.tsx'
+import { Nav } from './shell/Nav'
 
 const BoardsHome = lazy(() => import('./boards/BoardsHome').then((m) => ({ default: m.BoardsHome })))
 const BoardPage = lazy(() => import('./boards/BoardPage').then((m) => ({ default: m.BoardPage })))
@@ -15,8 +16,12 @@ import { Profile } from './profile/Profile'
 import { Lab } from './lab/Lab.tsx'
 import type { LabSceneName } from './lab/scenes.ts'
 
-// Two pages, chosen by the address after "#": the chat (default) and the visual lab.
 export default function Root() {
+  return <><Nav /><div className="page"><Page /></div></>
+}
+
+// Pages, chosen by the address after "#": a chat (default, or #/c/<id>), boards, scenes and the rest.
+function Page() {
   useTheme() // the colour choice applies to every page, not only the chat
   const hash = useSyncExternalStore(
     (fn) => {

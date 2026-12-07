@@ -47,10 +47,10 @@ export const newId = (prefix = 'b') => `${prefix}_${Math.random().toString(36).s
 export const SIZE: Record<BlockType, { w: number; h: number }> = {
   note: { w: 420, h: 220 },
   scene: { w: 680, h: 560 },
-  quiz: { w: 460, h: 360 },
-  practice: { w: 520, h: 420 },
-  choices: { w: 420, h: 160 },
-  math: { w: 480, h: 420 },
+  quiz: { w: 600, h: 720 }, // interactive cards get room by default
+  practice: { w: 600, h: 600 },
+  choices: { w: 520, h: 220 },
+  math: { w: 560, h: 520 },
   document: { w: 560, h: 480 },
   file: { w: 380, h: 110 },
   material: { w: 360, h: 110 },

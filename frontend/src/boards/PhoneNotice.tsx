@@ -11,7 +11,7 @@ export function PhoneNotice({ boardId }: { boardId: string | null }) {
     <main className="profile phone-notice">
       <h1>Boards need a bigger screen</h1>
       <p className="hint">Boards are made for tablets and computers. On a phone, the same questions, answers and visuals are in the chat.</p>
-      <a className="btn primary" href="#/" onClick={() => { if (chat) sessionStorage.setItem('open-chat', chat) }}>{chat ? 'Open this board as a chat' : 'Go to the chat'}</a>
+      <a className="btn primary" href={chat ? `#/c/${chat}` : '#/'}>{chat ? 'Open this board as a chat' : 'Go to the chat'}</a>
     </main>
   )
 }

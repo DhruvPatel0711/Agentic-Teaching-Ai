@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Cards } from '../chat/Cards'
 import { Markdown } from '../chat/Markdown'
+import { ErrorNote } from '../ui/ErrorNote'
 import type { Card } from '../chat/socket'
 import type { Scene } from '../engine/schema/types.generated'
 import { SceneBody } from '../lab/SceneBody'
@@ -33,7 +34,7 @@ function title(block: Block): string {
   const d = block.data as Record<string, unknown>
   if (block.type === 'scene') return String((d.scene as Scene | undefined)?.metadata?.title ?? 'Scene')
   if (block.type === 'material' || block.type === 'image') return String(d.title ?? LABEL[block.type])
-  if (block.type === 'note') return String(d.text ?? '').replace(/[#*_`>]/g, '').trim().split('\n')[0].slice(0, 60) || (d.role === 'answer' ? 'Answer' : 'Note')
+  if (block.type === 'note') return String(d.question ?? d.text ?? '').replace(/[#*_`>]/g, '').trim().split('\n')[0].slice(0, 60) || (d.role === 'answer' ? 'Answer' : 'Note')
   return LABEL[block.type]
 }
 
@@ -127,11 +128,24 @@ function MarkdownNote({ block }: { block: Block }) {
         onChange={(e) => edit(block.id, { text: e.target.value }, `note:${block.id}`)} onBlur={() => setEditing(false)} />
     )
   }
+  const question = block.data.question as string | undefined
+  const steps = (block.data.steps as string[] | undefined) ?? []
+  const error = block.data.error as string | undefined
+  const streaming = block.status === 'streaming'
+  const seen = saw ? `Saw the board outline and ${saw.length} block${saw.length === 1 ? '' : 's'} in full` : null
   return (
-    <div className="note-markdown" onDoubleClick={() => block.status !== 'streaming' && setEditing(true)}>
-      {text ? <Markdown text={text} /> : <p className="muted">{block.status === 'streaming' ? 'Thinking…' : 'Empty note'}</p>}
-      {block.status === 'streaming' && text && <span className="note-cursor" aria-hidden="true" />}
-      {saw && block.status !== 'streaming' && <p className="note-saw muted">Tutor saw the board outline and {saw.length} block{saw.length === 1 ? '' : 's'} in full</p>}
+    <div className="note-markdown" onDoubleClick={() => !streaming && setEditing(true)}>
+      {question && <p className="note-question">{question}</p>}
+      {streaming && !text && <p className="note-thinking live" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span> {steps.at(-1) ?? 'Thinking…'}</p>}
+      {!streaming && (steps.length > 0 || seen) && (
+        <details className="note-thinking">
+          <summary>{steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'} behind this answer` : 'What the tutor looked at'}</summary>
+          <ol>{steps.map((s, i) => <li key={i}>{s}</li>)}{seen && <li>{seen}</li>}</ol>
+        </details>
+      )}
+      {text ? <Markdown text={text} /> : !streaming && !error && <p className="muted">Empty note</p>}
+      {streaming && text && <span className="note-cursor" aria-hidden="true" />}
+      {error && <ErrorNote message={error} onRetry={question ? () => window.dispatchEvent(new CustomEvent('board:retry', { detail: { id: block.id, question } })) : undefined} />}
     </div>
   )
 }

@@ -11,7 +11,7 @@ export function Activity({ steps }: { steps: ActivityStep[] }) {
   return (
     <details className="activity">
       <summary>
-        {steps.length} step{steps.length === 1 ? '' : 's'} behind this answer
+        Thought in {steps.length} step{steps.length === 1 ? '' : 's'}
       </summary>
       <ol>
         {steps.map((s, i) => (

@@ -39,8 +39,9 @@ class StartQuizArgs(BaseModel):
     difficulty: str = Field(default="medium", description="easy, medium or hard")
     format: str = Field(
         default="choice",
-        description="choice (four options, checked instantly) or short (a written answer)",
+        description="choice (four options, checked instantly), short (written answers) or mixed",
     )
+    count: int = Field(default=5, description="How many questions, 5 to 8")
 
 
 class GradeAnswerArgs(BaseModel):
@@ -153,7 +154,7 @@ SEARCH = _tool(
 FETCH = _tool("fetch_url", "Read the text of a web page the learner linked to.", FetchUrlArgs)
 QUIZ = _tool(
     "start_quiz",
-    "Ask the Assessor to write one question that checks the learner's understanding of a topic.",
+    "Ask the Assessor for a quiz of 5 to 8 questions on a topic, answered in one card.",
     StartQuizArgs,
 )
 GRADE = _tool(
@@ -413,37 +414,25 @@ async def _fetch_url(args: dict, ctx: ToolContext) -> ToolOutcome:
 async def _start_quiz(args: dict, ctx: ToolContext) -> ToolOutcome:
     topic = str(args.get("topic", "")).strip() or "the current topic"
     difficulty = str(args.get("difficulty", "medium")).strip() or "medium"
-    short = str(args.get("format", "choice")).strip() == "short"
+    style = str(args.get("format", "choice")).strip()
+    style = style if style in ("choice", "short", "mixed") else "choice"
+    try:
+        count = int(args.get("count", 5))
+    except (TypeError, ValueError):
+        count = 5
     history = _plain_history(ctx.state["messages"])
-    ctx.activity("tutor", f"Asked the Assessor for a question on {topic}")
-    ctx.status("Writing a question…")
-    if short:
-        q = await assessor.make_question(topic, difficulty, history)
-        card = cards.new_card(
-            "quiz", mode="short", topic=topic, question=q.question, key_points=q.key_points
-        )
-        shown = q.question
-    else:
-        c = await cards.make_choice_question(topic, difficulty, history)
-        card = cards.new_card(
-            "quiz",
-            mode="choice",
-            topic=topic,
-            question=c.question,
-            options=c.options,
-            correct_index=c.correct_index,
-            explanation=c.explanation,
-            key_points=c.key_points,
-        )
-        shown = c.question + "\n" + "\n".join(f"- {o}" for o in c.options)
-    ctx.activity("assessor", "Wrote a question")
+    ctx.activity("tutor", f"Asked the Assessor for a quiz on {topic}")
+    ctx.status("Writing a quiz…")
+    questions = await cards.make_quiz_set(topic, count, difficulty, style, history)
+    card = cards.new_card("quiz", topic=topic, questions=questions)
+    ctx.activity("assessor", f"Wrote {len(questions)} questions")
     ctx.emit({"type": "card", "card": card})
-    pending = {"question": shown, "key_points": card["key_points"], "topic": topic}
     return ToolOutcome(
-        "The question is now on the learner's screen as an interactive card that checks their "
-        "answer itself. Do NOT repeat the question or options, and never reveal the answer. Say "
-        "one short sentence introducing it, then stop and wait.",
-        {"pending_question": pending},
+        f"A quiz of {len(questions)} questions is now on the learner's screen as one card. It "
+        "checks multiple-choice answers itself and grades written answers when the learner "
+        "submits. Do NOT repeat the questions and never reveal answers. Say one short sentence "
+        "introducing it, then stop.",
+        {"pending_question": None},
     )
 
 

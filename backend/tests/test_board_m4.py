@@ -47,12 +47,13 @@ def test_a_chat_lays_out_as_questions_answers_and_what_was_made():
     )
     kinds = [b.type for b in doc.blocks]
     assert (
-        kinds.count("note") == 4 and "quiz" in kinds and "practice" in kinds and kinds[0] == "frame"
-    )
+        kinds.count("note") == 2 and "quiz" in kinds and "practice" in kinds and kinds[0] == "frame"
+    )  # one block per turn: the question sits on top of its answer
     labels = sorted(e.label for e in doc.edges)
-    assert labels == ["answers", "answers", "quiz for", "quiz for"]
+    assert labels == ["quiz for", "quiz for"]
     notes = [b for b in doc.blocks if b.type == "note"]
-    assert notes[2].y > notes[0].y  # the second turn sits below the first
+    assert notes[0].data["question"] == "Quiz me on TCP" and notes[0].data["text"] == "Here you go."
+    assert notes[1].y > notes[0].y  # the second turn sits below the first
 
 
 def test_quiz_and_practice_become_review_cards():
@@ -84,11 +85,11 @@ async def test_converting_a_chat_is_safe_to_repeat_and_feeds_review(client):
     try:
         first = (await client.post(f"/api/conversations/{conv_id}/board")).json()
         again = (await client.post(f"/api/conversations/{conv_id}/board")).json()
-        assert first["id"] == again["id"] and len(first["doc"]["blocks"]) == 3
+        assert first["id"] == again["id"] and len(first["doc"]["blocks"]) == 2
         snaps = (await client.get(f"/api/boards/{first['id']}/snapshots")).json()
         assert [s["reason"] for s in snaps] == ["migration"]
         one = (await client.get(f"/api/boards/{first['id']}/snapshots/{snaps[0]['id']}")).json()
-        assert len(one["doc"]["blocks"]) == 3
+        assert len(one["doc"]["blocks"]) == 2
         due = [
             c for c in (await client.get("/api/review/due")).json() if c["board_id"] == first["id"]
         ]
@@ -104,12 +105,39 @@ async def test_converting_a_chat_is_safe_to_repeat_and_feeds_review(client):
         # removing the quiz block from the board removes its card
         doc = first["doc"]
         doc["blocks"] = [b for b in doc["blocks"] if b["type"] != "quiz"]
-        doc["edges"] = [e for e in doc["edges"] if e["label"] == "answers"]
+        doc["edges"] = []
         saved = await client.put(
             f"/api/boards/{first['id']}", json={"version": first["version"], "doc": doc}
         )
         assert saved.status_code == 200
         assert (await client.get("/api/review/count")).json()["total"] >= 0
+    finally:
+        async with Session() as db:
+            await db.execute(delete(Conversation).where(Conversation.id == conv_id))
+            await db.commit()
+
+
+async def test_turns_asked_in_the_chat_join_the_board_once(client):
+    async with Session() as db:
+        conv = Conversation(title="ZZ sync test")
+        db.add(conv)
+        await db.flush()
+        db.add(Message(conversation_id=conv.id, role="user", content="First"))
+        db.add(Message(conversation_id=conv.id, role="assistant", content="One."))
+        await db.commit()
+        conv_id = conv.id
+    try:
+        first = (await client.post(f"/api/conversations/{conv_id}/board")).json()
+        async with Session() as db:
+            db.add(Message(conversation_id=conv_id, role="user", content="Second"))
+            db.add(Message(conversation_id=conv_id, role="assistant", content="Two."))
+            await db.commit()
+        later = (await client.post(f"/api/conversations/{conv_id}/board")).json()
+        again = (await client.post(f"/api/conversations/{conv_id}/board")).json()
+        notes = [b for b in later["doc"]["blocks"] if b["type"] == "note"]
+        assert [n["data"]["question"] for n in notes] == ["First", "Second"]
+        assert notes[1]["y"] > notes[0]["y"] and later["version"] == first["version"] + 1
+        assert len(again["doc"]["blocks"]) == 2  # nothing added twice
     finally:
         async with Session() as db:
             await db.execute(delete(Conversation).where(Conversation.id == conv_id))

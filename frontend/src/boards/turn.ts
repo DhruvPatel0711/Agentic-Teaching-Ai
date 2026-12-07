@@ -23,17 +23,19 @@ export function beside(doc: BoardDoc, anchorId: string | null, size: { w: number
   return freeSpot(doc, right, size)
 }
 
-/** The learner's question and an empty answer beside it, joined by "answers". */
-export function startTurn(doc: BoardDoc, question: string, near: { x: number; y: number }, turn: string): { doc: BoardDoc; questionId: string; answerId: string } {
-  const qSize = { w: 360, h: 120 }
-  const at = freeSpot(doc, near, qSize)
-  const q: Block = { id: newId('q'), type: 'note', x: at.x, y: at.y, ...qSize, by: 'user', turn, data: { text: question, format: 'markdown', role: 'question' } }
-  const withQ = addBlocks(doc, [q])
-  const aSize = { w: 460, h: 320 }
-  const aAt = beside(withQ, q.id, aSize)
-  const a: Block = { id: newId('a'), type: 'note', x: aAt.x, y: aAt.y, ...aSize, by: 'tutor', turn, status: 'streaming', data: { text: '', format: 'markdown', role: 'answer' } }
-  const out = addBlocks(withQ, [a])
-  return { doc: { ...out, edges: [...out.edges, { id: newId('e'), source: q.id, target: a.id, label: 'answers', by: 'tutor' }] }, questionId: q.id, answerId: a.id }
+/** One block per turn: the learner's question on top, the tutor's work folded under it, then the answer. */
+export function startTurn(doc: BoardDoc, question: string, near: { x: number; y: number }, turn: string): { doc: BoardDoc; answerId: string } {
+  const size = { w: 480, h: 320 }
+  const at = freeSpot(doc, near, size)
+  const a: Block = { id: newId('a'), type: 'note', x: at.x, y: at.y, ...size, by: 'tutor', turn, status: 'streaming', data: { question, text: '', format: 'markdown', role: 'answer' } }
+  return { doc: addBlocks(doc, [a]), answerId: a.id }
+}
+
+/** What the tutor did on the way to the answer (looked things up, checked a scene): folded under the question. */
+export const addStep = (doc: BoardDoc, answerId: string, text: string): BoardDoc => {
+  const a = doc.blocks.find((b) => b.id === answerId)
+  const steps = (a?.data.steps as string[] | undefined) ?? []
+  return steps.at(-1) === text ? doc : patchData(doc, answerId, { steps: [...steps, text].slice(-20) })
 }
 
 export const appendAnswer = (doc: BoardDoc, answerId: string, text: string): BoardDoc => {

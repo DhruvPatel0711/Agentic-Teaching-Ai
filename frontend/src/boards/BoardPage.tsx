@@ -1,6 +1,6 @@
 import '@xyflow/react/dist/style.css'
 import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Connection, type EdgeChangeset, type Node, type NodeChangeset } from '@xyflow/react'
-import { BookOpenCheck, Clapperboard, Download, FileText, Frame, History, ListTree, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
+import { Clapperboard, MessageSquare, Download, FileText, Frame, History, ListTree, Maximize, Sparkles, Image as ImageIcon, LayoutGrid, Redo2, StickyNote, Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listSavedScenes } from './library'
 import { shrink } from '../chat/images'
@@ -158,6 +158,20 @@ function Board({ id }: { id: string }) {
     return () => removeEventListener('board:ask-about', onAsk)
   }, [jumpTo])
 
+  // Retry on a turn that failed: the failed block makes way for a fresh one in the same place
+  useEffect(() => {
+    const onRetry = (e: Event) => {
+      const { id, question } = (e as CustomEvent<{ id: string; question: string }>).detail
+      const s = useBoard.getState()
+      const old = s.doc.blocks.find((b) => b.id === id)
+      if (!old || s.turn) return
+      s.commit(removeBlocks(s.doc, new Set([id])))
+      void chat.ask(question, [], { x: old.x, y: old.y })
+    }
+    addEventListener('board:retry', onRetry)
+    return () => removeEventListener('board:retry', onRetry)
+  }, [chat])
+
   const addFrame = () => {
     const s = useBoard.getState()
     const chosen = nodesRef.current.filter((n) => n.selected).map((n) => n.id)
@@ -232,12 +246,11 @@ function Board({ id }: { id: string }) {
           <button type="button" className="icon-btn" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => void flow.fitView({ padding: '8%', duration: 300 })}><Maximize size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><Redo2 size={16} aria-hidden="true" /></button>
         </Panel>
-        <Panel position="top-right" className="board-places" aria-label="Places">
-          <a href="#/boards" title="Boards"><LayoutGrid size={16} aria-hidden="true" /><span className="sr-only">Boards</span></a>
-          <a href="#/review" title="Review due cards"><BookOpenCheck size={16} aria-hidden="true" /><span className="sr-only">Review</span></a>
-          <a href="#/library" title="Materials library"><Library size={16} aria-hidden="true" /><span className="sr-only">Materials library</span></a>
-          <a href="#/profile" title="What the tutor knows about me"><User size={16} aria-hidden="true" /><span className="sr-only">Profile</span></a>
-          <a href="#/gallery" title="Visual lab"><FlaskConical size={16} aria-hidden="true" /><span className="sr-only">Visual lab</span></a>
+        <Panel position="top-right" className="board-places">
+          <div className="view-switch" role="group" aria-label="View">
+            <a href={`#/c/${info.conversation_id}`} aria-pressed="false" role="button"><MessageSquare size={14} aria-hidden="true" /> Chat</a>
+            <button type="button" aria-pressed="true"><LayoutGrid size={14} aria-hidden="true" /> Board</button>
+          </div>
         </Panel>
         <Panel position="bottom-center" className="board-add" aria-label="Add to the board">
           <button type="button" className="chip-btn ask" onClick={() => setAsking(true)} title="Ask the tutor (/ or Ctrl+K)"><Sparkles size={14} aria-hidden="true" /> Ask</button>

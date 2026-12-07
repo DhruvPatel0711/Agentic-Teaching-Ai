@@ -23,9 +23,12 @@ export type ServerEvent =
 
 /** An interactive card the Tutor puts in the chat. What the learner did (picked, typed, hints opened) lives on the card. */
 export type Problem = { question: string; hints: string[]; answer: string; explanation: string; hintsShown?: number; given?: string; correct?: boolean; revealed?: boolean }
+/** One question of a quiz set: choice ones are checked in the page, short ones graded together on Submit. */
+export type QuizItem = { mode: 'choice' | 'short'; question: string; key_points: string[]; options?: string[]; correct_index?: number; explanation?: string; picked?: number; text?: string; grade?: Grade }
 export type Grade = { verdict: 'correct' | 'partially_correct' | 'incorrect'; feedback: string; misconception?: string | null }
 export type Card =
   | { id: string; kind: 'quiz'; mode: 'choice' | 'short'; topic: string; question: string; key_points: string[]; options?: string[]; correct_index?: number; explanation?: string; picked?: number; text?: string; grade?: Grade }
+  | { id: string; kind: 'quiz'; topic: string; questions: QuizItem[]; submitted?: boolean; mode?: undefined }
   | { id: string; kind: 'choices'; question: string; options: string[]; picked?: number }
   | { id: string; kind: 'practice'; topic: string; problems: Problem[] }
   | { id: string; kind: 'math'; operation: string; variable: string; input: string; result_latex: string; result_text: string; steps: { text: string; latex: string }[]; plot: string | null }
@@ -147,6 +150,12 @@ export async function gradeShort(card: { question: string; key_points: string[];
   const r = await post('/api/cards/grade-short', { question: card.question, key_points: card.key_points, topic: card.topic, answer, conversation_id: conversationId })
   if (!r.ok) throw new Error('grading failed')
   return r.json()
+}
+
+export async function gradeSet(topic: string, answers: { question: string; key_points: string[]; answer: string }[], conversationId: string | null): Promise<Grade[]> {
+  const r = await post('/api/cards/grade-set', { topic, answers, conversation_id: conversationId })
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? 'grading failed')
+  return (await r.json()).grades
 }
 
 export async function checkAnswer(answer: string, expected: string): Promise<boolean> {

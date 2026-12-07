@@ -3,7 +3,8 @@ import { Check, Download, FileText, HelpCircle, Lightbulb, X } from 'lucide-reac
 import { useMemo, useState } from 'react'
 import { compileCurve, sampleCurve } from '../engine/math/curve'
 import { Markdown } from './Markdown'
-import { checkAnswer, downloadDocument, gradeShort, recordAnswer, type Card, type Grade, type Problem } from './socket'
+import { checkAnswer, downloadDocument, gradeSet, gradeShort, recordAnswer, type Card, type Grade, type Problem, type QuizItem } from './socket'
+import { friendly } from '../ui/ErrorNote'
 
 type Of<K extends Card['kind']> = Extract<Card, { kind: K }>
 type Props<K extends Card['kind']> = { card: Of<K>; onChange: (c: Card) => void; onAsk: (text: string) => void; conversationId: string | null; busy: boolean }
@@ -15,7 +16,7 @@ export function Cards({ cards, ...rest }: { cards: Card[]; onChange: (c: Card) =
     <>
       {cards.map((card) => {
         switch (card.kind) {
-          case 'quiz': return <QuizCard key={card.id} card={card} {...rest} />
+          case 'quiz': return 'questions' in card ? <QuizSetCard key={card.id} card={card} {...rest} /> : <QuizCard key={card.id} card={card} {...rest} />
           case 'choices': return <ChoicesCard key={card.id} card={card} {...rest} />
           case 'practice': return <PracticeCard key={card.id} card={card} {...rest} />
           case 'math': return <MathCard key={card.id} card={card} />
@@ -27,7 +28,90 @@ export function Cards({ cards, ...rest }: { cards: Card[]; onChange: (c: Card) =
   )
 }
 
-function QuizCard({ card, onChange, onAsk, conversationId, busy }: Props<'quiz'>) {
+type Single = Extract<Of<'quiz'>, { question: string }>
+type QuizSet = Extract<Of<'quiz'>, { questions: QuizItem[] }>
+
+/** A quiz of several questions in one card: choices are checked as they are picked, written answers are graded together on Submit. */
+function QuizSetCard({ card, onChange, onAsk, conversationId, busy }: { card: QuizSet; onChange: (c: Card) => void; onAsk: (text: string) => void; conversationId: string | null; busy: boolean }) {
+  const [grading, setGrading] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const qs = card.questions
+  const set = (i: number, patch: Partial<QuizItem>) => onChange({ ...card, questions: qs.map((q, j) => (j === i ? { ...q, ...patch } : q)) })
+  const pick = (i: number, k: number) => {
+    if (qs[i].picked !== undefined) return
+    set(i, { picked: k })
+    void recordAnswer(card.topic, k === qs[i].correct_index ? 'correct' : 'incorrect', conversationId)
+  }
+  const shorts = qs.map((q, i) => [q, i] as const).filter(([q]) => q.mode === 'short')
+  const answered = qs.filter((q) => (q.mode === 'choice' ? q.picked !== undefined : !!q.text?.trim())).length
+  const done = card.submitted || (shorts.length === 0 && answered === qs.length)
+  const right = qs.filter((q) => (q.mode === 'choice' ? q.picked === q.correct_index : q.grade?.verdict === 'correct')).length
+  const submit = async () => {
+    setGrading(true)
+    setFailed(null)
+    try {
+      const grades = shorts.length ? await gradeSet(card.topic, shorts.map(([q]) => ({ question: q.question, key_points: q.key_points, answer: q.text ?? '' })), conversationId) : []
+      const byIndex = new Map(shorts.map(([, i], k) => [i, grades[k]]))
+      onChange({ ...card, submitted: true, questions: qs.map((q, i) => (byIndex.has(i) ? { ...q, grade: byIndex.get(i) } : q)) })
+    } catch (e) {
+      setFailed(friendly(e instanceof Error ? e.message : String(e)))
+    } finally {
+      setGrading(false)
+    }
+  }
+  const missed = qs.filter((q) => (q.mode === 'choice' ? q.picked !== q.correct_index : q.grade && q.grade.verdict !== 'correct')).map((q) => q.question)
+  return (
+    <section className="card quiz quiz-set" aria-label="Quiz">
+      <p className="card-kicker"><HelpCircle size={14} aria-hidden="true" /> Quiz · {card.topic} <span className="muted">· {done ? `${right} of ${qs.length} right` : `${answered} of ${qs.length} answered`}</span></p>
+      <ol className="quiz-items">
+        {qs.map((q, i) => (
+          <li key={i} className="quiz-item">
+            <p className="card-q">{q.question}</p>
+            {q.mode === 'choice' ? (
+              <>
+                <ul className="options">
+                  {q.options?.map((o, k) => {
+                    const state = q.picked === undefined ? '' : k === q.correct_index ? ' right' : k === q.picked ? ' wrong' : ''
+                    return (
+                      <li key={k}>
+                        <button type="button" className={`option${state}`} disabled={q.picked !== undefined} aria-pressed={q.picked === k} onClick={() => pick(i, k)}>
+                          <span className="letter">{'ABCD'[k]}</span><span>{o}</span>
+                          {state === ' right' && <Check size={16} aria-label="correct answer" />}
+                          {state === ' wrong' && <X size={16} aria-label="your answer, not correct" />}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+                {q.picked !== undefined && q.explanation && <p className="quiz-why"><strong>{q.picked === q.correct_index ? 'Correct.' : 'Not quite.'}</strong> {q.explanation}</p>}
+              </>
+            ) : (
+              <>
+                <textarea aria-label={`Your answer to question ${i + 1}`} rows={2} value={q.text ?? ''} disabled={card.submitted} placeholder="Answer in a sentence or two" onChange={(e) => set(i, { text: e.target.value })} />
+                {q.grade && <p className="quiz-why"><strong>{VERDICT[q.grade.verdict]}.</strong> {q.grade.feedback}</p>}
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+      {!done && shorts.length > 0 && (
+        <div className="quiz-submit">
+          <button type="button" className="btn primary" disabled={grading || answered < qs.length} onClick={() => void submit()}>{grading ? 'Grading…' : 'Submit answers'}</button>
+          {answered < qs.length && <span className="muted">Answer every question to submit.</span>}
+          {failed && <span className="hint warn" role="alert">{failed}</span>}
+        </div>
+      )}
+      {done && (
+        <div className="card-actions">
+          {missed.length > 0 && <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Explain the quiz questions I missed:\n${missed.map((m) => `- ${m}`).join('\n')}`)}>Explain what I missed</button>}
+          <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Quiz me on ${card.topic} again, a little harder.`)}>Another quiz</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function QuizCard({ card, onChange, onAsk, conversationId, busy }: Omit<Props<'quiz'>, 'card'> & { card: Single }) {
   const [text, setText] = useState(card.text ?? '')
   const [grading, setGrading] = useState(false)
   const [failed, setFailed] = useState(false)

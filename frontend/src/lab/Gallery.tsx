@@ -38,7 +38,7 @@ export function Gallery() {
   const kits = [...new Set(Object.values(LAB_SCENES).map((s) => s.kit))]
   return (
     <main className="gallery">
-      <a href="#/" className="back">← Back to chat</a>
+      
       <h1>Visual lab</h1>
       <p className="hint">Hand-made examples of what the tutor can draw for you. In chat it builds new ones from the same parts, for whatever you ask.</p>
       <YourScenes />

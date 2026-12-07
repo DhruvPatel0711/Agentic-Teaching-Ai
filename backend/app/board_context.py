@@ -15,7 +15,7 @@ NEAREST = 4
 def _short(block: Block, limit: int = 80) -> str:
     d = block.data
     if block.type == "note":
-        text = str(d.get("text", ""))
+        text = str(d.get("question") or d.get("text", ""))
     elif block.type == "scene":
         text = str(d.get("scene", {}).get("metadata", {}).get("title", "scene"))
     elif block.type in ("material", "image", "frame"):
@@ -30,7 +30,8 @@ def _short(block: Block, limit: int = 80) -> str:
 def _detail(block: Block) -> str:
     d = block.data
     if block.type == "note":
-        body = str(d.get("text", ""))
+        asked = f"Question: {d['question']}" + chr(10) + "Answer: " if d.get("question") else ""
+        body = asked + str(d.get("text", ""))
     elif block.type == "scene":
         scene = d.get("scene", {})
         steps = scene.get("timeline", {}).get("steps", [])

@@ -34,6 +34,22 @@ class ChoiceQuestion(BaseModel):
     key_points: list[str] = Field(min_length=1, max_length=4)
 
 
+class SetQuestion(BaseModel):
+    kind: Literal["choice", "short"]
+    question: str
+    options: list[str] = Field(max_length=4)
+    correct_index: int = Field(ge=0, le=3)
+    explanation: str
+    key_points: list[str] = Field(min_length=1, max_length=3)
+
+
+QUIZ_MIN, QUIZ_MAX = 5, 8
+
+
+class QuizSet(BaseModel):
+    questions: list[SetQuestion] = Field(min_length=QUIZ_MIN, max_length=QUIZ_MAX)
+
+
 class Problem(BaseModel):
     question: str
     hints: list[str] = Field(min_length=1, max_length=3)
@@ -81,6 +97,42 @@ async def make_choice_question(
         agent="assessor",
     )
     return result
+
+
+async def make_quiz_set(
+    topic: str, count: int, difficulty: str, style: str, history: list[BaseMessage]
+) -> list[dict]:
+    """A quiz of `count` questions written in one call, as card questions (choice ones checked)."""
+    text, digest = load_prompt("assessor_quiz")
+    count = max(QUIZ_MIN, min(QUIZ_MAX, count))
+    prompt = (
+        f"Topic: {topic}\nNumber of questions: {count}\nKind: {style}\nDifficulty: {difficulty}"
+    )
+    if history:
+        prompt += (
+            f"\n\nRecent conversation (for the learner's level):\n{_transcript(history, 6, 400)}"
+        )
+    result, _, _ = await complete_structured(
+        "assess",
+        [SystemMessage(text), HumanMessage(prompt)],
+        QuizSet,
+        prompt_name="assessor_quiz",
+        prompt_hash=digest,
+        agent="assessor",
+    )
+    out = []
+    for q in result.questions:
+        choice = q.kind == "choice" and len(q.options) == 4
+        item = {
+            "mode": "choice" if choice else "short",
+            "question": q.question,
+            "explanation": q.explanation,
+            "key_points": q.key_points,
+        }
+        if choice:
+            item |= {"options": q.options, "correct_index": q.correct_index}
+        out.append(item)
+    return out
 
 
 async def make_practice(
@@ -171,6 +223,53 @@ async def grade_short(body: ShortIn):
     except Exception:  # noqa: BLE001
         pass
     return grade.model_dump()
+
+
+class SetAnswer(BaseModel):
+    question: str = Field(max_length=2000)
+    key_points: list[str] = Field(max_length=5)
+    answer: str = Field(max_length=4000)
+
+
+class SetGradeIn(BaseModel):
+    topic: str
+    answers: list[SetAnswer] = Field(min_length=1, max_length=QUIZ_MAX)
+    conversation_id: uuid.UUID | None = None
+
+
+class SetGrades(BaseModel):
+    grades: list[assessor.Grade]
+
+
+@router.post("/api/cards/grade-set")
+async def grade_set(body: SetGradeIn):
+    """The written answers of a quiz, graded together in one call when the learner submits."""
+    text, digest = load_prompt("assessor_grade_set")
+    prompt = "\n\n".join(
+        f"Answer {i + 1}\nQuestion: {a.question}\nKey points: {'; '.join(a.key_points)}\n"
+        f"Learner's answer: {a.answer.strip() or '(left empty)'}"
+        for i, a in enumerate(body.answers)
+    )
+    try:
+        result, _, _ = await complete_structured(
+            "assess",
+            [SystemMessage(text), HumanMessage(prompt)],
+            SetGrades,
+            prompt_name="assessor_grade_set",
+            prompt_hash=digest,
+            agent="assessor",
+        )
+    except RuntimeError as e:
+        raise HTTPException(503, f"Could not grade right now: {e}") from e
+    grades = result.grades[: len(body.answers)]
+    if len(grades) < len(body.answers):
+        raise HTTPException(503, "The grader skipped some answers. Try again.")
+    for g in grades:
+        try:
+            await memory.record_quiz(body.topic, g.verdict, g.misconception, body.conversation_id)
+        except Exception:  # noqa: BLE001 - remembering is a bonus
+            pass
+    return {"grades": [g.model_dump() for g in grades]}
 
 
 class CheckIn(BaseModel):

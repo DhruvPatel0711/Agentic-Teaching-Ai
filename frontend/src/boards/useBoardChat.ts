@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { openSocket, type ServerEvent } from '../chat/socket'
 import { saveBoard } from './api'
 import { patchBlock, patchData, useBoard } from './store'
-import { addMade, appendAnswer, applyOps, startTurn, type BoardOp } from './turn'
+import { addMade, addStep, appendAnswer, applyOps, startTurn, type BoardOp } from './turn'
 import { newId, type BoardDoc } from './types'
 
 type Extra = { type: 'board_context'; seen: string[] } | { type: 'board_ops'; ops: BoardOp[]; snapshot: boolean }
@@ -38,7 +38,7 @@ export function useBoardChat(onNewBlock: (id: string) => void) {
       case 'token': setStatus(null); change((d) => appendAnswer(d, t.answerId, e.text)); break
       case 'reset': change((d) => patchData(d, t.answerId, { text: '' })); break
       case 'status': setStatus(e.text); break
-      case 'activity': setStatus(e.text); break
+      case 'activity': setStatus(e.text); change((d) => addStep(d, t.answerId, e.text)); break
       case 'board_context': change((d) => patchData(d, t.answerId, { saw: e.seen })); break
       case 'lesson': {
         let id = ''
@@ -63,9 +63,9 @@ export function useBoardChat(onNewBlock: (id: string) => void) {
         if (touched.length) onNewBlock(touched[touched.length - 1])
         break
       }
-      case 'message_done': finish(); break
+      case 'message_done': change((d) => patchData(d, t.answerId, { message_id: e.message_id })); finish(); break
       case 'error':
-        change((d) => patchData(d, t.answerId, { text: `${String(useBoard.getState().doc.blocks.find((b) => b.id === t.answerId)?.data.text ?? '')}\n\n*Could not finish: ${e.message}*` }))
+        change((d) => patchData(d, t.answerId, { error: e.message }))
         finish()
         break
     }
@@ -95,8 +95,7 @@ export function useBoardChat(onNewBlock: (id: string) => void) {
     s.setTurn(id)
     turn.current = { id, answerId: '', snapshotted: false }
     let answerId = ''
-    let questionId = ''
-    s.commit(((d) => { const r = startTurn(d, question, center, id); answerId = r.answerId; questionId = r.questionId; return r.doc })(s.doc), `turn:${id}`)
+    s.commit(((d) => { const r = startTurn(d, question, center, id); answerId = r.answerId; return r.doc })(s.doc), `turn:${id}`)
     turn.current.answerId = answerId
     onNewBlock(answerId)
     setStatus('Thinking…')
@@ -109,7 +108,7 @@ export function useBoardChat(onNewBlock: (id: string) => void) {
     }
     ws.current.send(JSON.stringify({
       type: 'user_message', content: question, board_id: s.info.id,
-      selected: selected.filter((x) => x !== questionId && x !== answerId), center: [center.x, center.y],
+      selected: selected.filter((x) => x !== answerId), center: [center.x, center.y],
     }))
     return true
   }, [onNewBlock])

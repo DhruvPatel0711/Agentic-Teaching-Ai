@@ -64,7 +64,7 @@ export function Review() {
 
   return (
     <main className="review profile">
-      <a href="#/boards" className="back">← Boards</a>
+      
       <h1>Review</h1>
       {error && <p className="error" role="alert">{error}</p>}
       {cards === null && !error && <p className="muted">Loading…</p>}

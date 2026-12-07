@@ -25,7 +25,18 @@ def cards_in(doc: BoardDoc) -> list[tuple[str, int, str, str, str]]:
         if not isinstance(card, dict):
             continue
         topic = str(card.get("topic", ""))[:200]
-        if b.type == "quiz" and card.get("question"):
+        if b.type == "quiz" and isinstance(card.get("questions"), list):
+            for i, q in enumerate(card["questions"][:20]):
+                if not isinstance(q, dict) or not q.get("question"):
+                    continue
+                if q.get("mode") == "choice" and q.get("options"):
+                    j = q.get("correct_index", 0)
+                    right = q["options"][j] if 0 <= j < len(q["options"]) else ""
+                    back = f"{right}\n\n{q.get('explanation', '')}".strip()
+                else:
+                    back = "\n".join(f"- {p}" for p in q.get("key_points", []))
+                out.append((b.id, i, str(q["question"]), back, topic))
+        elif b.type == "quiz" and card.get("question"):
             if card.get("mode") == "choice" and card.get("options"):
                 i = card.get("correct_index", 0)
                 right = card["options"][i] if 0 <= i < len(card["options"]) else ""

@@ -23,12 +23,12 @@ export function Profile() {
   const run = (work: Promise<Data>, keepForm = false) =>
     work.then((d) => (keepForm ? setP(d) : load(d))).catch((e) => setError(String(e)))
 
-  if (!p) return <main className="profile"><a href="#/" className="back">← Back to chat</a><p className="muted">{error ?? 'Loading…'}</p></main>
+  if (!p) return <main className="profile"><p className="muted">{error ?? 'Loading…'}</p></main>
   const empty = p.topics.length === 0 && p.misconceptions.length === 0 && p.interests.length === 0
 
   return (
     <main className="profile">
-      <a href="#/" className="back">← Back to chat</a>
+      
       <h1>What your tutor knows about you</h1>
       <p className="hint">
         This is kept on your own computer. The tutor reads it before every answer to pitch explanations at your level, and you can change or delete any of it.

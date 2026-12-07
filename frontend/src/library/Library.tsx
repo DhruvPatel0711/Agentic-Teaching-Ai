@@ -15,7 +15,7 @@ export function Library() {
 
   return (
     <main className="library profile">
-      <a href="#/" className="back">← Back to chat</a>
+      
       <h1>Materials library</h1>
       <p className="hint">Everything you have uploaded. A chat only reads the files added to it; this page shows which chats use each one. Deleting here removes the file from every chat for good.</p>
       {error && <p className="error" role="alert">{error}</p>}
@@ -33,7 +33,7 @@ export function Library() {
               </span>
               {d.chats.length > 0 && (
                 <span className="library-chats">
-                  {d.chats.map((c) => <a key={c.id} href="#/" onClick={() => sessionStorage.setItem('open-chat', c.id)}>{c.title}</a>)}
+                  {d.chats.map((c) => <a key={c.id} href={`#/c/${c.id}`}>{c.title}</a>)}
                 </span>
               )}
             </div>

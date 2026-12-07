@@ -1,10 +1,10 @@
 import { reflectOn } from '../profile/api'
+import { chatHref, useChats } from '../shell/chats'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Scene } from '../engine/schema/types.generated'
 import {
   type DetourStep,
   createConversation,
-  fetchConversations,
   fetchMessages,
   openSocket,
   saveCards,
@@ -17,7 +17,7 @@ import {
 } from './socket'
 
 export function useChat() {
-  const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const conversations: ConversationSummary[] = useChats((s) => s.list)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [streaming, setStreaming] = useState(false)
@@ -43,14 +43,15 @@ export function useChat() {
     return () => removeEventListener('pagehide', bye)
   }, [])
 
-  const refreshList = useCallback(() => {
-    fetchConversations().then(setConversations).catch((e) => setError(String(e)))
-  }, [])
+  const refreshList = useChats((s) => s.refresh)
 
   const onEvent = useCallback(
     (e: ServerEvent) => {
       if (e.type === 'conversation') {
+        activeRef.current = e.id // set now, so the address change below does not reopen the chat
         setActiveId(e.id)
+        if (location.hash !== chatHref(e.id)) location.hash = chatHref(e.id)
+        refreshList()
       } else if (e.type === 'status') {
         setStatus(e.text)
       } else if (e.type === 'activity') {
@@ -165,7 +166,9 @@ export function useChat() {
 
   const open = useCallback(async (id: string | null) => {
     // leaving a conversation: let the memory keeper read it (it skips anything already read)
+    if (activeRef.current === id && id !== null) return // already open (a new chat just got its id)
     if (activeRef.current && activeRef.current !== id) reflectOn(activeRef.current)
+    activeRef.current = id
     setActiveId(id)
     setError(null)
     setMessages(id ? await fetchMessages(id) : [])
@@ -177,6 +180,8 @@ export function useChat() {
     const id = await createConversation()
     activeRef.current = id
     setActiveId(id)
+    history.replaceState(null, '', chatHref(id))
+    dispatchEvent(new HashChangeEvent('hashchange'))
     refreshList()
     return id
   }, [refreshList])

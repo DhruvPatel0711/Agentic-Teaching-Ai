@@ -33,7 +33,7 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
     <main className="lab" ref={mainRef}>
       <header>
         <div className="lab-nav">
-          <a href="#/" className="back">← Back to chat</a>
+          
           <a href="#/gallery" className="back">All scenes</a>
           <label className="scene-pick">
             Scene

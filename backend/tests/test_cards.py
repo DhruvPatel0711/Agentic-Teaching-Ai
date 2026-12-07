@@ -59,20 +59,50 @@ async def test_solve_math_tool_emits_a_card_and_refuses_code():
     assert "Could not compute" in bad.content
 
 
-async def test_quiz_tool_makes_a_choice_card(monkeypatch):
-    async def fake(topic, difficulty, history):
-        return cards.ChoiceQuestion(
-            question="Why?",
-            options=["a", "b", "c", "d"],
-            correct_index=2,
-            explanation="e",
-            key_points=["k"],
-        )
+async def test_quiz_tool_makes_one_card_of_five_or_more_questions(monkeypatch):
+    asked = {}
 
-    monkeypatch.setattr(cards, "make_choice_question", fake)
+    async def fake(topic, count, difficulty, style, history):
+        asked.update(count=count, style=style)
+        q = {"mode": "choice", "question": "Why?", "options": ["a", "b", "c", "d"]}
+        return [{**q, "correct_index": 2, "explanation": "e", "key_points": ["k"]}] * 5
+
+    monkeypatch.setattr(cards, "make_quiz_set", fake)
     seen: list[dict] = []
     ctx = tools.ToolContext({"messages": []}, seen.append)  # ty: ignore[invalid-argument-type]
-    out = await tools.run_tool("start_quiz", {"topic": "t"}, ctx)
+    out = await tools.run_tool("start_quiz", {"topic": "t", "format": "mixed"}, ctx)
     card = next(e["card"] for e in seen if e.get("type") == "card")
-    assert card["kind"] == "quiz" and card["correct_index"] == 2
-    assert out.updates["pending_question"]["topic"] == "t"
+    assert card["kind"] == "quiz" and len(card["questions"]) == 5
+    assert asked == {"count": 5, "style": "mixed"}
+    assert out.updates["pending_question"] is None
+
+
+async def test_a_quiz_set_keeps_choice_answers_checked_and_short_ones_open(monkeypatch):
+    async def fake(task, messages, schema, **kw):
+        qs = [
+            cards.SetQuestion(
+                kind="choice",
+                question=f"Q{i}",
+                options=["a", "b", "c", "d"],
+                correct_index=1,
+                explanation="e",
+                key_points=["k"],
+            )  # noqa: E501
+            for i in range(4)
+        ]
+        qs.append(
+            cards.SetQuestion(
+                kind="short",
+                question="Why?",
+                options=[],
+                correct_index=0,
+                explanation="e",
+                key_points=["k"],
+            )
+        )  # noqa: E501
+        return cards.QuizSet(questions=qs), None, False
+
+    monkeypatch.setattr(cards, "complete_structured", fake)
+    out = await cards.make_quiz_set("t", 3, "easy", "mixed", [])
+    assert [q["mode"] for q in out] == ["choice"] * 4 + ["short"]
+    assert out[0]["correct_index"] == 1 and "options" not in out[4]

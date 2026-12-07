@@ -1,5 +1,5 @@
-import { Paperclip } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { LayoutGrid, MessageSquare, Paperclip } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity } from './chat/Activity'
 import { Cards } from './chat/Cards'
 import { Composer } from './chat/Composer'
@@ -13,8 +13,9 @@ import { SceneBody } from './lab/SceneBody'
 import { ShareBar } from './lab/ShareBar'
 import { Materials } from './materials/Materials'
 import { PassageViewer } from './materials/PassageViewer'
-import { Sidebar } from './shell/Sidebar'
+import { chatIdFrom } from './shell/chats'
 import { SelectionAsk, withQuote } from './ui/SelectionAsk'
+import { ErrorNote } from './ui/ErrorNote'
 
 function LessonShare({ scene }: { scene: NonNullable<ChatMessage['lesson']> }) {
   const holder = useRef<HTMLElement | null>(null)
@@ -41,17 +42,24 @@ export default function App() {
     if (chat.messages.length > 0) bottom.current?.scrollIntoView({ block: 'end' })
   }, [chat.messages, chat.status])
 
+  // the address says which chat is open: #/c/<id>, or #/ for a new one
+  const hash = useSyncExternalStore((fn) => { addEventListener('hashchange', fn); return () => removeEventListener('hashchange', fn) }, () => location.hash)
+  const wanted = chatIdFrom(hash)
   useEffect(() => {
-    // arriving from the library: open the chat that was picked there
-    const wanted = sessionStorage.getItem('open-chat')
-    if (wanted) {
-      sessionStorage.removeItem('open-chat')
-      void chat.open(wanted)
-    }
+    void chat.open(wanted)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [wanted])
+  const [boardError, setBoardError] = useState<string | null>(null)
+  const toBoard = async () => {
+    setBoardError(null)
+    const id = chat.activeId ?? (await chat.ensureConversation())
+    const r = await fetch(`/api/conversations/${id}/board`, { method: 'POST' })
+    if (!r.ok) return setBoardError('This chat could not open as a board. Try again in a moment.')
+    location.hash = `#/board/${(await r.json()).id}`
+  }
 
   const lastLesson = chat.messages.findLast((m) => m.lesson)
+  const lastAsked = chat.messages.findLast((m) => m.role === 'user')?.content
   const waiting = chat.streaming && chat.messages.at(-1)?.role !== 'assistant'
 
   const submit = () => {
@@ -65,10 +73,16 @@ export default function App() {
 
   return (
     <div className="app">
-      <Sidebar conversations={chat.conversations} activeId={chat.activeId} connected={chat.connected} onOpen={(id) => void chat.open(id)} />
-
       <main className="chat">
         <div className="chat-bar">
+          {chat.activeId && (
+            <div className="view-switch" role="group" aria-label="View">
+              <button type="button" aria-pressed="true"><MessageSquare size={14} aria-hidden="true" /> Chat</button>
+              <button type="button" className="wide-only" aria-pressed="false" disabled={chat.streaming} onClick={() => void toBoard()}><LayoutGrid size={14} aria-hidden="true" /> Board</button>
+            </div>
+          )}
+          {!chat.connected && <span className="muted conn" role="status">Reconnecting…</span>}
+          {boardError && <span className="error" role="alert">{boardError}</span>}
           <button type="button" className="chip-btn" aria-expanded={showMaterials} onClick={() => setShowMaterials((v) => !v)}>
             <Paperclip size={14} aria-hidden="true" /> Materials{chat.activeId && materialCount > 0 ? ` · ${materialCount}` : ''}
           </button>
@@ -78,7 +92,10 @@ export default function App() {
           {chat.messages.map((m) => (
             <article key={m.id} className={`msg ${m.role}`}>
               {m.role === 'assistant' ? (
-                <div data-askable><Markdown text={m.content} sources={m.sources} onCite={setCited} /></div>
+                <>
+                  {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
+                  <div data-askable><Markdown text={m.content} sources={m.sources} onCite={setCited} /></div>
+                </>
               ) : (
                 <>
                   {m.images && m.images.length > 0 && (
@@ -100,7 +117,6 @@ export default function App() {
               {m.cards && m.cards.length > 0 && (
                 <Cards cards={m.cards} conversationId={chat.activeId} busy={chat.streaming} onAsk={chat.send} onChange={(c) => chat.updateCard(m.id, c)} />
               )}
-              {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
               {m.role === 'assistant' && m.id !== 'streaming' && (
                 <MessageActions text={m.content} canShow={!m.lesson} busy={chat.streaming} onAsk={chat.send} onShow={() => chat.send('Show me that as an interactive visual.')} />
               )}
@@ -114,7 +130,7 @@ export default function App() {
             </div>
           )}
           {!waiting && chat.status && <p className="muted msg">{chat.status}</p>}
-          {chat.error && <p className="error" role="alert">{chat.error}</p>}
+          {chat.error && <ErrorNote message={chat.error} onRetry={lastAsked && !chat.streaming ? () => chat.send(lastAsked) : undefined} />}
           <div ref={bottom} />
         </div>
 
