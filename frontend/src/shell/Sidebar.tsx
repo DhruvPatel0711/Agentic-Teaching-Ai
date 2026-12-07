@@ -1,4 +1,4 @@
-import { Brain, FlaskConical, Library, Menu, Monitor, Moon, Plus, Sun, X } from 'lucide-react'
+import { Brain, FlaskConical, LayoutGrid, Library, Menu, Monitor, Moon, Plus, Sun, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ConversationSummary } from '../chat/socket'
 import { useTheme, type Theme } from '../ui/theme'
@@ -70,6 +70,7 @@ export function Sidebar({
         </nav>
         <nav aria-label="More" className="places">
           <a href="#/profile"><Brain size={16} strokeWidth={1.5} aria-hidden="true" /> What the tutor knows about me</a>
+          <a href="#/boards"><LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" /> Boards (preview)</a>
           <a href="#/library"><Library size={16} strokeWidth={1.5} aria-hidden="true" /> Materials library</a>
           <a href="#/gallery"><FlaskConical size={16} strokeWidth={1.5} aria-hidden="true" /> Visual lab</a>
         </nav>

@@ -1,0 +1,54 @@
+import { Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { createBoard, deleteBoard, listBoards, type BoardSummary } from './api'
+
+const KIND_FILL: Record<string, string> = { note: 'var(--raised)', scene: 'var(--accent-mid)', image: 'var(--line)', material: 'var(--line)', frame: 'transparent' }
+
+/** A tiny map of a board: its blocks as rectangles, scaled to fit. */
+function Preview({ blocks }: { blocks: BoardSummary['blocks'] }) {
+  if (!blocks.length) return <div className="board-preview empty" aria-hidden="true">Empty board</div>
+  const minX = Math.min(...blocks.map((b) => b.x)), minY = Math.min(...blocks.map((b) => b.y))
+  const maxX = Math.max(...blocks.map((b) => b.x + b.w)), maxY = Math.max(...blocks.map((b) => b.y + b.h))
+  const pad = 40
+  return (
+    <svg className="board-preview" viewBox={`${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      {blocks.map((b) => <rect key={b.id} x={b.x} y={b.y} width={b.w} height={b.h} rx={14} fill={KIND_FILL[b.type] ?? 'var(--raised)'} stroke="var(--ink-2)" strokeOpacity={0.25} strokeWidth={4} />)}
+    </svg>
+  )
+}
+
+const when = (iso: string) => new Date(iso.endsWith('Z') ? iso : `${iso}Z`).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** Every board as a card with a little map of it. */
+export function BoardsHome() {
+  const [boards, setBoards] = useState<BoardSummary[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const load = useCallback(() => { listBoards().then(setBoards).catch((e) => setError(String(e.message ?? e))) }, [])
+  useEffect(load, [load])
+  const make = () => createBoard().then((b) => { location.hash = `#/board/${b.id}` }).catch((e) => setError(String(e.message ?? e)))
+  return (
+    <main className="boards-home">
+      <header>
+        <h1>Boards</h1>
+        <button type="button" className="btn primary" onClick={() => void make()}><Plus size={16} aria-hidden="true" /> New board</button>
+      </header>
+      {error && <p className="error" role="alert">{error}</p>}
+      {boards?.length === 0 && <p className="hint">No boards yet. A board is a canvas for one topic: notes, scenes, quizzes and your files, laid out the way you think.</p>}
+      <ul className="boards-grid">
+        {boards?.map((b) => (
+          <li key={b.id}>
+            <a href={`#/board/${b.id}`} className="board-card">
+              <Preview blocks={b.blocks} />
+              <span className="board-card-title">{b.title}</span>
+              <span className="muted">{b.blocks.length} block{b.blocks.length === 1 ? '' : 's'} · {when(b.updated_at)}</span>
+            </a>
+            <button type="button" className="remove" aria-label={`Delete ${b.title}`}
+              onClick={() => { if (confirm(`Delete "${b.title}" and its chat for good?`)) void deleteBoard(b.id).then(load) }}>
+              <Trash2 size={14} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  )
+}

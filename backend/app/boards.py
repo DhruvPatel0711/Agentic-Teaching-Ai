@@ -1,0 +1,157 @@
+"""Boards API: one canvas per chat, saved whole with a version number."""
+
+import uuid
+from datetime import datetime
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
+
+from app.board_doc import BoardError, check, empty_doc, materials, scene_digests
+from app.db import Session
+from app.models import Board, Conversation, ConversationDocument, Document
+from app.scenes import validate_scene
+
+router = APIRouter()
+
+
+class BoardSummary(BaseModel):
+    id: uuid.UUID
+    title: str
+    conversation_id: uuid.UUID
+    updated_at: datetime
+    blocks: list[dict]  # id, type, x, y, w, h only: enough to draw a preview
+
+
+class BoardOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    conversation_id: uuid.UUID
+    version: int
+    doc: dict
+
+
+class NewBoard(BaseModel):
+    title: str = Field(default="Untitled board", max_length=200)
+
+
+class SaveBoard(BaseModel):
+    version: int
+    doc: dict
+    title: str | None = Field(default=None, max_length=200)
+
+
+def _out(b: Board) -> BoardOut:
+    return BoardOut(
+        id=b.id, title=b.title, conversation_id=b.conversation_id, version=b.version, doc=b.doc
+    )
+
+
+@router.get("/api/boards", response_model=list[BoardSummary])
+async def list_boards():
+    async with Session() as db:
+        rows = list(await db.scalars(select(Board).order_by(Board.updated_at.desc())))
+    keys = ("id", "type", "x", "y", "w", "h")
+    return [
+        BoardSummary(
+            id=b.id,
+            title=b.title,
+            conversation_id=b.conversation_id,
+            updated_at=b.updated_at,
+            blocks=[{k: blk.get(k) for k in keys} for blk in b.doc.get("blocks", [])[:200]],
+        )  # fmt: skip
+        for b in rows
+    ]
+
+
+@router.post("/api/boards", response_model=BoardOut, status_code=201)
+async def create_board(body: NewBoard | None = None):
+    """A new board with its own chat behind it (the chat holds the tutor's history)."""
+    title = (body.title if body else "Untitled board").strip() or "Untitled board"
+    async with Session() as db:
+        conv = Conversation(title=title[:80])
+        db.add(conv)
+        await db.flush()
+        conv.langgraph_thread_id = str(conv.id)
+        board = Board(conversation_id=conv.id, title=title, doc=empty_doc())
+        db.add(board)
+        await db.commit()
+        await db.refresh(board)
+        return _out(board)
+
+
+@router.get("/api/boards/{board_id}", response_model=BoardOut)
+async def get_board(board_id: uuid.UUID):
+    async with Session() as db:
+        board = await db.get(Board, board_id)
+    if board is None:
+        raise HTTPException(404, "board not found")
+    return _out(board)
+
+
+@router.put("/api/boards/{board_id}", response_model=BoardOut)
+async def save_board(board_id: uuid.UUID, body: SaveBoard):
+    """Save the whole document. A stale version is refused (another tab saved in between)."""
+    try:
+        doc = check(body.doc)
+    except BoardError as e:
+        raise HTTPException(422, str(e)) from e
+    async with Session() as db:
+        board = await db.get(Board, board_id, with_for_update=True)
+        if board is None:
+            raise HTTPException(404, "board not found")
+        if body.version != board.version:
+            raise HTTPException(409, "This board changed in another tab.")
+        old = check(board.doc)
+        # only scenes that are new or changed go through the scene checker
+        before = scene_digests(old)
+        for block_id, digest in scene_digests(doc).items():
+            if before.get(block_id) != digest:
+                scene = next(b for b in doc.blocks if b.id == block_id).data["scene"]
+                report = await validate_scene(scene)
+                if not report.ok:
+                    raise HTTPException(422, f"Scene block {block_id} does not pass the checker.")
+        await _sync_materials(db, board.conversation_id, materials(old), materials(doc))
+        board.doc = doc.model_dump()
+        board.version += 1
+        if body.title:
+            board.title = body.title.strip() or board.title
+        await db.commit()
+        await db.refresh(board)
+        return _out(board)
+
+
+async def _sync_materials(
+    db, conversation_id: uuid.UUID, before: set[str], after: set[str]
+) -> None:
+    """Material blocks are how a board's chat gets its materials: add and remove links to match.
+    Only the difference to the last save is applied, so links made elsewhere are left alone."""
+    for doc_id in after - before:
+        did = uuid.UUID(doc_id)
+        if await db.get(Document, did) is None:
+            raise HTTPException(
+                422, "A material block points at a file that is not in the library."
+            )
+        if await db.get(ConversationDocument, (conversation_id, did)) is None:
+            db.add(ConversationDocument(conversation_id=conversation_id, document_id=did))
+    for doc_id in before - after:
+        await db.execute(
+            delete(ConversationDocument).where(
+                ConversationDocument.conversation_id == conversation_id,
+                ConversationDocument.document_id == uuid.UUID(doc_id),
+            )
+        )
+
+
+@router.delete("/api/boards/{board_id}", status_code=204)
+async def delete_board(board_id: uuid.UUID):
+    """Deleting a board deletes its chat too; library files stay."""
+    async with Session() as db:
+        board = await db.get(Board, board_id)
+        if board is None:
+            return
+        conv = await db.get(Conversation, board.conversation_id)
+        await db.delete(board)
+        if conv is not None:
+            await db.delete(conv)
+        await db.commit()

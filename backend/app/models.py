@@ -111,6 +111,35 @@ class Observation(Base):
 EMBEDDING_DIM = 768  # nomic-embed-text
 
 
+class Board(Base):
+    """A chat's canvas: one JSON document of blocks, connectors and the view, saved whole."""
+
+    __tablename__ = "boards"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), unique=True
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    doc: Mapped[Any] = mapped_column(JSONB)
+    version: Mapped[int] = mapped_column(default=1)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class BoardSnapshot(Base):
+    """A restore point of a board."""
+
+    __tablename__ = "board_snapshots"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    board_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), index=True
+    )
+    reason: Mapped[str] = mapped_column(String(20))  # tutor | timer | manual | migration
+    doc: Mapped[Any] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class SavedScene(Base):
     """A visual the tutor built, kept so the same topic can be shown again without generating it."""
 

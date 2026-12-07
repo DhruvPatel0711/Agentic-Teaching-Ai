@@ -1,0 +1,222 @@
+import '@xyflow/react/dist/style.css'
+import { Background, BackgroundVariant, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Node, type NodeChangeset } from '@xyflow/react'
+import { Clapperboard, FileText, Maximize, Image as ImageIcon, LayoutGrid, Library, Redo2, StickyNote, Undo2, User, X, FlaskConical } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { listSavedScenes } from './library'
+import { shrink } from '../chat/images'
+import { fetchDocuments, type DocumentInfo } from '../chat/socket'
+import type { Scene } from '../engine/schema/types.generated'
+import { LAB_SCENES } from '../lab/scenes'
+import { SceneBody } from '../lab/SceneBody'
+import { getBoard } from './api'
+import { BlockView, type BlockNode } from './blocks'
+import { addBlocks, freeSpot, removeBlocks, useBoard } from './store'
+import { newId, SIZE, type Block, type BlockType, type BoardDoc } from './types'
+import { useAutosave } from './useAutosave'
+
+const nodeTypes = { block: BlockView }
+
+function toNodes(doc: BoardDoc, prev: Node[], onFocus: (id: string) => void): BlockNode[] {
+  const old = new Map(prev.map((n) => [n.id, n]))
+  return doc.blocks.map((b) => ({
+    id: b.id,
+    type: 'block' as const,
+    position: { x: b.x, y: b.y },
+    width: b.w,
+    height: b.h,
+    dragHandle: '.block-drag',
+    selected: old.get(b.id)?.selected ?? false,
+    data: { block: b, onFocus },
+  }))
+}
+
+const editingText = (t: EventTarget | null) => {
+  const el = t as HTMLElement | null
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
+}
+
+function Board({ id }: { id: string }) {
+  const { doc, info, error, quiet, undo, redo, load, past, future } = useBoard()
+  const flow = useReactFlow()
+  const [nodes, setNodes] = useState<Node[]>([])
+  const nodesRef = useRef<Node[]>([])
+  const [focus, setFocus] = useState<string | null>(null)
+  const [picker, setPicker] = useState<'scene' | 'material' | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  useAutosave()
+
+  useEffect(() => {
+    getBoard(id).then(load).catch((e) => useBoard.getState().setError(String(e.message ?? e)))
+  }, [id, load])
+
+  useEffect(() => {
+    const next = toNodes(doc, nodesRef.current, setFocus)
+    nodesRef.current = next
+    setNodes(next)
+  }, [doc])
+
+  const onNodesChange = useCallback((changes: NodeChangeset<Node>) => {
+    const next = changes.applyTo(nodesRef.current)
+    nodesRef.current = next
+    setNodes(next)
+    const list = changes.toArray()
+    const removed = new Set(list.filter((c) => c.type === 'remove').map((c) => c.id))
+    const moved = list.some((c) => c.type === 'position' && c.dragging === false)
+    const resized = list.some((c) => c.type === 'dimensions' && c.resizing === false)
+    if (!removed.size && !moved && !resized) return
+    const { doc: current } = useBoard.getState()
+    const byId = new Map(next.map((n) => [n.id, n]))
+    let out: BoardDoc = {
+      ...current,
+      blocks: current.blocks.map((b) => {
+        const n = byId.get(b.id)
+        if (!n) return b
+        return { ...b, x: Math.round(n.position.x), y: Math.round(n.position.y), w: Math.round(n.width ?? n.measured?.width ?? b.w), h: Math.round(n.height ?? n.measured?.height ?? b.h) }
+      }),
+    }
+    if (removed.size) out = removeBlocks(out, removed)
+    useBoard.getState().commit(out)
+  }, [])
+
+  // keys: undo, redo and duplicate; text editors keep their own
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (editingText(e.target)) return
+      if (e.shiftKey && e.code === 'Digit1') { e.preventDefault(); void flow.fitView({ padding: '8%', duration: 300 }); return }
+      if (!(e.ctrlKey || e.metaKey)) return
+      const k = e.key.toLowerCase()
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo() }
+      else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo() }
+      else if (k === 'd') {
+        e.preventDefault()
+        const chosen = nodesRef.current.filter((n) => n.selected).map((n) => n.id)
+        const s = useBoard.getState()
+        const copies = s.doc.blocks.filter((b) => chosen.includes(b.id)).map((b) => ({ ...b, id: newId(), x: b.x + 40, y: b.y + 40, by: 'user' as const }))
+        if (copies.length) s.commit(addBlocks(s.doc, copies))
+      }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [undo, redo, flow])
+
+  /** Put a new block in a free spot near the middle of the screen and select it. */
+  const place = (type: BlockType, data: Record<string, unknown>, size = SIZE[type]) => {
+    const s = useBoard.getState()
+    const centre = flow.screenToFlowPosition({ x: innerWidth / 2, y: innerHeight / 2 })
+    const at = freeSpot(s.doc, { x: centre.x - size.w / 2, y: centre.y - size.h / 2 }, size)
+    const block: Block = { id: newId(), type, x: at.x, y: at.y, w: size.w, h: size.h, by: 'user', data }
+    nodesRef.current = nodesRef.current.map((n) => ({ ...n, selected: false }))
+    s.commit(addBlocks(s.doc, [block]))
+    window.setTimeout(() => flow.setCenter(block.x + block.w / 2, block.y + block.h / 2, { zoom: Math.max(flow.getZoom(), 0.7), duration: 300 }), 30)
+  }
+
+  if (!info) return <main className="board-page"><p className="muted board-loading">{error ?? 'Opening the board…'}</p></main>
+  const focused = focus ? doc.blocks.find((b) => b.id === focus) : null
+
+  return (
+    <main className="board-page" aria-label={`Board: ${info.title}`}>
+      <ReactFlow
+        nodes={nodes}
+        edges={doc.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.label }))}
+        nodeTypes={nodeTypes}
+        onNodesChange={onNodesChange}
+        defaultViewport={doc.view}
+        onMoveEnd={(_, v) => quiet({ ...useBoard.getState().doc, view: { x: Math.round(v.x), y: Math.round(v.y), zoom: Number(v.zoom.toFixed(3)) } })}
+        minZoom={0.1}
+        maxZoom={2}
+        deleteKeyCode={['Delete', 'Backspace']}
+        selectionOnDrag
+        panOnDrag={[1, 2]}
+        panActivationKeyCode="Space"
+        zoomActivationKeyCode={null}
+        proOptions={{ hideAttribution: false }}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} />
+        <Panel position="top-left" className="board-bar">
+          <input className="board-title" aria-label="Board title" value={info.title} maxLength={200}
+            onChange={(e) => useBoard.setState((s) => ({ info: s.info && { ...s.info, title: e.target.value }, dirty: true }))} />
+          <span className="board-status muted" role="status">{error ?? (useBoard.getState().dirty ? 'Saving…' : 'Saved')}</span>
+          <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><Undo2 size={16} aria-hidden="true" /></button>
+          <button type="button" className="icon-btn" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => void flow.fitView({ padding: '8%', duration: 300 })}><Maximize size={16} aria-hidden="true" /></button>
+          <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><Redo2 size={16} aria-hidden="true" /></button>
+        </Panel>
+        <Panel position="top-right" className="board-places" aria-label="Places">
+          <a href="#/boards" title="Boards"><LayoutGrid size={16} aria-hidden="true" /><span className="sr-only">Boards</span></a>
+          <a href="#/library" title="Materials library"><Library size={16} aria-hidden="true" /><span className="sr-only">Materials library</span></a>
+          <a href="#/profile" title="What the tutor knows about me"><User size={16} aria-hidden="true" /><span className="sr-only">Profile</span></a>
+          <a href="#/gallery" title="Visual lab"><FlaskConical size={16} aria-hidden="true" /><span className="sr-only">Visual lab</span></a>
+        </Panel>
+        <Panel position="bottom-center" className="board-add" aria-label="Add to the board">
+          <button type="button" className="chip-btn" onClick={() => place('note', { text: '' })}><StickyNote size={14} aria-hidden="true" /> Note</button>
+          <button type="button" className="chip-btn" onClick={() => fileInput.current?.click()}><ImageIcon size={14} aria-hidden="true" /> Picture</button>
+          <button type="button" className="chip-btn" onClick={() => setPicker('scene')}><Clapperboard size={14} aria-hidden="true" /> Scene</button>
+          <button type="button" className="chip-btn" onClick={() => setPicker('material')}><FileText size={14} aria-hidden="true" /> Material</button>
+          <input ref={fileInput} type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="Add a picture"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (f) void shrink(f).then((p) => place('image', { src: p.url, title: f.name }))
+            }} />
+        </Panel>
+      </ReactFlow>
+
+      {picker === 'scene' && <ScenePicker onClose={() => setPicker(null)} onPick={(scene) => { setPicker(null); place('scene', { scene }) }} />}
+      {picker === 'material' && <MaterialPicker onClose={() => setPicker(null)} onPick={(d) => { setPicker(null); place('material', { document_id: d.id, title: d.title }) }} />}
+      {focused && focused.type === 'scene' && (
+        <div className="board-focus" role="dialog" aria-label="Scene, full screen" onKeyDown={(e) => e.key === 'Escape' && setFocus(null)}>
+          <button type="button" className="icon-btn board-focus-close" aria-label="Close full screen" autoFocus onClick={() => setFocus(null)}><X size={18} aria-hidden="true" /></button>
+          <SceneBody scene={focused.data.scene as Scene} resumeKey={`board:${focused.id}`} />
+        </div>
+      )}
+    </main>
+  )
+}
+
+function Picker({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="board-picker" role="dialog" aria-label={title}>
+      <header><h2>{title}</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button></header>
+      {children}
+    </div>
+  )
+}
+
+function ScenePicker({ onPick, onClose }: { onPick: (s: Scene) => void; onClose: () => void }) {
+  const [saved, setSaved] = useState<{ id: string; title: string }[]>([])
+  useEffect(() => { listSavedScenes().then(setSaved).catch(() => {}) }, [])
+  const lab = useMemo(() => Object.values(LAB_SCENES), [])
+  return (
+    <Picker title="Add a scene" onClose={onClose}>
+      {saved.length > 0 && <h3>Your scenes</h3>}
+      <ul>
+        {saved.map((s) => <li key={s.id}><button type="button" onClick={() => void fetch(`/api/scenes/${s.id}`).then((r) => r.json()).then((d) => onPick(d.scene))}>{s.title}</button></li>)}
+      </ul>
+      <h3>Lab scenes</h3>
+      <ul>{lab.map((s) => <li key={s.href}><button type="button" onClick={() => onPick(s.scene as unknown as Scene)}>{s.label}</button></li>)}</ul>
+    </Picker>
+  )
+}
+
+function MaterialPicker({ onPick, onClose }: { onPick: (d: DocumentInfo) => void; onClose: () => void }) {
+  const [docs, setDocs] = useState<DocumentInfo[] | null>(null)
+  useEffect(() => { fetchDocuments().then(setDocs).catch(() => setDocs([])) }, [])
+  return (
+    <Picker title="Add a material from the library" onClose={onClose}>
+      {docs?.length === 0 && <p className="muted">The library is empty. Upload files from the Materials library page.</p>}
+      <ul>{docs?.map((d) => <li key={d.id}><button type="button" onClick={() => onPick(d)}>{d.title}</button></li>)}</ul>
+    </Picker>
+  )
+}
+
+export function BoardPage({ id }: { id: string }) {
+  return (
+    <ReactFlowProvider>
+      <Board key={id} id={id} />
+    </ReactFlowProvider>
+  )
+}

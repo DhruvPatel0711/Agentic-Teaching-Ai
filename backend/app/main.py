@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from app.agent.graph import build_graph
+from app.boards import router as boards_router
 from app.cards import router as cards_router
 from app.chat import router as chat_router
 from app.config import settings
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Tutor", lifespan=lifespan)
 app.include_router(chat_router)
 app.include_router(cards_router)
+app.include_router(boards_router)
 app.include_router(share_router)
 app.include_router(scene_library_router)
 app.include_router(documents_router)
