@@ -225,3 +225,35 @@ test('no accessibility violations a browser can find (including colour contrast)
   }
   await page.evaluate(() => localStorage.removeItem('tutor-theme'))
 })
+
+test('a scene can be saved as a picture and shared as one offline web page that plays', async ({ page }, info) => {
+  test.skip(!(await backendUp(page)), 'needs the backend')
+  await page.goto('/#/lab/dns')
+  // the picture
+  const png = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save picture' }).click()
+  const picture = await png
+  const pngPath = info.outputPath('stage.png')
+  await picture.saveAs(pngPath)
+  const head = (await import('node:fs')).readFileSync(pngPath).subarray(0, 4)
+  expect([...head]).toEqual([0x89, 0x50, 0x4e, 0x47])
+  // the web page
+  const html = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Share as a web page' }).click()
+  const shared = await html
+  const htmlPath = info.outputPath('shared.html')
+  await shared.saveAs(htmlPath)
+
+  const offline = await page.context().newPage()
+  const requests: string[] = []
+  const errors: string[] = []
+  offline.on('request', (r) => requests.push(r.url()))
+  offline.on('pageerror', (e) => errors.push(e.message))
+  await offline.goto('file:///' + htmlPath.replaceAll('\\', '/'))
+  await expect(offline.getByRole('heading', { level: 1 })).toContainText(/DNS/i)
+  await expect(offline.getByRole('toolbar', { name: 'Lesson controls' })).toBeVisible()
+  await offline.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(offline.getByText(/Step 2 of/)).toBeVisible()
+  expect(requests.filter((u) => !u.startsWith('file:') && !u.startsWith('data:'))).toEqual([])
+  expect(errors).toEqual([])
+})

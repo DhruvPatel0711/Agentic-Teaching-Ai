@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Scene } from '../engine/schema/types.generated'
 import { validateScene, type ValidationIssue } from '../engine/validate/validate'
 import { LAB_SCENES, type LabSceneName } from './scenes'
 import { SceneBody } from './SceneBody'
+import { ShareBar } from './ShareBar'
 
 /** The visual lab: a scene file drives everything on this page. */
 export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
+  const mainRef = useRef<HTMLElement>(null)
   const STARTING_SOURCE = useMemo(() => JSON.stringify(LAB_SCENES[name].scene, null, 2), [name])
   const first = validateScene(LAB_SCENES[name].scene)
   const [scene, setScene] = useState<Scene>(() => {
@@ -28,7 +30,7 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
   }
 
   return (
-    <main className="lab">
+    <main className="lab" ref={mainRef}>
       <header>
         <div className="lab-nav">
           <a href="#/" className="back">← Back to chat</a>
@@ -52,6 +54,7 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
         )}
       </header>
 
+      <ShareBar scene={scene} within={mainRef} />
       <SceneBody scene={scene} />
 
       <details className="editor">

@@ -626,3 +626,13 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .coords { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .coord { display: inline-flex; align-items: center; gap: 6px; }
 .coord input { width: 84px; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
+
+/* ---- the standalone shared page ---- */
+.shared { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+.shared h1 { font-weight: 500; font-size: 1.4rem; margin: 0 0 16px; }
+.shared-foot { margin-top: 24px; color: var(--muted); font-size: 0.85rem; }
+.card.file { display: flex; align-items: center; gap: 12px; }
+.card.file .file-info { display: grid; flex: 1; min-width: 0; }
+.card.file .file-info strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.file a.btn { text-decoration: none; }
+.share-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }

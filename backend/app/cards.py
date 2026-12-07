@@ -2,6 +2,7 @@
 documents. The Tutor creates them through tools; the learner answers them in the page, and these
 routes check and remember the answers without another trip through the Tutor."""
 
+import re
 import uuid
 from typing import Literal
 
@@ -195,6 +196,20 @@ async def save_cards(message_id: uuid.UUID, body: CardsIn):
             raise HTTPException(404, "no cards on that message")
         message.cards = body.cards
         await db.commit()
+
+
+@router.get("/api/files/{file_id}/{name}")
+async def download_file(file_id: str, name: str):
+    """A file a skill made. Only names inside that export's own folder can be fetched."""
+    from fastapi.responses import FileResponse
+
+    from app.skills import EXPORTS_DIR
+
+    folder = (EXPORTS_DIR / file_id).resolve()
+    path = (folder / name).resolve()
+    if not re.fullmatch(r"[a-f0-9]{12}", file_id) or path.parent != folder or not path.is_file():
+        raise HTTPException(404, "file not found")
+    return FileResponse(path, filename=path.name)
 
 
 # ---- files ----------------------------------------------------------------------------------

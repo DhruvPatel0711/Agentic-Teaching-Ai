@@ -25,3 +25,4 @@ dist-ssr
 
 # built by npm run build:validator; the backend runs it
 dist-validator
+dist-share

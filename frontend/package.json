@@ -11,6 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
     "schema:types": "node scripts/gen-types.mjs",
+    "build:share": "node scripts/build-share.mjs",
     "build:validator": "esbuild scripts/validate-scene.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-validator/validate-scene.mjs --log-level=warning",
     "bench": "cross-env BENCH=1 vitest run src/bench",
     "e2e": "playwright test"

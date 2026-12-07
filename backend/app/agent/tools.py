@@ -11,6 +11,7 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
 from app import cards, memory
+from app import skills as skill_lib
 from app.agent import assessor
 from app.agent.state import TutorState
 from app.exports import FORMATS
@@ -98,6 +99,21 @@ class DocumentArgs(BaseModel):
     format: str = Field(description="One of: " + ", ".join(FORMATS))
 
 
+class LoadSkillArgs(BaseModel):
+    name: str = Field(description="The skill's name from the skills list")
+
+
+class SkillResourceArgs(BaseModel):
+    name: str = Field(description="The skill's name")
+    path: str = Field(description="A resource path listed by load_skill, like references/layout.md")
+
+
+class RunSkillArgs(BaseModel):
+    name: str = Field(description="The skill's name, for example export-document")
+    script: str = Field(description="The script file name listed by load_skill, like render.py")
+    spec: dict = Field(description="The JSON spec the skill's instructions describe")
+
+
 class NoArgs(BaseModel):
     pass
 
@@ -182,6 +198,21 @@ DOCUMENT = _tool(
     "for a document, handout, PDF, Word file, notes to keep, or slides.",
     DocumentArgs,
 )
+LOAD_SKILL = _tool(
+    "load_skill",
+    "Get the exact instructions of a skill from the skills list. Call it before doing the task "
+    "the skill covers (for example before exporting a Word, PDF, PowerPoint, Excel or CSV file).",
+    LoadSkillArgs,
+)
+SKILL_RESOURCE = _tool(
+    "read_skill_resource", "Read a reference file that a loaded skill lists.", SkillResourceArgs
+)
+RUN_SKILL = _tool(
+    "run_skill_script",
+    "Run a script bundled with a skill, giving it the JSON spec the skill describes. Export skills "
+    "use it to produce the file, which then appears on the learner's screen to download.",
+    RunSkillArgs,
+)
 ALL_TOOLS = [
     SEARCH,
     FETCH,
@@ -227,6 +258,12 @@ def tools_for(state: TutorState) -> list[StructuredTool]:
         tools.remove(HIGHLIGHT)
     if not state.get("lesson_steps"):
         tools.remove(DETOUR)
+    found = skill_lib.discover()
+    if not found:
+        tools.remove(LOAD_SKILL)
+        tools.remove(RUN_SKILL)
+    if not any(sk.resources for sk in found.values()):
+        tools.remove(SKILL_RESOURCE)
     return tools
 
 
@@ -244,6 +281,9 @@ async def run_tool(name: str, args: dict, ctx: ToolContext) -> ToolOutcome:
         "make_practice": _make_practice,
         "solve_math": _solve_math,
         "create_document": _create_document,
+        "load_skill": _load_skill,
+        "read_skill_resource": _read_skill_resource,
+        "run_skill_script": _run_skill_script,
     }
     handler = handlers.get(name)
     if handler is None:
@@ -570,4 +610,45 @@ async def _create_document(args: dict, ctx: ToolContext) -> ToolOutcome:
     return ToolOutcome(
         "The document is on the learner's screen with a download button. Say in one or two "
         "sentences what it covers and offer one change you could make. Do not paste its text."
+    )
+
+
+async def _load_skill(args: dict, ctx: ToolContext) -> ToolOutcome:
+    name = str(args.get("name", "")).strip()
+    text = skill_lib.load(skill_lib.discover(), name)
+    ctx.activity("tutor", f"Loaded the {name} skill")
+    return ToolOutcome(text)
+
+
+async def _read_skill_resource(args: dict, ctx: ToolContext) -> ToolOutcome:
+    return ToolOutcome(
+        skill_lib.read_resource(
+            skill_lib.discover(), str(args.get("name", "")), str(args.get("path", ""))
+        )
+    )
+
+
+async def _run_skill_script(args: dict, ctx: ToolContext) -> ToolOutcome:
+    name, script = str(args.get("name", "")).strip(), str(args.get("script", "")).strip()
+    spec = args.get("spec")
+    if not isinstance(spec, dict):
+        return ToolOutcome("spec must be a JSON object as the skill describes.")
+    ctx.status("Making the file…")
+    result = await asyncio.to_thread(skill_lib.run_script, skill_lib.discover(), name, script, spec)
+    if not result.ok:
+        ctx.activity("tutor", f"{name} failed")
+        return ToolOutcome(result.message + " Fix the spec and try once more, or explain in words.")
+    ctx.emit(
+        {
+            "type": "card",
+            "card": cards.new_card(
+                "file", name=result.file_name, size=result.size, file_id=result.file_id, skill=name
+            ),
+        }
+    )
+    ctx.activity("tutor", f"Made {result.file_name} with the {name} skill")
+    return ToolOutcome(
+        f"The file '{result.file_name}' was made ({result.message}) and is on the learner's screen "
+        "with a download button. Say in one or two sentences what it holds and offer one change. "
+        "Do not paste its content or mention file paths."
     )

@@ -5,13 +5,24 @@ import { Cards } from './chat/Cards'
 import { Composer } from './chat/Composer'
 import { Markdown } from './chat/Markdown'
 import { MessageActions } from './chat/MessageActions'
-import { saveLesson, type Source } from './chat/socket'
+import { saveLesson, type ChatMessage, type Source } from './chat/socket'
 import { Starters } from './chat/Starters'
 import { useChat } from './chat/useChat'
 import { SceneBody } from './lab/SceneBody'
+import { ShareBar } from './lab/ShareBar'
 import { Materials } from './materials/Materials'
 import { PassageViewer } from './materials/PassageViewer'
 import { Sidebar } from './shell/Sidebar'
+
+function LessonShare({ scene }: { scene: NonNullable<ChatMessage['lesson']> }) {
+  const holder = useRef<HTMLElement | null>(null)
+  // the picture comes from the lesson drawn just below this bar, inside the same message
+  return (
+    <div ref={(el) => { holder.current = el?.closest('article') ?? null }}>
+      <ShareBar scene={scene} within={holder} />
+    </div>
+  )
+}
 
 export default function App() {
   const chat = useChat()
@@ -55,6 +66,7 @@ export default function App() {
               ) : (
                 <p>{m.content}</p>
               )}
+              {m.lesson && m.id !== 'streaming' && <LessonShare scene={m.lesson} />}
               {m.lesson && (
                 <SceneBody
                   resumeKey={`lesson-step:${m.id}`}

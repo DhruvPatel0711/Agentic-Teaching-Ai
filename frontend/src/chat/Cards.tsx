@@ -1,5 +1,5 @@
 import katex from 'katex'
-import { Check, Download, HelpCircle, Lightbulb, X } from 'lucide-react'
+import { Check, Download, FileText, HelpCircle, Lightbulb, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { compileCurve, sampleCurve } from '../engine/math/curve'
 import { Markdown } from './Markdown'
@@ -19,6 +19,7 @@ export function Cards({ cards, ...rest }: { cards: Card[]; onChange: (c: Card) =
           case 'choices': return <ChoicesCard key={card.id} card={card} {...rest} />
           case 'practice': return <PracticeCard key={card.id} card={card} {...rest} />
           case 'math': return <MathCard key={card.id} card={card} />
+          case 'file': return <FileCard key={card.id} card={card} />
           case 'document': return <DocumentCard key={card.id} card={card} />
         }
       })}
@@ -260,6 +261,19 @@ function DocumentCard({ card }: { card: Of<'document'> }) {
           <Markdown text={card.markdown} />
         )}
       </div>
+    </section>
+  )
+}
+
+const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+
+/** A file the tutor made with a skill: one clear download. */
+function FileCard({ card }: { card: Of<'file'> }) {
+  return (
+    <section className="card file" aria-label={`File: ${card.name}`}>
+      <FileText size={20} aria-hidden="true" />
+      <div className="file-info"><strong>{card.name}</strong><span className="muted">{size(card.size)}</span></div>
+      <a className="btn primary" href={`/api/files/${card.file_id}/${encodeURIComponent(card.name)}`} download={card.name}><Download size={15} aria-hidden="true" /> Download</a>
     </section>
   )
 }

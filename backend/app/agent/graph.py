@@ -18,6 +18,7 @@ from langchain_core.messages import (
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
+from app import skills as skill_lib
 from app.agent.state import MAX_TOOL_CALLS, TutorState
 from app.agent.tools import ToolContext, run_tool, tools_for
 from app.llm import StreamResult, stream_chat
@@ -38,6 +39,9 @@ def _system_prompt(base: str, state: TutorState) -> str:
             "What you know about this learner (they can edit it; use it quietly to pitch your "
             "explanations and examples, never recite it):\n" + state["profile"]
         )
+    listing = skill_lib.catalog(skill_lib.discover())
+    if listing:
+        parts.append(listing)
     hint = state.get("hint")
     if hint and state["steps"] == 0:
         parts.append(hint)
