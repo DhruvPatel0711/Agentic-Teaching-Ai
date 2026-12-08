@@ -45,7 +45,11 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-pill: 999px;
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  /* shadow inks and the scrim behind drawers; darker in dark mode */
+  --shade-1: rgba(0, 0, 0, 0.04); --shade-2: rgba(0, 0, 0, 0.06); --shade-3: rgba(0, 0, 0, 0.08); --shade-4: rgba(0, 0, 0, 0.12); --shade-5: rgba(0, 0, 0, 0.15);
+  --scrim: rgba(0, 0, 0, 0.4);
+  --skin: #d6ae86; /* a person figure in scenes */
   --focus-ring: 2px solid var(--accent);
   /* scene tones: a colour role per kind of thing; shapes derive their faces from these */
   --tone-neutral: #a8a8a8; --tone-green: #7fb36b; --tone-orange: #ea6a2a; --tone-purple: #9a86d8; --tone-blue: #5b95d6; --tone-red: #d96a5f;
@@ -70,7 +74,7 @@
   --stroke: #8f8f8f; --block-top: #343434; --block-left: #2a2a2a; --block-right: #222222;
   --machine-left: #5a2e16; --machine-right: #4a2612; --track: #2e2e2e; --axis: #5e5e5e;
   --tone-neutral: #808080; --tone-green: #6aa85a; --tone-orange: #f07a3a; --tone-purple: #8c78cc; --tone-blue: #5088c8; --tone-red: #cf5f55; --tone-ink: #f0f0f0;
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); color-scheme: dark;
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); --shade-1: rgba(0, 0, 0, 0.25); --shade-2: rgba(0, 0, 0, 0.3); --shade-3: rgba(0, 0, 0, 0.35); --shade-4: rgba(0, 0, 0, 0.45); --shade-5: rgba(0, 0, 0, 0.5); --scrim: rgba(0, 0, 0, 0.6); color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
@@ -85,5 +89,5 @@
   --stroke: #8f8f8f; --block-top: #343434; --block-left: #2a2a2a; --block-right: #222222;
   --machine-left: #5a2e16; --machine-right: #4a2612; --track: #2e2e2e; --axis: #5e5e5e;
   --tone-neutral: #808080; --tone-green: #6aa85a; --tone-orange: #f07a3a; --tone-purple: #8c78cc; --tone-blue: #5088c8; --tone-red: #cf5f55; --tone-ink: #f0f0f0;
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); color-scheme: dark;
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); --shade-1: rgba(0, 0, 0, 0.25); --shade-2: rgba(0, 0, 0, 0.3); --shade-3: rgba(0, 0, 0, 0.35); --shade-4: rgba(0, 0, 0, 0.45); --shade-5: rgba(0, 0, 0, 0.5); --scrim: rgba(0, 0, 0, 0.6); color-scheme: dark;
 }

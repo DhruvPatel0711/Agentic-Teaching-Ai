@@ -49,7 +49,7 @@ export function Gauge({ gauge, store }: { gauge: NonNullable<Overlays['gauges']>
         aria-valuenow={typeof value === 'number' ? value : undefined}
         aria-valuetext={text}
       >
-        <div className={`gauge-fill ${rating ? `cat-${rating.category}` : ''}`} style={{ width: `${share * 100}%` }} />
+        <div className={`gauge-fill ${rating ? `cat-${rating.category}` : ''}`} style={{ transform: `scaleX(${share})` }} />
       </div>
     </div>
   )

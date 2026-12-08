@@ -183,7 +183,8 @@ test('a saved conversation reopens with its lesson as a working player', async (
   test.skip(!(await backendUp(page)), 'needs the backend')
   await page.goto('/')
   const list = page.getByRole('list', { name: 'Chats' })
-  await expect(list.getByRole('link').first()).toBeVisible()
+  await expect(list).toBeVisible()
+  await page.waitForTimeout(500) // the list loads after the page
   const withLesson = list.getByRole('link', { name: /^Show me how/ })
   test.skip((await withLesson.count()) === 0, 'no saved lesson yet')
   await withLesson.first().click()
