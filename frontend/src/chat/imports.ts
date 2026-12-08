@@ -3,20 +3,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchChatDocuments, type DocumentInfo } from './socket'
 
-export type Import = { key: string; name: string; state: 'uploading' | 'reading' | 'ready' | 'failed'; detail?: string; doc?: DocumentInfo }
+export type Import = { key: string; name: string; size?: number; progress?: number; state: 'uploading' | 'reading' | 'ready' | 'failed'; detail?: string; doc?: DocumentInfo }
 
 /** Pictures the vision model can look at straight away (the rest are read into materials). */
 export const isPicture = (f: File) => /^image\/(jpeg|png|webp)$/.test(f.type)
 
-async function upload(conversationId: string, file: File): Promise<DocumentInfo> {
-  const body = new FormData()
-  body.set('file', file)
-  const r = await fetch(`/api/conversations/${conversationId}/documents`, { method: 'POST', body })
-  if (!r.ok) {
-    const detail = (await r.json().catch(() => null))?.detail
-    throw new Error(r.status === 413 ? 'It is larger than 50 MB.' : typeof detail === 'string' ? detail : `Upload failed (${r.status}).`)
-  }
-  return r.json()
+/** XHR rather than fetch: only XHR reports how much of the file has gone up. */
+function upload(conversationId: string, file: File, onProgress: (percent: number) => void): Promise<DocumentInfo> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api/conversations/${conversationId}/documents`)
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)) }
+    xhr.onerror = () => reject(new Error('The upload did not reach the app. Check that it is running.'))
+    xhr.onload = () => {
+      let body: { detail?: unknown } | null = null
+      try { body = JSON.parse(xhr.responseText) } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(body as DocumentInfo)
+      const detail = body?.detail
+      reject(new Error(xhr.status === 413 ? 'It is larger than 50 MB.' : typeof detail === 'string' ? detail : `Upload failed (${xhr.status}).`))
+    }
+    const form = new FormData()
+    form.set('file', file)
+    xhr.send(form)
+  })
 }
 
 const plain = (error: string | null | undefined) =>
@@ -32,9 +41,9 @@ export function useImports(ensureConversation: () => Promise<string>, onReady?: 
     chat.current = id
     for (const file of files) {
       const key = crypto.randomUUID()
-      setItems((all) => [...all, { key, name: file.name, state: 'uploading' }])
+      setItems((all) => [...all, { key, name: file.name, size: file.size, state: 'uploading' }])
       try {
-        const doc = await upload(id, file)
+        const doc = await upload(id, file, (progress) => set(key, { progress }))
         set(key, { state: 'reading', doc })
       } catch (e) {
         set(key, { state: 'failed', detail: e instanceof Error ? e.message : String(e) })

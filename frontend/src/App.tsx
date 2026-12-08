@@ -1,4 +1,4 @@
-import { LayoutGrid, MessageSquare, Paperclip } from 'lucide-react'
+import { LayoutGrid, Library, MessageSquare } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity } from './chat/Activity'
 import { Cards } from './chat/Cards'
@@ -85,9 +85,6 @@ export default function App() {
           )}
           {!chat.connected && <span className="muted conn" role="status">Reconnecting…</span>}
           {boardError && <span className="error" role="alert">{boardError}</span>}
-          <button type="button" className="chip-btn" aria-expanded={showMaterials} onClick={() => setShowMaterials((v) => !v)}>
-            <Paperclip size={14} aria-hidden="true" /> Materials{chat.activeId && materialCount > 0 ? ` · ${materialCount}` : ''}
-          </button>
         </div>
         <div className="messages" aria-live="polite">
           {chat.messages.length === 0 && <Starters disabled={chat.streaming} onPick={chat.send} />}
@@ -139,6 +136,11 @@ export default function App() {
         <Composer value={draft} onChange={setDraft} onSend={submit} busy={chat.streaming} pictures={pictures} pictureError={pictureError}
           onRemovePicture={(i) => setPictures((p) => p.filter((_, j) => j !== i))}
           imports={imports.items} onDismissImport={imports.dismiss}
+          tools={
+            <button type="button" className="attach materials-btn" aria-label={`Materials${chat.activeId && materialCount > 0 ? `, ${materialCount}` : ''}`} aria-expanded={showMaterials} title="This chat's materials: what the tutor can read and cite" onClick={() => setShowMaterials((v) => !v)}>
+              <Library size={18} aria-hidden="true" /><span>Materials{chat.activeId && materialCount > 0 ? ` · ${materialCount}` : ''}</span>
+            </button>
+          }
           onFiles={(files) => {
             setPictureError(null)
             // pictures go to the model with the message (up to three); everything else is read into this chat's materials

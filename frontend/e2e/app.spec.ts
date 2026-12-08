@@ -287,6 +287,6 @@ test('pictures can be attached to a message and taken off again, and a bad file 
   // any other file is read into the chat's materials; one that cannot be read says why
   if (!(await backendUp(page))) return
   await page.locator('input[aria-label="Attach files"]').setInputFiles({ name: 'tool.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') })
-  await expect(page.getByRole('list', { name: 'Files' }).getByRole('alert')).toContainText('.exe files cannot be read')
+  await expect(page.getByRole('list', { name: 'Attached' }).getByRole('alert')).toContainText('.exe files cannot be read')
   await expect(page).toHaveURL(/#\/c\//) // the file made the chat, so it has an address
 })
