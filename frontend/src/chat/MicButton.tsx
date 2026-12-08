@@ -58,6 +58,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
         className="mic secondary"
         onClick={state === 'recording' ? stop : start}
         disabled={disabled || state === 'working'}
+        aria-busy={state === 'working'}
         aria-pressed={state === 'recording'}
       >
         {state === 'recording' ? <Square size={14} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}

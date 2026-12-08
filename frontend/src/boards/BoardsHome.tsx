@@ -50,7 +50,7 @@ export function BoardsHome() {
       {pending > 0 && (
         <div className="migrate-banner">
           <span>{pending} chat{pending === 1 ? ' is' : 's are'} not on a board yet. Each becomes a board with its questions, answers, quizzes and visuals; the chats stay as they are.</span>
-          <button type="button" className="btn primary" disabled={moving} onClick={bringIn}>{moving ? 'Bringing them in…' : 'Bring them in'}</button>
+          <button type="button" className="btn primary" disabled={moving} aria-busy={moving} onClick={bringIn}>{moving ? 'Bringing them in…' : 'Bring them in'}</button>
         </div>
       )}
       {boards?.length === 0 && <p className="hint">No boards yet. A board is a canvas for one topic: notes, scenes, quizzes and your files, laid out the way you think.</p>}

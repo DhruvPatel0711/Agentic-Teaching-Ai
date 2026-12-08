@@ -120,7 +120,7 @@ export function Composer({
         aria-label="Message"
       />
       <MicButton disabled={busy} onText={(t) => onChange(value ? `${value} ${t}` : t)} />
-      <button type="submit" className="send" aria-label={busy ? 'Waiting for the answer' : 'Send'} title="Send" disabled={busy || (!value.trim() && pictures.length === 0)}>
+      <button type="submit" className="send" aria-label={busy ? 'Waiting for the answer' : 'Send'} title="Send" disabled={busy || (!value.trim() && pictures.length === 0)} aria-busy={busy}>
         <ArrowUp size={18} aria-hidden="true" />
       </button>
     </form>

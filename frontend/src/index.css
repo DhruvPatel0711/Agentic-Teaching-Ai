@@ -897,3 +897,22 @@ input.slider:focus-visible::-moz-range-thumb { outline: var(--focus-ring); outli
 /* board overlays sit over the board, beside the navbar */
 .board-outline { left: calc(var(--nav-space) + 12px); }
 .command-bar, .board-picker, .board-turn-status, .board-export-foot { left: calc(50% + var(--nav-space) / 2); }
+
+/* ---- control states: one place for focus, hover, pressed, busy and touch size ---- */
+:is(a, button, input, select, textarea, summary, [role='button'], [tabindex]:not([tabindex='-1'])):not(svg, svg *, input.slider):focus-visible { outline: var(--focus-ring); outline-offset: 2px; } /* scenes draw their own focus */
+.btn:hover:not(:disabled) { background-color: var(--raised); }
+.btn.primary:hover:not(:disabled), .composer .send:hover:not(:disabled), .command-bar .send:hover:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+.composer .mic:hover:not(:disabled), .link-button:hover:not(:disabled), .back:hover { color: var(--ink); }
+.pictures button:hover, .imports .icon-btn:hover { background-color: var(--raised); color: var(--ink); }
+:is(.btn, .chip-btn, .icon-btn, .ctl, .option, .block-btn, .composer .send, .composer .mic, .composer .attach, .command-bar .send, .nav-new, .view-switch > *, .board-card, .style-pick label):active:not(:disabled) { transform: scale(0.97); }
+:is(.btn, .chip-btn, .icon-btn, .ctl, .option, .block-btn, .composer .send, .composer .mic, .composer .attach, .command-bar .send, .nav-new, .view-switch > *, .board-card, .style-pick label) { transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 100ms var(--ease); }
+[aria-busy='true'] { cursor: progress; }
+button[aria-busy='true']:disabled { color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { :is(.btn, .chip-btn, .icon-btn, .ctl, .option, .block-btn, .composer .send, .composer .mic, .composer .attach, .command-bar .send, .nav-new, .view-switch > *, .board-card, .style-pick label):active:not(:disabled) { transform: none; } }
+/* touch screens: every control is at least 44px to hit, whatever it looks like */
+@media (pointer: coarse) {
+  :is(button, select, .back, .nav-brand) { min-height: 44px; }
+  .back { display: inline-flex; align-items: center; }
+  :is(.btn, .chip-btn, .icon-btn, .ctl, .block-btn, .composer .send, .composer .mic, .composer .attach, .command-bar .send, .nav-new, .nav-places a, .nav-chats a, .view-switch > *, .link-button, .pictures button, .option) { min-height: 44px; }
+  :is(.icon-btn, .block-btn, .composer .send, .composer .mic, .composer .attach, .command-bar .send, .pictures button) { min-width: 44px; }
+}

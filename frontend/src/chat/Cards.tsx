@@ -105,7 +105,7 @@ function QuizSetCard({ card, onChange, onAsk, conversationId, busy }: { card: Qu
       </ol>
       {!done && shorts.length > 0 && (
         <div className="quiz-submit">
-          <button type="button" className="btn primary" disabled={grading || answered < qs.length} onClick={() => void submit()}>{grading ? 'Grading…' : 'Submit answers'}</button>
+          <button type="button" className="btn primary" disabled={grading || answered < qs.length} aria-busy={grading} onClick={() => void submit()}>{grading ? 'Grading…' : 'Submit answers'}</button>
           {answered < qs.length && <span className="muted">Answer every question to submit.</span>}
           {failed && <span className="hint warn" role="alert">{failed}</span>}
         </div>
@@ -164,7 +164,7 @@ function QuizCard({ card, onChange, onAsk, conversationId, busy }: Omit<Props<'q
       ) : (
         <div className="answer-row">
           <textarea aria-label="Your answer" rows={3} value={text} disabled={!!card.grade} placeholder="Answer in a few sentences" onChange={(e) => setText(e.target.value)} />
-          {!card.grade && <button type="button" className="btn primary" disabled={!text.trim() || grading} onClick={() => void grade()}>{grading ? 'Checking…' : 'Check answer'}</button>}
+          {!card.grade && <button type="button" className="btn primary" disabled={!text.trim() || grading} aria-busy={grading} onClick={() => void grade()}>{grading ? 'Checking…' : 'Check answer'}</button>}
           {failed && <p className="hint warn" role="alert">Could not grade that just now. Try again.</p>}
         </div>
       )}
@@ -242,7 +242,7 @@ function ProblemRow({ problem: p, index, onChange }: { problem: Problem; index: 
       <div className="answer-inline">
         <input aria-label={`Answer to problem ${index + 1}`} value={text} disabled={p.correct} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && text.trim()) void check() }} />
-        <button type="button" className="btn primary" disabled={!text.trim() || busy || p.correct} onClick={() => void check()}>Check</button>
+        <button type="button" className="btn primary" disabled={!text.trim() || busy || p.correct} aria-busy={busy} onClick={() => void check()}>Check</button>
         <button type="button" className="chip-btn" disabled={shown >= p.hints.length || p.correct} onClick={() => onChange({ hintsShown: shown + 1 })}>Hint</button>
         <button type="button" className="chip-btn" disabled={p.revealed} onClick={() => onChange({ revealed: true })}>Show solution</button>
       </div>
