@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { openSocket, type ServerEvent } from '../chat/socket'
 import { saveBoard } from './api'
+import { useChats } from '../shell/chats'
 import { patchBlock, patchData, useBoard } from './store'
 import { addMade, addStep, appendAnswer, applyOps, startTurn, type BoardOp } from './turn'
 import { newId, type BoardDoc } from './types'
@@ -27,6 +28,7 @@ export function useBoardChat(onNewBlock: (id: string) => void) {
     change((d) => patchBlock(d, t.answerId, { status: 'done' }))
     turn.current = null
     useBoard.getState().setTurn(null)
+    useChats.getState().setAnswering(null)
     setStatus(null)
   }, [])
 
@@ -93,6 +95,7 @@ export function useBoardChat(onNewBlock: (id: string) => void) {
     if (!s.info || turn.current || !ws.current || ws.current.readyState !== WebSocket.OPEN) return false
     const id = newId('t')
     s.setTurn(id)
+    useChats.getState().setAnswering(s.info.conversation_id)
     turn.current = { id, answerId: '', snapshotted: false }
     let answerId = ''
     s.commit(((d) => { const r = startTurn(d, question, center, id); answerId = r.answerId; return r.doc })(s.doc), `turn:${id}`)

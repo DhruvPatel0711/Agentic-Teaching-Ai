@@ -106,7 +106,7 @@ def build_model(route: Route) -> BaseChatModel:
     raise ValueError(f"unknown provider {route.provider}")
 
 
-MAX_RETRY_WAIT = 20.0  # seconds worth waiting for a per-minute limit to reset
+MAX_RETRY_WAIT = 60.0  # a per-minute window always resets within a minute; seen: "try again in 20.3s"
 
 
 def short_wait(error: str | None) -> float | None:

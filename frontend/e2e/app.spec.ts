@@ -182,7 +182,7 @@ test('materials belong to one chat: add, ready, remove from the chat, delete fro
 test('a saved conversation reopens with its lesson as a working player', async ({ page }) => {
   test.skip(!(await backendUp(page)), 'needs the backend')
   await page.goto('/')
-  const list = page.getByRole('list', { name: 'Chats' })
+  const list = page.getByRole('group', { name: 'Chats' })
   await expect(list).toBeVisible()
   await page.waitForTimeout(500) // the list loads after the page
   const withLesson = list.getByRole('link', { name: /^Show me how/ })

@@ -4,7 +4,7 @@ import { Composer } from '../chat/Composer'
 import { MessageActions } from '../chat/MessageActions'
 import { Starters } from '../chat/Starters'
 import { Gallery } from '../lab/Gallery'
-import { useChats } from './chats'
+import { groupChats, useChats } from './chats'
 import { Nav } from './Nav'
 
 beforeEach(() => {
@@ -28,6 +28,24 @@ test('the navbar lists chats, marks the open one, and folds to an icon rail that
   expect(screen.getByRole('link', { name: 'Boards' })).toBeTruthy() // named by its title
   expect(localStorage.getItem('nav-collapsed')).toBe('1')
   expect(document.documentElement.dataset.nav).toBe('rail')
+})
+
+test('chats are grouped by day, searchable, and the one being answered says so', () => {
+  const now = new Date(2026, 11, 8, 15)
+  const at = (d: number) => new Date(2026, 11, d, 10).toISOString()
+  const list = [
+    { id: '11111111-1111-4111-8111-111111111111', title: 'Binary search', updated_at: at(8) },
+    { id: '22222222-2222-4222-8222-222222222222', title: 'DNS lookup', updated_at: at(7) },
+    { id: '33333333-3333-4333-8333-333333333333', title: 'DNS caching', updated_at: at(3) },
+    { id: '44444444-4444-4444-8444-444444444444', title: 'Old notes', updated_at: new Date(2026, 10, 20).toISOString() },
+  ]
+  expect(groupChats(list, '', now).map((g) => [g.label, g.chats.length])).toEqual([['Today', 1], ['Yesterday', 1], ['Previous 7 days', 1], ['Earlier', 1]])
+  expect(groupChats(list, 'dns', now).flatMap((g) => g.chats.map((c) => c.title))).toEqual(['DNS lookup', 'DNS caching'])
+  useChats.setState({ list, answering: list[1].id, refresh: () => {} })
+  render(<Nav />)
+  expect(screen.getByRole('link', { name: /DNS lookup/ })).toContainElement(screen.getByRole('status', { name: 'Answering' }))
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search chats' }), { target: { value: 'zzz' } })
+  expect(screen.getByText(/No chat matches/)).toBeInTheDocument()
 })
 
 test('on a phone the menu opens as a drawer and Escape closes it', () => {

@@ -12,7 +12,7 @@ Choosing
 - A function or formula to play with: plot (add steps only if the learner asked to be walked through).
 - One sorting algorithm (bubble, insertion, merge, quick, heap sort...): array, with steps if asked to be walked through. Never plot.
 - Only when the learner compares algorithms or asks how the cost grows: array + plot.
-- A graph or tree algorithm: graph.
+- A graph or tree algorithm: graph. That includes every tree traversal (in-order, pre-order, post-order, level-order) and binary search tree insert, search and delete: graph, never stage.
 - If the learner asked to be "shown" or "explained" step by step, add steps.
 
 Answer with the blocks, a short title (under 60 characters) and one sentence saying what the learner should understand at the end.

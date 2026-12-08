@@ -48,6 +48,7 @@ export function useChat() {
   const onEvent = useCallback(
     (e: ServerEvent) => {
       if (e.type === 'conversation') {
+        useChats.getState().setAnswering(e.id)
         activeRef.current = e.id // set now, so the address change below does not reopen the chat
         setActiveId(e.id)
         if (location.hash !== chatHref(e.id)) location.hash = chatHref(e.id)
@@ -112,6 +113,7 @@ export function useChat() {
           ),
         )
         setStreaming(false)
+        useChats.getState().setAnswering(null)
         setStatus(null)
         pendingSources.current = null
         pendingLesson.current = null
@@ -121,6 +123,7 @@ export function useChat() {
       } else if (e.type === 'error') {
         setError(e.message)
         setStreaming(false)
+        useChats.getState().setAnswering(null)
         setStatus(null)
         pendingSources.current = null
         pendingActivity.current = []
@@ -158,6 +161,7 @@ export function useChat() {
     }
     setError(null)
     setStreaming(true)
+    useChats.getState().setAnswering(activeRef.current)
     setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'user', content, images: images.length ? images : null }])
     ws.current.send(
       JSON.stringify({ type: 'user_message', content, conversation_id: activeRef.current, images }),

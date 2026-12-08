@@ -74,5 +74,6 @@ def test_short_per_minute_limits_are_waited_for_and_daily_ones_are_not():
     tpm = "RateLimitError: Error code: 429 - tokens per minute (TPM): Limit 8000. Please try again in 12.6s."  # noqa: E501
     assert short_wait(tpm) == 13.1
     assert short_wait("429 tokens per day (TPD). Please try again in 3m12.5s.") is None
+    assert short_wait("429 per minute. Please try again in 20.3s.") == 20.8  # seen live: just over the old cap
     assert short_wait("429 per minute. Please try again in 1m5s.") is None  # too long to wait
     assert short_wait("TimeoutError: ") is None and short_wait(None) is None

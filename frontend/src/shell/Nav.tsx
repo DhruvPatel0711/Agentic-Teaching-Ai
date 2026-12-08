@@ -1,7 +1,7 @@
-import { BookOpenCheck, FlaskConical, LayoutGrid, Library, Menu, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, UserRound, X } from 'lucide-react'
+import { Search, BookOpenCheck, FlaskConical, LayoutGrid, Library, Menu, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, UserRound, X } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTheme, type Theme } from '../ui/theme'
-import { chatHref, chatIdFrom, useChats } from './chats'
+import { chatHref, chatIdFrom, groupChats, useChats } from './chats'
 
 const THEMES: { id: Theme; label: string; icon: typeof Sun }[] = [
   { id: 'system', label: 'Match my computer', icon: Monitor },
@@ -26,7 +26,9 @@ export function Nav() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(KEY) === '1')
   const [open, setOpen] = useState(false) // the phone drawer
   const [theme, setTheme] = useTheme()
-  const { list, refresh } = useChats()
+  const { list, refresh, answering } = useChats()
+  const [query, setQuery] = useState('')
+  const groups = groupChats(list, query)
   const active = chatIdFrom(hash)
   const onChat = hash.startsWith('#/c/')
 
@@ -70,13 +72,32 @@ export function Nav() {
         </ul>
         {wide && (
           <div className="nav-chats">
-            <h2>Recent</h2>
-            <ul aria-label="Chats">
-              {list.slice(0, 40).map((c) => (
-                <li key={c.id}><a href={chatHref(c.id)} title={c.title} aria-current={c.id === active ? 'page' : undefined}>{c.title}</a></li>
+            {list.length > 0 && (
+              <label className="nav-search">
+                <Search size={14} aria-hidden="true" />
+                <span className="sr-only">Search chats</span>
+                <input type="search" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </label>
+            )}
+            <div className="nav-chat-groups" role="group" aria-label="Chats">
+              {groups.map((g) => (
+                <section key={g.label} aria-label={g.label}>
+                  <h2>{g.label}</h2>
+                  <ul>
+                    {g.chats.map((c) => (
+                      <li key={c.id}>
+                        <a href={chatHref(c.id)} title={c.title} aria-current={c.id === active ? 'page' : undefined}>
+                          <span className="nav-chat-title">{c.title}</span>
+                          {c.id === answering && <span className="spinner" role="status" aria-label="Answering" />}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-              {list.length === 0 && <li className="muted small-note">Your chats will appear here.</li>}
-            </ul>
+              {list.length === 0 && <p className="muted small-note">Your chats will appear here.</p>}
+              {list.length > 0 && groups.length === 0 && <p className="muted small-note">No chat matches “{query}”.</p>}
+            </div>
           </div>
         )}
         <div className="nav-foot">
