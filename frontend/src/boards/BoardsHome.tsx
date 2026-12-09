@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createBoard, deleteBoard, listBoards, type BoardSummary } from './api'
 import { EmptyState } from '../ui/EmptyState'
 import { ErrorNote } from '../ui/ErrorNote'
+import { deleteWithUndo } from '../ui/Toast'
 
 const KIND_FILL: Record<string, string> = { note: 'var(--raised)', scene: 'var(--accent-mid)', image: 'var(--line)', material: 'var(--line)', frame: 'transparent' }
 
@@ -65,7 +66,7 @@ export function BoardsHome() {
               <span className="muted">{b.blocks.length} block{b.blocks.length === 1 ? '' : 's'} · {when(b.updated_at)}</span>
             </a>
             <button type="button" className="remove" aria-label={`Delete ${b.title}`}
-              onClick={() => { if (confirm(`Delete "${b.title}" and its chat for good?`)) void deleteBoard(b.id).then(load) }}>
+              onClick={() => deleteWithUndo(`"${b.title}" deleted`, () => setBoards((all) => all?.filter((x) => x.id !== b.id) ?? null), load, () => deleteBoard(b.id))}>
               <Trash2 size={14} aria-hidden="true" />
             </button>
           </li>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Binary, FlaskConical, GitFork, LineChart, Network, Sigma, Trash2, type LucideIcon } from 'lucide-react'
 import { LAB_SCENES, type LabSceneName } from './scenes'
+import { deleteWithUndo } from '../ui/Toast'
 
 const KIT_ICON: Record<string, LucideIcon> = { Systems: Network, Mathematics: Sigma, Algorithms: Binary, Mixed: FlaskConical }
 const SCENE_ICON: Partial<Record<LabSceneName, LucideIcon>> = { quadratic: LineChart, dijkstra: GitFork }
@@ -24,7 +25,7 @@ function YourScenes() {
               <Sigma size={18} strokeWidth={1.5} aria-hidden="true" />
               <span><strong>{s.title}</strong><small>{s.objectives[0] ?? s.kit}</small></span>
             </a>
-            <button type="button" className="remove" aria-label={`Delete ${s.title}`} onClick={() => { if (confirm(`Delete "${s.title}"?`)) void fetch(`/api/scenes/${s.id}`, { method: 'DELETE' }).then(load) }}>
+            <button type="button" className="remove" aria-label={`Delete ${s.title}`} onClick={() => deleteWithUndo(`"${s.title}" deleted`, () => setItems((all) => all?.filter((x) => x.id !== s.id) ?? null), load, () => fetch(`/api/scenes/${s.id}`, { method: 'DELETE' }).then((r) => { if (!r.ok) throw new Error(String(r.status)) }))}>
               <Trash2 size={14} aria-hidden="true" />
             </button>
           </li>

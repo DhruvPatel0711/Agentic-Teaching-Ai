@@ -16,9 +16,10 @@ import { Profile } from './profile/Profile'
 import { Lab } from './lab/Lab.tsx'
 import type { LabSceneName } from './lab/scenes.ts'
 import { ErrorBoundary } from './ui/ErrorBoundary'
+import { Toaster } from './ui/Toast'
 
 export default function Root() {
-  return <><Nav /><div className="page"><ErrorBoundary what="This page"><Page /></ErrorBoundary></div></>
+  return <><Nav /><div className="page"><ErrorBoundary what="This page"><Page /></ErrorBoundary></div><Toaster /></>
 }
 
 // Pages, chosen by the address after "#": a chat (default, or #/c/<id>), boards, scenes and the rest.

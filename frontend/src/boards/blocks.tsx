@@ -1,7 +1,7 @@
 import { Handle, NodeResizer, Position, useViewportStore, type Node, type NodeProps } from '@xyflow/react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { FileText, GripHorizontal, Image as ImageIcon, Maximize2, StickyNote, Trash2, Clapperboard, HelpCircle, type LucideIcon } from 'lucide-react'
+import { FileText, GripHorizontal, Image as ImageIcon, Maximize2, StickyNote, Clapperboard, HelpCircle, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Cards } from '../chat/Cards'
@@ -14,6 +14,7 @@ import { stageStill } from '../lab/shareScene'
 import { addBlocks, patchData, removeBlocks, useBoard } from './store'
 import { newId, type Block, type BlockType } from './types'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
+import { toast } from '../ui/Toast'
 
 export type BlockNode = Node<{ block: Block; onFocus: (id: string) => void }, 'block'>
 
@@ -82,7 +83,11 @@ function Shell({ block, selected, children, actions, onFocus }: { block: Block; 
     const s = useBoard.getState()
     s.commit(addBlocks(s.doc, [{ ...block, id: newId(), x: block.x + 40, y: block.y + 40, by: 'user' }]))
   }
-  const remove = () => { const s = useBoard.getState(); s.commit(removeBlocks(s.doc, new Set([block.id]))) }
+  const remove = () => {
+    const s = useBoard.getState()
+    s.commit(removeBlocks(s.doc, new Set([block.id])))
+    toast(`${LABEL[block.type]} deleted`, () => useBoard.getState().undo())
+  }
   return (
     <div className={`board-block kind-${block.type}${selected ? ' is-selected' : ''}`} role="group" aria-label={`${LABEL[block.type]}: ${title(block)}`}>
       <NodeResizer isVisible={selected} minWidth={160} minHeight={80} lineClassName="board-resize-line" handleClassName="board-resize-handle" />
@@ -100,9 +105,6 @@ function Shell({ block, selected, children, actions, onFocus }: { block: Block; 
         <Icon size={14} aria-hidden="true" />
         <span className="block-title">{title(block)}</span>
         {actions}
-        <button type="button" className="block-btn nodrag" aria-label={`Delete ${LABEL[block.type].toLowerCase()}`} onClick={() => { const s = useBoard.getState(); s.commit(removeBlocks(s.doc, new Set([block.id]))) }}>
-          <Trash2 size={13} aria-hidden="true" />
-        </button>
       </header>
       {/* the wheel scrolls a block only once it is selected; otherwise it moves the board */}
       <div className={`block-body nodrag${selected ? ' nowheel' : ''}`} data-askable data-block={block.id}><ErrorBoundary what="This block">{children}</ErrorBoundary></div>

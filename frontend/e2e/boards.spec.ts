@@ -310,8 +310,10 @@ test('review, restore points and the offline board page', async ({ page }, info)
   await page.getByRole('button', { name: 'Save a restore point now' }).click()
   await expect(page.getByRole('dialog', { name: 'Restore points' }).getByText('Saved by you')).toBeVisible()
   await page.getByRole('button', { name: 'History' }).click()
-  await page.getByRole('group', { name: /^Note: First note/ }).getByRole('button', { name: 'Delete note' }).click()
+  await page.getByRole('group', { name: /^Note: First note/ }).locator('.block-drag').click()
+  await page.keyboard.press('Delete') // no bin on blocks: the key, or the block menu
   await expect(page.getByRole('group', { name: /^Note: First note/ })).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Block deleted' })).toBeVisible() // with Undo
   await page.getByRole('button', { name: 'History' }).click()
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('dialog', { name: 'Restore points' }).getByRole('listitem').filter({ hasText: '2 blocks' }).first().getByRole('button', { name: 'Restore' }).click()

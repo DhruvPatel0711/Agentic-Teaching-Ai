@@ -1013,3 +1013,18 @@ button[aria-busy='true']:disabled { color: var(--ink-2); }
 /* the menu's open and close buttons exist only for the phone drawer */
 .nav .nav-close, .nav-open.icon-btn { display: none; }
 @media (max-width: 767px) { .nav .nav-close, .nav-open.icon-btn { display: inline-grid; } }
+
+/* ---- deleting: no bins at rest; they appear on hover or focus (always on touch) ---- */
+@media (hover: hover) {
+  li:not(:hover):not(:focus-within) > .remove { opacity: 0; }
+}
+.remove { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); cursor: pointer; transition: opacity 120ms var(--ease), background-color 120ms var(--ease), color 120ms var(--ease); }
+.remove:hover { background: var(--raised); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .remove { transition: none; } }
+/* the toast: one line at the bottom, Undo for six seconds */
+.toasts { position: fixed; z-index: 70; left: calc(50% + var(--nav-space) / 2); bottom: var(--space-5); transform: translateX(-50%); list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); align-items: center; }
+.toast { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-lg); background: var(--ink); color: var(--bg); font-size: 0.9rem; box-shadow: var(--shadow); }
+.toast-undo { display: inline-flex; align-items: center; gap: var(--space-1); height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--accent-2); font: inherit; font-weight: 500; cursor: pointer; }
+.toast-x { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-md); background: transparent; color: color-mix(in srgb, var(--bg) 70%, transparent); cursor: pointer; }
+:is(.toast-undo, .toast-x):hover { background: color-mix(in srgb, var(--bg) 14%, transparent); }
+:is(.toast-undo, .toast-x):focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }

@@ -18,6 +18,7 @@ import { useAutosave } from './useAutosave'
 import { useBoardChat } from './useBoardChat'
 import { CommandBar } from './CommandBar'
 import { SelectionAsk } from '../ui/SelectionAsk'
+import { toast } from '../ui/Toast'
 
 const nodeTypes = { block: BlockView }
 
@@ -109,6 +110,7 @@ function Board({ id }: { id: string }) {
     }
     if (removed.size) out = removeBlocks(out, removed)
     useBoard.getState().commit(out)
+    if (removed.size) toast(`${removed.size === 1 ? 'Block' : `${removed.size} blocks`} deleted`, () => useBoard.getState().undo())
   }, [])
 
   /** Select one block and bring it to the middle of the screen. */

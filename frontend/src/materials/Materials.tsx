@@ -1,6 +1,7 @@
 import { FileText, Library, Link as LinkIcon, Trash2, UploadCloud, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { attachDocument, deleteDocument, detachDocument, fetchChatDocuments, fetchDocuments, uploadToChat, type DocumentInfo } from '../chat/socket'
+import { deleteWithUndo } from '../ui/Toast'
 
 const ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.html,.htm'
 
@@ -114,7 +115,7 @@ export function Materials({ conversationId, ensure, onClose, onCount }: { conver
                 <span className="doc-title" title={d.source}>{d.title}</span>
                 <button type="button" className="chip-btn" onClick={() => void run('Adding…', (id) => attachDocument(id, d.id))}>Add</button>
                 <button type="button" className="remove" aria-label={`Delete ${d.title} for good`} title="Delete for good"
-                  onClick={() => { if (confirm(`Delete "${d.title}" from the library for good? Every chat loses it.`)) void deleteDocument(d.id).then(() => refresh()) }}>
+                  onClick={() => deleteWithUndo(`"${d.title}" deleted from every chat`, () => setLibrary((all) => all.filter((x) => x.id !== d.id)), () => void refresh(), () => deleteDocument(d.id))}>
                   <Trash2 size={13} aria-hidden="true" />
                 </button>
               </li>

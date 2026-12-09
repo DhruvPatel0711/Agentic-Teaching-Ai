@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { deleteDocument, type DocumentInfo } from '../chat/socket'
 import { EmptyState } from '../ui/EmptyState'
 import { ErrorNote } from '../ui/ErrorNote'
+import { deleteWithUndo } from '../ui/Toast'
 
 type Item = DocumentInfo & { chats: { id: string; title: string }[] }
 
@@ -40,7 +41,7 @@ export function Library() {
               )}
             </div>
             <button type="button" className="remove" aria-label={`Delete ${d.title} for good`} title="Delete for good"
-              onClick={() => { if (confirm(`Delete "${d.title}" for good? Every chat loses it.`)) void deleteDocument(d.id).then(load) }}>
+              onClick={() => deleteWithUndo(`"${d.title}" deleted from every chat`, () => setItems((all) => all?.filter((x) => x.id !== d.id) ?? null), load, () => deleteDocument(d.id))}>
               <Trash2 size={15} aria-hidden="true" />
             </button>
           </li>
