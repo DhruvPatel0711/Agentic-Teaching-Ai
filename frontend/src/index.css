@@ -406,7 +406,7 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .scene .shape.person .head { fill: color-mix(in srgb, var(--skin) 78%, var(--scene-bg)); stroke: var(--edge); stroke-width: 1.2; }
 .scene .shape .shadow { fill: color-mix(in srgb, var(--ink) 16%, transparent); }
 .scene .glyph { stroke: var(--tone-ink); fill: none; }
-.scene .zone polygon { fill: color-mix(in srgb, var(--tn, var(--tone-neutral)) 11%, transparent); stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 70%, black); stroke-width: 1.5; stroke-dasharray: 7 5; }
+.scene .zone > path { fill: color-mix(in srgb, var(--tn, var(--tone-neutral)) 11%, transparent); stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 70%, black); stroke-width: 1.5; stroke-dasharray: 7 5; }
 .scene .zone text { font-size: 12px; fill: var(--ink-2); }
 .scene .link .connector { stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 55%, var(--stroke)); stroke-width: 2; }
 .scene .connector-chip rect { fill: color-mix(in srgb, var(--tn, var(--tone-neutral)) 28%, var(--surface)); stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 75%, black); stroke-width: 1; }
@@ -1231,8 +1231,13 @@ button.cite:hover { background: var(--accent-2); color: var(--surface); }
 .scene .shape .contact { fill: color-mix(in srgb, var(--ink) 10%, transparent); filter: blur(3px); }
 .scene .glyph { stroke: color-mix(in srgb, var(--ink) 80%, var(--t)); }
 .scene .grid { stroke: var(--line); stroke-width: 0.75; }
-.scene .zone polygon { fill: color-mix(in srgb, var(--tn, var(--tone-neutral)) 7%, transparent); stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 45%, var(--line)); stroke-width: 1; stroke-dasharray: none; stroke-linejoin: round; }
+.scene .zone > path { fill: color-mix(in srgb, var(--tn, var(--tone-neutral)) 7%, transparent); stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 45%, var(--line)); stroke-width: 1; stroke-dasharray: none; stroke-linejoin: round; }
 .scene .zone text { font-size: 11.5px; fill: var(--muted); letter-spacing: 0.01em; }
+.scene .pill rect { fill: var(--surface); stroke: var(--line); }
+.scene .pill text { text-anchor: middle; }
+.scene .zone .pill rect { stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 45%, var(--line)); }
+.scene .element-pill .element-label { stroke: none; }
+.scene .item.hl .element-pill rect, .scene .item.selected .element-pill rect { stroke: var(--accent-2); }
 .scene .link .connector { stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 35%, var(--ink-2)); stroke-width: 1.5; stroke-linecap: round; }
 .scene .arrow-head { fill: var(--ink-2); }
 .scene .connector-tip { fill: none; stroke: none; stroke-width: 2.2; pointer-events: none; }

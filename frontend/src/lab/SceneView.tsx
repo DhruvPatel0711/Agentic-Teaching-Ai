@@ -9,7 +9,7 @@ import type { Scene, Threshold } from '../engine/schema/types.generated'
 import type { VariableStore } from '../engine/variables/store'
 import { GLYPHS } from './glyphs'
 import { useNumber, usePrefersReducedMotion, useStoreVersion, useVariable } from './hooks'
-import { cardSize, footprint, textWidth, visibleSides } from './stage3d'
+import { cardSize, textWidth, visibleSides, zoneOutline } from './stage3d'
 
 type El = Scene['elements'][number]
 type Entity = Extract<El, { type: 'entity' }>
@@ -350,14 +350,21 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
 
           {/* a zone around every element marks nothing apart, and would cover the whole floor */}
           {(scene.zones ?? []).filter((z) => shown(z.id) && !scene.elements.every((e) => z.members.includes(e.id))).map((z) => {
-            const pts = footprint(z.members.flatMap((m) => (positions.has(m) ? [[positions.get(m)!.x, positions.get(m)!.y] as const] : [])), 1.1)
-            if (pts.length < 3) return null
-            const screen = pts.map(([x, y]) => project({ x, y }, view))
-            const left = screen.reduce((a, p) => (p.x < a.x ? p : a), screen[0]) // its name sits off the left corner, clear of the labels inside
+            const at = (ids: readonly string[]) => ids.flatMap((m) => (positions.has(m) ? [[positions.get(m)!.x, positions.get(m)!.y] as const] : []))
+            const rings = zoneOutline(at(z.members), at(scene.elements.map((e) => e.id).filter((id) => !z.members.includes(id))))
+              .filter((r) => r.length >= 3)
+              .map((r) => r.map(([x, y]) => project({ x, y }, view)))
+            if (rings.length === 0) return null
+            const all = rings.flat()
+            const left = all.reduce((a, p) => (p.x < a.x ? p : a), all[0]) // its name sits off the left corner, clear of the names inside
+            const w = textWidth(z.label, 11.5) + 16
             return (
               <g key={z.id} className={`zone tone-${z.tone ?? 'neutral'}`}>
-                <polygon points={screen.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} />
-                <text x={left.x - 8} y={left.y + 4} textAnchor="end">{z.label}</text>
+                <path fillRule="evenodd" d={rings.map((r) => `M${r.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L')} Z`).join(' ')} />
+                <g className="pill" transform={`translate(${left.x - 6 - w / 2} ${left.y})`}>
+                  <rect x={-w / 2} y={-10} width={w} height={20} rx={10} />
+                  <text y={4}>{z.label}</text>
+                </g>
               </g>
             )
           })}
@@ -702,7 +709,10 @@ function Decorations({ el, scene, store, visible }: { el: El; scene: Scene; stor
   const base = el.type === 'crowd' ? 26 : 44
   return (
     <g>
-      <text className="element-label" y={base}>{el.label}</text>
+      <g className="pill element-pill" transform={`translate(0 ${base - 4})`}>
+        <rect x={-(textWidth(el.label, 12.5) + 16) / 2} y={-11} width={textWidth(el.label, 12.5) + 16} height={22} rx={11} />
+        <text className="element-label" y={4}>{el.label}</text>
+      </g>
       {labels.map((l, i) => (
         <ValueLabel key={l.id} text={l.text} valueRef={l.valueRef} store={store} y={base + 17 + i * 16} />
       ))}

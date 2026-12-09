@@ -1,19 +1,6 @@
-import { cardSize, footprint, hull, textWidth, visibleSides } from './stage3d'
+import { cardSize, textWidth, visibleSides, zoneOutline } from './stage3d'
 
 const view = { projection: 'isometric' as const, scale: 10 }
-
-test('the hull of a square with an inner point is the square', () => {
-  const h = hull([[0, 0], [4, 0], [4, 4], [0, 4], [2, 2]])
-  expect(h).toHaveLength(4)
-  expect(h).not.toContainEqual([2, 2])
-})
-
-test('a footprint covers every centre with room to spare', () => {
-  const f = footprint([[0, 0], [6, 0]], 1)
-  const xs = f.map((p) => p[0])
-  const ys = f.map((p) => p[1])
-  expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([-1, 7, -1, 1])
-})
 
 test('from the starting view a box shows its right and its left side; turning shows the other two', () => {
   const sides = (yawDeg: number) => visibleSides({ ...view, yaw: (yawDeg * Math.PI) / 180 }, 1).map((s) => s.shade).sort()
@@ -31,4 +18,16 @@ test('sizes of cards grow with their text', () => {
   const big = cardSize('Observation', ['Contoso  Q2 $1.2M  Q3 $1.9M', 'Fabrikam  Q2 $2.0M'])
   expect(big.w).toBeGreaterThan(small.w)
   expect(big.h).toBeGreaterThan(small.h)
+})
+
+test('a zone hugs its members and leaves out an element between them', () => {
+  const area = (ring: readonly (readonly [number, number])[]) => Math.abs(ring.reduce((s, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return s + x * v - u * y }, 0)) / 2
+  const inside = (ring: readonly (readonly [number, number])[], [x, y]: readonly [number, number]) =>
+    ring.reduce((c, [x1, y1], i) => { const [x2, y2] = ring[(i + 1) % ring.length]; return (y1 > y) !== (y2 > y) && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !c : c }, false)
+  const joined = zoneOutline([[0, 0], [4, 0]], [])
+  expect(joined).toHaveLength(1)
+  expect(area(joined[0])).toBeCloseTo(6.5 * 2.5)
+  const split = zoneOutline([[0, 0], [4, 0]], [[2, 0]])
+  expect(split).toHaveLength(2)
+  expect(split.some((r) => inside(r, [2, 0]))).toBe(false)
 })

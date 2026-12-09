@@ -3,26 +3,62 @@ import { turn, type View } from '../engine/projection/projection'
 
 export type Pt = readonly [number, number]
 
-/** Convex hull (monotone chain), counter-clockwise; used for the dashed ground region of a zone. */
-export function hull(points: readonly Pt[]): Pt[] {
-  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  if (p.length < 3) return p
-  const cross = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-  const half = (list: Pt[]) => {
-    const out: Pt[] = []
-    for (const q of list) {
-      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop()
-      out.push(q)
-    }
-    out.pop()
-    return out
-  }
-  return [...half(p), ...half([...p].reverse())]
-}
+const CELL = 0.5
 
-/** The ground footprint of some elements, grown by a margin: corners of a square around each one. */
-export function footprint(centres: readonly Pt[], margin: number): Pt[] {
-  return hull(centres.flatMap(([x, y]) => [[x - margin, y - margin], [x + margin, y - margin], [x + margin, y + margin], [x - margin, y + margin]] as Pt[]))
+/**
+ * The ground outline of a zone that hugs its members: a box of grid cells around each one (reaching
+ * further towards the viewer, where its name is drawn), joined to members on the same row or column
+ * when nothing else sits between. Never covers a non-member. One ring per separate island.
+ */
+export function zoneOutline(members: readonly Pt[], others: readonly Pt[]): Pt[][] {
+  const cells = new Set<string>()
+  const fill = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let i = Math.round(x0 / CELL); i < Math.round(x1 / CELL); i++) for (let j = Math.round(y0 / CELL); j < Math.round(y1 / CELL); j++) cells.add(`${i},${j}`)
+  }
+  const box = ([x, y]: Pt) => [x - 1, y - 1, x + 1.5, y + 1.5] as const
+  const inside = ([x, y]: Pt, b: readonly number[]) => x > b[0] && x < b[2] && y > b[1] && y < b[3]
+  for (const m of members) fill(...box(m))
+  for (const a of members)
+    for (const b of members) {
+      if (a === b || (a[0] !== b[0] && a[1] !== b[1])) continue
+      const [ax0, ay0, ax1, ay1] = box(a)
+      const [bx0, by0, bx1, by1] = box(b)
+      const bridge = [Math.min(ax0, bx0), Math.min(ay0, by0), Math.max(ax1, bx1), Math.max(ay1, by1)]
+      if (!others.some((o) => inside(o, bridge))) fill(bridge[0], bridge[1], bridge[2], bridge[3])
+    }
+  // every cell side with no cell beyond it is a boundary edge; walk them into rings
+  const next = new Map<string, Pt>()
+  const key = (p: Pt) => `${p[0]},${p[1]}`
+  for (const c of cells) {
+    const [i, j] = c.split(',').map(Number)
+    const corners: Pt[] = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]
+    const beyond = [`${i},${j - 1}`, `${i + 1},${j}`, `${i},${j + 1}`, `${i - 1},${j}`]
+    beyond.forEach((n, k) => {
+      if (!cells.has(n)) next.set(key(corners[k]), corners[(k + 1) % 4])
+    })
+  }
+  const rings: Pt[][] = []
+  while (next.size) {
+    const [startKey, first] = next.entries().next().value!
+    next.delete(startKey)
+    const ring: Pt[] = [startKey.split(',').map(Number) as unknown as Pt]
+    let at = first
+    while (key(at) !== startKey) {
+      ring.push(at)
+      const to = next.get(key(at))
+      if (!to) break
+      next.delete(key(at))
+      at = to
+    }
+    // keep only the corners, in world units
+    const corners = ring.filter((p, k) => {
+      const a = ring[(k + ring.length - 1) % ring.length]
+      const b = ring[(k + 1) % ring.length]
+      return (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]) !== 0
+    })
+    rings.push(corners.map(([i, j]) => [i * CELL, j * CELL] as Pt))
+  }
+  return rings
 }
 
 const SIDES = [
