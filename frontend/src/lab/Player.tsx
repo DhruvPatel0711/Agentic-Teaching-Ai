@@ -140,7 +140,7 @@ export function Timeline({ scene, lesson, state, playback }: { scene: Scene; les
     <div className="timeline" role="group" aria-label="Go to a step">
       <div className="timeline-bar" aria-hidden="true">
         {steps.map((s, i) => (
-          <span key={s.id} className={i < state.index ? 'done' : i === state.index ? 'now' : ''}>
+          <span key={s.id} className={i < state.index || (i === state.index && playback.heard) ? 'done' : i === state.index ? 'now' : ''}>
             {i === state.index && <i style={{ width: `${Math.round(playback.progress * 100)}%` }} />}
           </span>
         ))}
@@ -153,7 +153,7 @@ export function Timeline({ scene, lesson, state, playback }: { scene: Scene; les
               <button
                 ref={i === state.index ? current : undefined}
                 type="button"
-                className={i === state.index ? 'node current' : i < state.index ? 'node done' : 'node'}
+                className={i === state.index ? `node current${playback.heard ? ' done' : ''}` : i < state.index ? 'node done' : 'node'}
                 aria-label={`Go to step ${i + 1}`}
                 aria-current={i === state.index ? 'step' : undefined}
                 title={s.title ?? `Step ${i + 1}`}

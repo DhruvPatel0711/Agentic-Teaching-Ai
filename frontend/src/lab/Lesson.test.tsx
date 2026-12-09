@@ -167,6 +167,8 @@ test('guided mode off narrates one scene and stops; speed changes the speaking r
   act(() => { vi.advanceTimersByTime(2000) })
   expect(screen.getByText(stepText(1))).toBeInTheDocument() // stayed on the first scene
   expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument() // and stopped
+  expect(document.querySelector('.timeline-bar span')).toHaveClass('done') // the step it finished shows as finished
+  expect(screen.getByRole('button', { name: 'Go to step 1' })).toHaveClass('done')
   fireEvent.click(screen.getByRole('button', { name: 'Narration voice on' })) // mute
   const count = spoken.length
   fireEvent.click(screen.getByRole('button', { name: 'Play' }))

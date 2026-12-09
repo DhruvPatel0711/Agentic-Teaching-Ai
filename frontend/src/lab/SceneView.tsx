@@ -130,6 +130,19 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     at.set(e.id, { world, screen: project(world, view), depth: depth(world, view) })
   })
 
+  // A view never crops what is on screen: zoom out and slide until every shape and name fits.
+  const fitIn = (c: Camera): Camera => {
+    const v = viewFor(c)
+    const ps = scene.elements.filter((e) => shown(e.id) && positions.has(e.id)).map((e) => project(positions.get(e.id)!, v))
+    if (!ps.length) return c
+    const b = { x0: Math.min(...ps.map((p) => p.x)) - 70, x1: Math.max(...ps.map((p) => p.x)) + 70, y0: Math.min(...ps.map((p) => p.y)) - 130, y1: Math.max(...ps.map((p) => p.y)) + 84 } // room above for the legend and numbers over the corners, below for the name pill and the hint line
+    const zoom = Math.min(c.zoom, frame.w / (b.x1 - b.x0), frame.h / (b.y1 - b.y0))
+    // screen = c + pan + zoom * (p - c); keep [b0, b1] inside [frame.min, frame.min + size]
+    const fit = (pan: number, mid: number, b0: number, b1: number, min: number, size: number) =>
+      Math.min(Math.max(pan, min - mid - zoom * (b0 - mid)), min + size - mid - zoom * (b1 - mid))
+    return { ...c, zoom, panX: fit(c.panX, frame.cx, b.x0, b.x1, frame.minX, frame.w), panY: fit(c.panY, frame.cy, b.y0, b.y1, frame.minY, frame.h) }
+  }
+
   // A step's view: glide there (or jump when motion is reduced). Focus brings its elements to the middle.
   const presetKey = JSON.stringify(preset)
   useEffect(() => {
@@ -144,17 +157,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
         end = { ...goal, panX: -0.6 * goal.zoom * (fx - frame.cx), panY: -0.6 * goal.zoom * (fy - frame.cy) }
       }
     }
-    // a step's view never crops what is on screen: zoom out and slide until every shape and name fits
-    const ev = viewFor(end)
-    const boxes = scene.elements.filter((e) => shown(e.id) && positions.has(e.id)).map((e) => project(positions.get(e.id)!, ev))
-    if (boxes.length) {
-      const b = { x0: Math.min(...boxes.map((p) => p.x)) - 70, x1: Math.max(...boxes.map((p) => p.x)) + 70, y0: Math.min(...boxes.map((p) => p.y)) - 80, y1: Math.max(...boxes.map((p) => p.y)) + 60 }
-      const zoom = Math.min(end.zoom, frame.w / (b.x1 - b.x0), frame.h / (b.y1 - b.y0))
-      // screen = c + pan + zoom * (p - c); keep [b0, b1] inside [frame.min, frame.min + size]
-      const fit = (pan: number, c: number, b0: number, b1: number, min: number, size: number) =>
-        Math.min(Math.max(pan, min - c - zoom * (b0 - c)), min + size - c - zoom * (b1 - c))
-      end = { ...end, zoom, panX: fit(end.panX, frame.cx, b.x0, b.x1, frame.minX, frame.w), panY: fit(end.panY, frame.cy, b.y0, b.y1, frame.minY, frame.h) }
-    }
+    end = fitIn(end)
     if (reduced) {
       setCam(end)
       return
@@ -207,7 +210,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     }
     if (gesture.current.moved < 4 && !same(camRef.current, cam)) return
     if (e.shiftKey || e.buttons === 2 || e.buttons === 4) setCam((c) => panBy(c, dx * unit(), dy * unit()))
-    else setCam((c) => drag(c, dx, dy))
+    else setCam((c) => fitIn(drag(c, dx, dy))) // turning never swings a block out of the picture
   }
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId)
@@ -230,7 +233,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     const step = e.shiftKey ? 5 : 15
     if (e.shiftKey && e.key.startsWith('Arrow')) {
       e.preventDefault()
-      setCam((c) => drag(c, e.key === 'ArrowLeft' ? -step / 0.4 : e.key === 'ArrowRight' ? step / 0.4 : 0, e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0))
+      setCam((c) => fitIn(drag(c, e.key === 'ArrowLeft' ? -step / 0.4 : e.key === 'ArrowRight' ? step / 0.4 : 0, e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0)))
     } else if (e.key === '+' || e.key === '=') setCam((c) => zoomAt(c, 1.15, { x: 0, y: 0 }))
     else if (e.key === '-') setCam((c) => zoomAt(c, 1 / 1.15, { x: 0, y: 0 }))
     else if (e.key === '0') setCam(goal)
@@ -287,16 +290,44 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
   }
 
   // connector tags take the first spot along their path that covers no other tag, shape or element name
-  type Box = { x: number; y: number; w: number; h: number }
+  type Box = { x: number; y: number; w: number; h: number; id?: string }
   const taken: Box[] = scene.elements.filter((e) => shown(e.id) && at.has(e.id)).flatMap((e) => {
     const s = at.get(e.id)!.screen
     const tall = heightOf(e) * 30
     return [
-      { x: s.x, y: s.y + (e.type === 'crowd' ? 22 : 40), w: textWidth(e.label, 12.5) + 8, h: 18 },
-      { x: s.x, y: s.y - tall / 2, w: 76, h: tall + 30 },
+      { x: s.x, y: s.y + (e.type === 'crowd' ? 22 : 40), w: textWidth(e.label, 12.5) + 8, h: 18, id: e.id },
+      { x: s.x, y: s.y - tall / 2, w: 76, h: tall + 30, id: e.id },
     ]
   })
+  // the legend and the numbers are drawn over the picture's top corners, and nothing should leave the picture:
+  // those areas, taken back through the camera into drawing units, are taken too
+  const back = (x: number, y: number) => ({ x: frame.cx + (x - frame.cx - cam.panX) / cam.zoom, y: frame.cy + (y - frame.cy - cam.panY) / cam.zoom })
+  const area = (x0: number, y0: number, x1: number, y1: number): Box => {
+    const a = back(x0, y0)
+    const b = back(x1, y1)
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: b.x - a.x, h: b.y - a.y }
+  }
+  const { minX, minY, w: fw, h: fh } = frame
+  taken.push(
+    area(minX, minY, minX + 230, minY + 90), // legend
+    area(minX + fw - 240, minY, minX + fw, minY + 100), // numbers
+    area(minX - 400, minY - 400, minX, minY + fh + 400), area(minX + fw, minY - 400, minX + fw + 400, minY + fh + 400),
+    area(minX, minY - 400, minX + fw, minY), area(minX, minY + fh - 24, minX + fw, minY + fh + 400), // outside, and the hint line
+  )
   const clash = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h
+  const overlap = (a: Box, b: Box) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y))
+  /** The candidate covering the least of what is already placed (the first free one when there is one). */
+  const leastCovering = <T,>(tries: T[], box: (t: T) => Box, against: Box[]) => {
+    let best = tries[0]
+    let least = Infinity
+    for (const t of tries) {
+      const b = box(t)
+      const area = against.reduce((sum, o) => sum + overlap(o, b), 0)
+      if (area < least) [best, least] = [t, area]
+      if (area === 0) break
+    }
+    return best
+  }
   const tags = new Map<string, Point>()
   const tagBoxes = new Set<Box>()
   for (const r of scene.relations ?? []) {
@@ -307,14 +338,28 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
       const c = along(pts, t)
       return { x: c.x, y: c.y + dy }
     }))
-    // where no spot is free, at least keep clear of the other tags
-    const free = (boxes: Box[]) => spots.find((c) => !boxes.some((b) => clash(b, { ...c, w, h: 18 })))
-    const spot = free(taken) ?? free([...tagBoxes]) ?? spots[0]
+    // where no spot is free, keep clear of the other tags first, then cover as little as possible
+    const free = spots.filter((c) => ![...tagBoxes].some((b) => clash(b, { ...c, w, h: 18 })))
+    const spot = leastCovering(free.length ? free : spots, (c) => ({ ...c, w, h: 18 }), taken)
     const box = { ...spot, w, h: 18 }
     taken.push(box)
     tagBoxes.add(box)
     tags.set(r.id, spot)
   }
+
+  // a note card sits above its element, or beside or higher where that covers no other name, shape or tag
+  const notePlaces = notes.map((n) => {
+    const el = scene.elements.find((e) => e.id === n.target)
+    const a = at.get(n.target)
+    if (!el || !a || !shown(n.target)) return null
+    const top = project({ ...a.world, z: heightOf(el) + 0.4 }, view)
+    const { w, h } = cardSize(n.title, n.lines)
+    const others = taken.filter((b) => b.id !== n.target)
+    const tries = [0, -40, -80, -120].flatMap((lift) => [0, -(w / 2 + 40), w / 2 + 40, -(w + 60), w + 60].map((dx) => ({ dx, lift })))
+    const ok = leastCovering(tries, ({ dx, lift }) => ({ x: top.x + dx, y: top.y + lift - h / 2 - 4, w, h }), others)
+    taken.push({ x: top.x + ok.dx, y: top.y + ok.lift - h / 2 - 4, w, h })
+    return { top, w, h, ...ok }
+  })
   const toneOfRelation = (r: NonNullable<Scene['relations']>[number]) => r.tone ?? 'neutral'
 
   return (
@@ -441,19 +486,17 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
             return <circle key={pk.key} className={`packet tone-${toneOfRelation(r)}`} r={5} cx={c.x} cy={c.y - 4} />
           })}
 
-          {notes.filter((n) => shown(n.target)).map((n, i) => {
-            const el = scene.elements.find((e) => e.id === n.target)
-            const a = at.get(n.target)
-            if (!el || !a) return null
-            const top = project({ ...a.world, z: heightOf(el) + 0.4 }, view)
-            const { w, h } = cardSize(n.title, n.lines)
+          {notes.map((n, i) => {
+            const at = notePlaces[i]
+            if (!at) return null
+            const { top, w, h, dx, lift } = at
             return (
-              <g key={`${n.target}${i}`} className={`note tone-${n.tone}`} transform={`translate(${top.x} ${top.y})`}>
-                <line x1={0} y1={0} x2={0} y2={-4} />
+              <g key={`${n.target}${i}`} className={`note tone-${n.tone}`} transform={`translate(${top.x + dx} ${top.y + lift})`}>
+                <line x1={-dx} y1={-lift} x2={0} y2={-4} />
                 <rect x={-w / 2} y={-h - 4} width={w} height={h} rx={8} />
                 {n.title && <text className="note-title" x={-w / 2 + 10} y={-h + 14}>{n.title}</text>}
                 {n.lines.map((l, k) => (
-                  <text key={k} className="note-line" x={-w / 2 + 10} y={-h + 14 + (n.title ? 18 : 0) + k * 15 + (n.title ? 0 : 0)}>{l}</text>
+                  <text key={k} className="note-line" x={-w / 2 + 10} y={-h + 14 + (n.title ? 18 : 0) + k * 15}>{l}</text>
                 ))}
               </g>
             )

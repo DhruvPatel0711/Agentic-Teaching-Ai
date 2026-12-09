@@ -26,6 +26,8 @@ export function usePlayback(lesson: LessonPlayer, state: PlayerState) {
   const [captions, setCaptions] = useState(false)
   const [speed, setSpeed] = useState<number>(1)
   const [progress, setProgress] = useState(0)
+  // the step whose narration has played to its end; stopping there keeps its bar full
+  const [heard, setHeard] = useState<number | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const speaks = voice.supported && !muted
 
@@ -36,12 +38,13 @@ export function usePlayback(lesson: LessonPlayer, state: PlayerState) {
 
   const advance = useCallback(() => {
     lesson.finishCues()
+    setHeard(state.index)
     if (!guided || state.atEnd) {
       setPlaying(false)
       return
     }
     timer.current = window.setTimeout(() => lesson.next(), PAUSE_BETWEEN / speed)
-  }, [lesson, guided, state.atEnd, speed])
+  }, [lesson, guided, state.atEnd, state.index, speed])
 
   // One run of the effect is one step being played; leaving the step (or pausing) ends it.
   useEffect(() => {
@@ -49,6 +52,7 @@ export function usePlayback(lesson: LessonPlayer, state: PlayerState) {
     voice.cancel()
     setProgress(0)
     if (!playing) return
+    setHeard(null) // playing the step again starts its bar again
     if (speaks) {
       voice.speak({
         text: state.narration,
@@ -93,6 +97,7 @@ export function usePlayback(lesson: LessonPlayer, state: PlayerState) {
   }, [lesson, state.index, state.narration, speed, muted, playing, prepare])
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => setHeard(null), [state.index])
 
   const toggle = useCallback(() => {
     setPlaying((p) => {
@@ -108,5 +113,5 @@ export function usePlayback(lesson: LessonPlayer, state: PlayerState) {
   }, [lesson])
 
   const pause = useCallback(() => setPlaying(false), [])
-  return { playing, guided, muted, captions, speed, progress, voice, speaks, toggle, restart, setGuided, setMuted, setCaptions, setSpeed, pause }
+  return { playing, guided, muted, captions, speed, progress: heard === state.index ? 1 : progress, heard: heard === state.index, voice, speaks, toggle, restart, setGuided, setMuted, setCaptions, setSpeed, pause }
 }
