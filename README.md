@@ -2,6 +2,10 @@
 
 **An AI tutor that runs on your own computer and draws what it explains.** Ask about binary search, DNS or a quadratic and it answers from your own notes with citations, builds an interactive visual you can step through, quizzes you one question at a time and brings the questions back just before you would forget them. Free models only (Groq, Gemini, a local Ollama as the last resort); your chats and files stay in a local Postgres.
 
+[![Aurora in 20 seconds: it draws, quizzes, sees what you circle and puts it all on a whiteboard. Click to watch.](assets/screens/launch-poster.jpg)](assets/aurora-launch.mp4)
+
+**▶ [Watch the 20-second video](assets/aurora-launch.mp4)**: diagrams that draw themselves, quizzes, circling what confuses you, the whiteboard.
+
 ![A chat with an interactive visual beside it](assets/screens/chat-split-dark.png)
 
 | | |
