@@ -10,6 +10,7 @@ import { Markdown } from './chat/Markdown'
 import { MessageActions } from './chat/MessageActions'
 import { saveLesson, type ChatMessage, type Source } from './chat/socket'
 import { Starters } from './chat/Starters'
+import { ReviewOffer } from './review/Review'
 import { useChat } from './chat/useChat'
 import { SceneBody } from './lab/SceneBody'
 import { ShareBar } from './lab/ShareBar'
@@ -87,7 +88,7 @@ export default function App() {
           {boardError && <span className="error" role="alert">{boardError}</span>}
         </div>
         <div className="messages" aria-live="polite">
-          {chat.messages.length === 0 && <Starters disabled={chat.streaming} onPick={chat.send} />}
+          {chat.messages.length === 0 && <><ReviewOffer /><Starters disabled={chat.streaming} onPick={chat.send} /></>}
           {chat.messages.map((m) => (
             <article key={m.id} className={`msg ${m.role}`}>
               {m.role === 'assistant' ? (

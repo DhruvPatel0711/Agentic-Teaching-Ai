@@ -30,10 +30,8 @@ export function BoardsHome() {
   useEffect(load, [load])
   const [pending, setPending] = useState(0)
   const [moving, setMoving] = useState(false)
-  const [due, setDue] = useState(0)
   useEffect(() => {
     fetch('/api/board-migration').then((r) => (r.ok ? r.json() : { chats: 0 })).then((d) => setPending(d.chats)).catch(() => {})
-    fetch('/api/review/count').then((r) => (r.ok ? r.json() : { due: 0 })).then((d) => setDue(d.due)).catch(() => {})
   }, [])
   const bringIn = () => {
     setMoving(true)
@@ -45,7 +43,6 @@ export function BoardsHome() {
       <header>
         <h1>Boards</h1>
         <div className="home-actions">
-          <a href="#/review" className="btn">Review{due ? ` · ${due} due` : ''}</a>
           <button type="button" className="btn primary" onClick={() => void make()}><Plus size={16} aria-hidden="true" /> New board</button>
         </div>
       </header>

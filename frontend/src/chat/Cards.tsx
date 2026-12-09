@@ -1,5 +1,5 @@
 import katex from 'katex'
-import { Check, Download, FileText, HelpCircle, Lightbulb, X } from 'lucide-react'
+import { Check, ChevronRight, Download, FileText, HelpCircle, Lightbulb, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { compileCurve, sampleCurve } from '../engine/math/curve'
 import { Markdown } from './Markdown'
@@ -36,17 +36,27 @@ export function Cards({ cards, ...rest }: { cards: Card[]; onChange: (c: Card) =
 type Single = Extract<Of<'quiz'>, { question: string }>
 type QuizSet = Extract<Of<'quiz'>, { questions: QuizItem[] }>
 
-/** A quiz of several questions in one card: choices are checked as they are picked, written answers are graded together on Submit. */
+/** A quiz of several questions, one at a time: answer, see right or wrong at once, open "Explain this" if you want, then Next.
+ *  "Show all questions" lists them together (remembered per quiz). */
 function QuizSetCard({ card, onChange, onAsk, conversationId, busy }: { card: QuizSet; onChange: (c: Card) => void; onAsk: (text: string) => void; conversationId: string | null; busy: boolean }) {
   const [grading, setGrading] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const qs = card.questions
+  const isAnswered = (q: QuizItem) => (q.mode === 'choice' ? q.picked !== undefined : !!q.grade)
+  const isRight = (q: QuizItem) => (q.mode === 'choice' ? q.picked === q.correct_index : q.grade?.verdict === 'correct')
+  const [at, setAt] = useState(() => Math.max(0, Math.min(qs.length - 1, qs.findIndex((q) => !isAnswered(q)) < 0 ? qs.length - 1 : qs.findIndex((q) => !isAnswered(q)))))
+  const [dir, setDir] = useState<'next' | 'back'>('next')
+  const [explain, setExplain] = useState<Set<number>>(new Set())
+  const showKey = `tutor-quiz-all-${card.id}`
+  const [all, setAll] = useState(() => localStorage.getItem(showKey) === '1')
+  const toggleAll = () => { setAll((v) => { localStorage.setItem(showKey, v ? '0' : '1'); return !v }) }
   // answers can come faster than the card re-renders: build each change on the newest card
   const latest = useRef(card)
   useEffect(() => { latest.current = card }, [card])
   const set = (i: number, patch: Partial<QuizItem>) => {
     const c = latest.current
-    latest.current = { ...c, questions: c.questions.map((q, j) => (j === i ? { ...q, ...patch } : q)) }
+    const questions = c.questions.map((q, j) => (j === i ? { ...q, ...patch } : q))
+    latest.current = { ...c, questions, submitted: questions.every(isAnswered) }
     onChange(latest.current)
   }
   const pick = (i: number, k: number) => {
@@ -54,76 +64,107 @@ function QuizSetCard({ card, onChange, onAsk, conversationId, busy }: { card: Qu
     set(i, { picked: k })
     void recordAnswer(card.topic, k === qs[i].correct_index ? 'correct' : 'incorrect', conversationId)
   }
-  const shorts = qs.map((q, i) => [q, i] as const).filter(([q]) => q.mode === 'short')
-  const answered = qs.filter((q) => (q.mode === 'choice' ? q.picked !== undefined : !!q.text?.trim())).length
-  const done = card.submitted || (shorts.length === 0 && answered === qs.length)
-  const right = qs.filter((q) => (q.mode === 'choice' ? q.picked === q.correct_index : q.grade?.verdict === 'correct')).length
-  const submit = async () => {
+  const check = async (i: number) => {
+    const q = latest.current.questions[i]
     setGrading(true)
     setFailed(null)
     try {
-      const grades = shorts.length ? await gradeSet(card.topic, shorts.map(([q]) => ({ question: q.question, key_points: q.key_points, answer: q.text ?? '' })), conversationId) : []
-      const byIndex = new Map(shorts.map(([, i], k) => [i, grades[k]]))
-      const c = latest.current
-      latest.current = { ...c, submitted: true, questions: c.questions.map((q, i) => (byIndex.has(i) ? { ...q, grade: byIndex.get(i) } : q)) }
-      onChange(latest.current)
+      const [grade] = await gradeSet(card.topic, [{ question: q.question, key_points: q.key_points, answer: q.text ?? '' }], conversationId)
+      set(i, { grade })
     } catch (e) {
       setFailed(friendly(e instanceof Error ? e.message : String(e)))
     } finally {
       setGrading(false)
     }
   }
-  const missed = qs.filter((q) => (q.mode === 'choice' ? q.picked !== q.correct_index : q.grade && q.grade.verdict !== 'correct')).map((q) => q.question)
+  const go = (i: number) => { setDir(i > at ? 'next' : 'back'); setAt(i); setFailed(null) }
+  const answered = qs.filter(isAnswered).length
+  const done = answered === qs.length
+  const right = qs.filter(isRight).length
+  const missed = qs.filter((q) => isAnswered(q) && !isRight(q)).map((q) => q.question)
+  const why = (q: QuizItem) => (q.mode === 'choice' ? q.explanation : q.grade?.feedback)
+  const more = (q: QuizItem) => {
+    const mine = q.mode === 'choice' ? q.options?.[q.picked ?? -1] : q.text
+    const key = q.mode === 'choice' ? q.options?.[q.correct_index ?? -1] : q.key_points.join('; ')
+    onAsk(`Explain this quiz question in more depth.\nQuestion: ${q.question}\nMy answer: ${mine ?? ''}\nThe answer: ${key ?? ''}`)
+  }
+
+  const question = (q: QuizItem, i: number) => (
+    <>
+      <p className="card-q"><span className="muted">{i + 1}.</span> {q.question}</p>
+      {q.mode === 'choice' ? (
+        <ul className="options">
+          {q.options?.map((o, k) => {
+            const state = q.picked === undefined ? '' : k === q.correct_index ? ' right' : k === q.picked ? ' wrong' : ''
+            return (
+              <li key={k}>
+                <button type="button" className={`option${state}`} disabled={q.picked !== undefined} aria-pressed={q.picked === k} onClick={() => pick(i, k)}>
+                  <span className="letter">{'ABCD'[k]}</span><span>{o}</span>
+                  {state === ' right' && <Check size={16} aria-label="correct answer" />}
+                  {state === ' wrong' && <X size={16} aria-label="your answer, not correct" />}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <>
+          <textarea aria-label={`Your answer to question ${i + 1}`} rows={2} value={q.text ?? ''} disabled={!!q.grade || grading} placeholder="Answer in a sentence or two" onChange={(e) => set(i, { text: e.target.value })} />
+          {!q.grade && (
+            <div className="quiz-submit">
+              <button type="button" className="btn primary" disabled={grading || !q.text?.trim()} aria-busy={grading} onClick={() => void check(i)}>{grading ? 'Checking…' : 'Check'}</button>
+              {failed && <span className="hint warn" role="alert">{failed}</span>}
+            </div>
+          )}
+        </>
+      )}
+      {isAnswered(q) && (
+        <div className="quiz-after">
+          <p className={`quiz-verdict ${isRight(q) ? 'right' : 'wrong'}`} role="status">
+            {isRight(q) ? <Check size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />}
+            {q.mode === 'choice' ? (isRight(q) ? 'Correct' : 'Not quite') : VERDICT[q.grade!.verdict]}
+          </p>
+          {explain.has(i) && why(q) && (
+            <div className="quiz-explain">
+              <p>{why(q)}</p>
+              <button type="button" className="link-button" disabled={busy} onClick={() => more(q)}>Tell me more</button>
+            </div>
+          )}
+          {!all && (
+            <div className="quiz-next">
+              {why(q) && !explain.has(i) && <button type="button" className="btn explain" onClick={() => setExplain((s) => new Set(s).add(i))}>Explain this</button>}
+              {i < qs.length - 1 && <button type="button" className="btn primary" onClick={() => go(i + 1)}>Next question <ChevronRight size={16} aria-hidden="true" /></button>}
+            </div>
+          )}
+          {all && why(q) && !explain.has(i) && <button type="button" className="link-button" onClick={() => setExplain((s) => new Set(s).add(i))}>Explain this</button>}
+        </div>
+      )}
+    </>
+  )
+
   return (
     <section className="card quiz quiz-set" aria-label="Quiz">
-      <p className="card-kicker"><HelpCircle size={14} aria-hidden="true" /> Quiz · {card.topic} <span className="muted">· {done ? `${right} of ${qs.length} right` : `${answered} of ${qs.length} answered`}</span></p>
-      <ol className="quiz-progress" aria-hidden="true">
-        {qs.map((q, i) => {
-          const verdict = q.mode === 'choice' ? (q.picked === undefined ? null : q.picked === q.correct_index) : q.grade ? q.grade.verdict === 'correct' : null
-          const state = verdict === true ? 'right' : verdict === false ? 'wrong' : (q.mode === 'choice' ? q.picked !== undefined : !!q.text?.trim()) ? 'answered' : ''
-          return <li key={i} className={state} />
-        })}
-      </ol>
-      <ol className="quiz-items">
+      <p className="card-kicker"><HelpCircle size={14} aria-hidden="true" /> Quiz · {card.topic} <span className="muted">· {done ? `${right} of ${qs.length} right` : `${answered} of ${qs.length} answered`}</span>
+        <button type="button" className="link-button quiz-all" aria-pressed={all} onClick={toggleAll}>{all ? 'One at a time' : 'Show all questions'}</button>
+      </p>
+      <ol className="quiz-progress" aria-label="Questions">
         {qs.map((q, i) => (
-          <li key={i} className="quiz-item">
-            <p className="card-q">{q.question}</p>
-            {q.mode === 'choice' ? (
-              <>
-                <ul className="options">
-                  {q.options?.map((o, k) => {
-                    const state = q.picked === undefined ? '' : k === q.correct_index ? ' right' : k === q.picked ? ' wrong' : ''
-                    return (
-                      <li key={k}>
-                        <button type="button" className={`option${state}`} disabled={q.picked !== undefined} aria-pressed={q.picked === k} onClick={() => pick(i, k)}>
-                          <span className="letter">{'ABCD'[k]}</span><span>{o}</span>
-                          {state === ' right' && <Check size={16} aria-label="correct answer" />}
-                          {state === ' wrong' && <X size={16} aria-label="your answer, not correct" />}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-                {q.picked !== undefined && q.explanation && <p className="quiz-why"><strong>{q.picked === q.correct_index ? 'Correct.' : 'Not quite.'}</strong> {q.explanation}</p>}
-              </>
-            ) : (
-              <>
-                <textarea aria-label={`Your answer to question ${i + 1}`} rows={2} value={q.text ?? ''} disabled={card.submitted} placeholder="Answer in a sentence or two" onChange={(e) => set(i, { text: e.target.value })} />
-                {q.grade && <p className="quiz-why"><strong>{VERDICT[q.grade.verdict]}.</strong> {q.grade.feedback}</p>}
-              </>
-            )}
+          <li key={i} className={`${isAnswered(q) ? (isRight(q) ? 'right' : 'wrong') : ''}${!all && i === at ? ' current' : ''}`}>
+            <button type="button" aria-label={`Question ${i + 1}${isAnswered(q) ? (isRight(q) ? ', right' : ', wrong') : ''}`} aria-current={!all && i === at ? 'step' : undefined} onClick={() => { if (all) toggleAll(); go(i) }} />
           </li>
         ))}
       </ol>
-      {!done && shorts.length > 0 && (
-        <div className="quiz-submit">
-          <button type="button" className="btn primary" disabled={grading || answered < qs.length} aria-busy={grading} onClick={() => void submit()}>{grading ? 'Grading…' : 'Submit answers'}</button>
-          {answered < qs.length && <span className="muted">Answer every question to submit.</span>}
-          {failed && <span className="hint warn" role="alert">{failed}</span>}
+      {all ? (
+        <ol className="quiz-items">{qs.map((q, i) => <li key={i} className="quiz-item">{question(q, i)}</li>)}</ol>
+      ) : (
+        <div className="quiz-step" key={at} data-dir={dir}>
+          {question(qs[at], at)}
+          {at > 0 && !isAnswered(qs[at]) && <button type="button" className="link-button quiz-back" onClick={() => go(at - 1)}>Back</button>}
         </div>
       )}
       {done && (
-        <div className="card-actions">
+        <div className="card-actions quiz-end">
+          <p className="quiz-score"><strong>{right} of {qs.length}</strong> right</p>
           {missed.length > 0 && <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Explain the quiz questions I missed:\n${missed.map((m) => `- ${m}`).join('\n')}`)}>Explain what I missed</button>}
           <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Quiz me on ${card.topic} again, a little harder.`)}>Another quiz</button>
         </div>

@@ -1,4 +1,4 @@
-import { Search, BookOpenCheck, FlaskConical, LayoutGrid, Library, Menu, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, UserRound, X } from 'lucide-react'
+import { Search, FlaskConical, LayoutGrid, Library, Menu, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, UserRound, X } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTheme, type Theme } from '../ui/theme'
 import { chatHref, chatIdFrom, groupChats, useChats } from './chats'
@@ -13,7 +13,6 @@ const PLACES = [
   { href: '#/boards', label: 'Boards', icon: LayoutGrid, match: ['#/boards', '#/board/'], wide: true },
   { href: '#/gallery', label: 'Visuals', icon: FlaskConical, match: ['#/gallery', '#/lab'] },
   { href: '#/library', label: 'Library', icon: Library, match: ['#/library'] },
-  { href: '#/review', label: 'Review', icon: BookOpenCheck, match: ['#/review'] },
   { href: '#/profile', label: 'Personalization', icon: UserRound, match: ['#/profile'] },
 ]
 

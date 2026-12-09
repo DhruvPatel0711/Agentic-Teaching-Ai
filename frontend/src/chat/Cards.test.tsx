@@ -68,30 +68,41 @@ test('a document card previews the text and downloads the chosen file type', asy
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/exports', expect.objectContaining({ body: expect.stringContaining('"format":"pdf"') })))
 })
 
-test('a quiz set: choices check at once, written answers are graded together on Submit', async () => {
+test('a quiz set, one question at a time: verdict at once, Explain this opens in the card, Next moves on', async () => {
   const fetchMock = vi.fn().mockImplementation((url: string) =>
     Promise.resolve(url === '/api/cards/grade-set'
       ? { ok: true, json: () => Promise.resolve({ grades: [{ verdict: 'correct', feedback: 'Yes.' }] }) }
       : { ok: true }))
   vi.stubGlobal('fetch', fetchMock)
-  const choice = { mode: 'choice' as const, question: 'Pick', options: ['a', 'b', 'c', 'd'], correct_index: 0, explanation: 'A.', key_points: ['k'] }
-  let card: Card = { id: 's', kind: 'quiz', topic: 'TCP', questions: [choice, choice, choice, choice, { mode: 'short', question: 'Why?', key_points: ['k'] }] }
+  const choice = { mode: 'choice' as const, question: 'Pick', options: ['a', 'b', 'c', 'd'], correct_index: 0, explanation: 'Because A.', key_points: ['k'] }
+  let card: Card = { id: 's', kind: 'quiz', topic: 'TCP', questions: [choice, choice, { mode: 'short', question: 'Why?', key_points: ['k'] }] }
   const onChange = vi.fn((c: Card) => { card = c })
-  const { rerender } = render(<Cards cards={[card]} onChange={onChange} {...base} />)
-  expect(screen.getByText('0 of 5 answered', { exact: false })).toBeTruthy()
-  for (let i = 0; i < 4; i++) {
-    fireEvent.click(screen.getAllByRole('button', { name: /^A/ })[i])
-    rerender(<Cards cards={[card]} onChange={onChange} {...base} />)
-  }
-  expect(screen.getAllByText('Correct.')).toHaveLength(4) // checked without waiting
-  expect([...document.querySelectorAll('.quiz-progress li')].map((li) => li.className)).toEqual(['right', 'right', 'right', 'right', ''])
-  const submit = screen.getByRole('button', { name: 'Submit answers' }) as HTMLButtonElement
-  expect(submit.disabled).toBe(true) // the written answer is still empty
-  fireEvent.change(screen.getByLabelText('Your answer to question 5'), { target: { value: 'To agree on numbers' } })
-  rerender(<Cards cards={[card]} onChange={onChange} {...base} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Submit answers' }))
+  const ask = vi.fn()
+  const { rerender } = render(<Cards cards={[card]} onChange={onChange} {...base} onAsk={ask} />)
+  const again = () => rerender(<Cards cards={[card]} onChange={onChange} {...base} onAsk={ask} />)
+  expect(screen.getByText('0 of 3 answered', { exact: false })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /^A/ })).toHaveLength(1) // one question on screen
+  fireEvent.click(screen.getByRole('button', { name: /^Aa/ }))
+  again()
+  expect(screen.getByRole('status')).toHaveTextContent('Correct')
+  expect(screen.queryByText('Because A.')).toBeNull() // only when asked
+  fireEvent.click(screen.getByRole('button', { name: 'Explain this' }))
+  expect(screen.getByText('Because A.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Tell me more' }))
+  expect(ask).toHaveBeenCalledWith(expect.stringContaining('Question: Pick'))
+  fireEvent.click(screen.getByRole('button', { name: /Next question/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Bb/ }))
+  again()
+  expect(screen.getByRole('status')).toHaveTextContent('Not quite')
+  fireEvent.click(screen.getByRole('button', { name: /Next question/ }))
+  fireEvent.change(screen.getByLabelText('Your answer to question 3'), { target: { value: 'To agree on numbers' } })
+  again()
+  fireEvent.click(screen.getByRole('button', { name: 'Check' }))
   await waitFor(() => expect(card).toMatchObject({ submitted: true }))
-  rerender(<Cards cards={[card]} onChange={onChange} {...base} />)
-  expect(screen.getByText('5 of 5 right', { exact: false })).toBeTruthy()
+  again()
+  expect(screen.getByText('2 of 3 right', { exact: false })).toBeTruthy()
+  expect([...document.querySelectorAll('.quiz-progress li')].map((li) => li.className.trim())).toEqual(['right', 'wrong', 'right current'])
   expect(fetchMock).toHaveBeenCalledWith('/api/cards/grade-set', expect.objectContaining({ body: expect.stringContaining('To agree on numbers') }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show all questions' }))
+  expect(screen.getAllByRole('button', { name: /^Aa/ }).length).toBe(2) // both choice questions listed
 })

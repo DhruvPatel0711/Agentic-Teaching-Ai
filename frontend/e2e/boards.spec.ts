@@ -289,8 +289,11 @@ test('review, restore points and the offline board page', async ({ page }, info)
   ], edges: [] }
   expect((await page.request.put(`/api/boards/${b.id}`, { data: { version: b.version, doc } })).ok()).toBe(true)
 
-  // review: the quiz became a due card; recall, reveal, rate
-  await page.goto('/#/review')
+  // review: the quiz became a due card; the tutor offers it on a new chat; recall, reveal, rate
+  await page.goto('/#/')
+  await page.evaluate(() => localStorage.removeItem('tutor-review-asked'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Yes, review' }).click()
   const card = page.getByRole('region', { name: 'Review card' })
   for (let i = 0; i < 50 && !(await card.textContent().catch(() => ''))?.includes(question); i++) {
     if (!(await card.count())) break
@@ -359,7 +362,5 @@ test('a block menu on right-click; boards stay off phones; review works on a pho
   await page.reload()
   await page.getByRole('link', { name: 'Open this board as a chat' }).click()
   await expect(page.getByLabel('Message')).toBeVisible()
-  await page.goto('/#/review')
-  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible()
   await page.request.delete(`/api/boards/${b.id}`)
 })

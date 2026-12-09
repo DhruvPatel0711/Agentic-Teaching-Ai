@@ -1,7 +1,6 @@
 import { createEmptyCard, FSRS, Rating, type Card as FsrsCard, type Grade } from 'ts-fsrs'
 import { useEffect, useMemo, useState } from 'react'
 import { Markdown } from '../chat/Markdown'
-import { EmptyState } from '../ui/EmptyState'
 import { ErrorNote } from '../ui/ErrorNote'
 
 type Due = { id: string; board_id: string; board_title: string; front: string; back: string; topic: string; state: Record<string, unknown> | null; due: string }
@@ -28,8 +27,9 @@ const inWords = (from: Date, to: Date) => {
   return `${Math.round(mins / 1440)} d`
 }
 
-/** Today's due cards across every board, scheduled with FSRS: recall first, then reveal and rate. */
-export function Review() {
+/** Today's due cards across every board, scheduled with FSRS: recall first, then reveal and rate.
+ *  Shown inside a chat when the learner says yes to the tutor's offer. */
+export function ReviewDeck() {
   const [cards, setCards] = useState<Due[] | null>(null)
   const [index, setIndex] = useState(0)
   const [shown, setShown] = useState(false)
@@ -56,7 +56,7 @@ export function Review() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return // typing in chat
       if (!shown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setShown(true) }
       else if (shown) { const o = options.find((x) => x.key === e.key); if (o) void rate(o) }
     }
@@ -65,13 +65,11 @@ export function Review() {
   })
 
   return (
-    <main className="review profile">
-      
-      <h1>Review</h1>
+    <section className="review in-chat" aria-label="Review">
       {error && <ErrorNote message={error} onRetry={() => location.reload()} />}
       {cards === null && !error && <p className="muted">Loading…</p>}
       {cards && !card && (
-        <EmptyState figure="review" title={done ? 'Done for now' : 'Nothing is due'}>{done ? `${done} card${done === 1 ? '' : 's'} reviewed. They come back when they are due.` : 'Quizzes and practice on your boards become review cards automatically, and come back here when they are due.'}</EmptyState>
+        <p className="hint" role="status">{done ? `Done: ${done} card${done === 1 ? '' : 's'} reviewed. Each comes back just before you would forget it.` : 'Nothing is due right now.'}</p>
       )}
       {card && (
         <section className="review-card" aria-label="Review card">
@@ -97,6 +95,33 @@ export function Review() {
           )}
         </section>
       )}
-    </main>
+    </section>
+  )
+}
+
+const ASKED = 'tutor-review-asked'
+
+/** The tutor asks, at most once a day on a new chat, whether to go over what is due. Yes opens the deck here. */
+export function ReviewOffer() {
+  const [due, setDue] = useState(0)
+  const [state, setState] = useState<'ask' | 'open' | 'closed'>('ask')
+  useEffect(() => {
+    if (localStorage.getItem(ASKED) === new Date().toDateString()) return
+    fetch('/api/review/count').then((r) => (r.ok ? r.json() : { due: 0 })).then((d: { due: number }) => setDue(d.due)).catch(() => {})
+  }, [])
+  if (!due || state === 'closed') return null
+  const answer = (yes: boolean) => { localStorage.setItem(ASKED, new Date().toDateString()); setState(yes ? 'open' : 'closed') }
+  return (
+    <div className="msg assistant review-offer">
+      {state === 'ask' ? (
+        <>
+          <p>You have <strong>{due}</strong> question{due === 1 ? '' : 's'} due from earlier quizzes. A quick review first? It takes about {Math.max(1, Math.round(due / 3))} minute{due < 6 ? '' : 's'}.</p>
+          <div className="card-actions">
+            <button type="button" className="btn primary" onClick={() => answer(true)}>Yes, review</button>
+            <button type="button" className="btn" onClick={() => answer(false)}>Not now</button>
+          </div>
+        </>
+      ) : <ReviewDeck />}
+    </div>
   )
 }
