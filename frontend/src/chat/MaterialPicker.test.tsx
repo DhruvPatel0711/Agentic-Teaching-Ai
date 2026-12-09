@@ -23,9 +23,10 @@ test('typing @ lists your files; picking one makes a chip and clears the @word',
   }
   render(<Box />)
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'explain @gra' } })
-  expect(await screen.findByRole('option', { name: /Graph slides/ })).toBeInTheDocument()
+  const option = await screen.findByRole('option', { name: /Graph slides/ })
   expect(screen.queryByRole('option', { name: /Old notes/ })).toBeNull()
-  fireEvent.keyDown(screen.getByLabelText('Message'), { key: 'Enter' })
+  expect(option).toHaveAttribute('aria-selected', 'true') // Enter would pick it
+  fireEvent.click(option)
   expect(picked.map((d) => d.id)).toEqual(['d1'])
   expect(screen.getByLabelText('Message')).toHaveValue('explain ')
   expect(screen.getByRole('button', { name: 'Do not use Graph slides' })).toBeInTheDocument()

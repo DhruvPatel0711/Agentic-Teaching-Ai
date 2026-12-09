@@ -100,7 +100,7 @@ test('a quiz set, one question at a time: verdict at once, Explain this opens in
   fireEvent.click(screen.getByRole('button', { name: 'Check' }))
   await waitFor(() => expect(card).toMatchObject({ submitted: true }))
   again()
-  expect(await screen.findByText(/2 of 3/)).toBeTruthy() // the score counts up
+  expect(screen.getByText('2 of 3 right', { exact: false })).toBeTruthy() // the header; the score below counts up
   expect([...document.querySelectorAll('.quiz-progress li')].map((li) => li.className.trim())).toEqual(['right', 'wrong', 'right current'])
   expect(fetchMock).toHaveBeenCalledWith('/api/cards/grade-set', expect.objectContaining({ body: expect.stringContaining('To agree on numbers') }))
   fireEvent.click(screen.getByRole('button', { name: 'Show all questions' }))
