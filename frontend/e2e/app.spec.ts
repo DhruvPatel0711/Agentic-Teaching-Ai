@@ -173,7 +173,7 @@ test('materials belong to one chat: add, ready, remove from the chat, delete fro
   await expect(row.locator('.doc-status')).toHaveText(/parts/, { timeout: 90_000 })
   await row.getByRole('button', { name: /Remove .* from this chat/ }).click()
   await expect(row).toHaveCount(0)
-  const library = panel.getByRole('list', { name: 'Library' }).locator('li', { hasText: 'e2e-notes.txt' })
+  const library = panel.getByRole('list', { name: 'Library' }).locator('li', { hasText: 'e2e-notes.txt' }).first()
   await expect(library).toBeVisible() // removed from the chat, still in the library
   page.once('dialog', (d) => void d.accept())
   await library.getByRole('button', { name: /Delete .* for good/ }).click()
@@ -282,9 +282,9 @@ test('pictures can be attached to a message and taken off again, and a bad file 
   await page.goto('/')
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
   await page.locator('input[aria-label="Attach files"]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png })
-  await expect(page.getByRole('img', { name: 'Attached picture 1' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Draw on picture 1' })).toBeVisible()
   await page.getByRole('button', { name: 'Remove picture 1' }).click()
-  await expect(page.getByRole('img', { name: 'Attached picture 1' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Draw on picture 1' })).toHaveCount(0)
   // any other file is read into the chat's materials; one that cannot be read says why
   if (!(await backendUp(page))) return
   await page.locator('input[aria-label="Attach files"]').setInputFiles({ name: 'tool.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') })

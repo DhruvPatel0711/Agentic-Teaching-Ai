@@ -36,7 +36,7 @@ test('a board built by hand (note, scene, moved, resized, undone) survives a rel
 
   await page.getByRole('button', { name: 'Scene' }).click()
   await page.getByRole('dialog', { name: 'Add a visual' }).getByRole('button', { name: 'DNS lookup', exact: true }).click()
-  const scene = page.getByRole('group', { name: /^Scene/ })
+  const scene = page.getByRole('group', { name: /^Visual/ })
   await expect(scene.getByRole('toolbar', { name: 'Lesson controls' })).toBeVisible()
   await page.waitForTimeout(700) // the view glides to the new block first
   await page.getByRole('button', { name: 'Show everything' }).click()
@@ -72,7 +72,7 @@ test('a board built by hand (note, scene, moved, resized, undone) survives a rel
   await page.reload()
   await expect(page.getByLabel('Board title')).toHaveValue('E2E board')
   await expect(page.getByRole('group', { name: /^Note/ }).getByLabel('Note text')).toContainText('Photosynthesis makes sugar')
-  await expect(page.getByRole('group', { name: /^Scene/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /^Visual/ })).toBeVisible()
   const stored = await (await page.request.get(`/api/boards/${boardUrl.split('/board/')[1]}`)).json()
   const savedNote = stored.doc.blocks.find((b: { type: string }) => b.type === 'note')
   expect(savedNote.w).toBeGreaterThan(480) // the resize was saved (default width 420)
@@ -355,6 +355,8 @@ test('a block menu on right-click; boards stay off phones; review works on a pho
   await page.keyboard.press('Escape')
 
   await page.setViewportSize({ width: 375, height: 812 })
+  // a phone is a narrow screen with a finger, not a narrow desktop window
+  await page.addInitScript(() => { const real = window.matchMedia.bind(window); window.matchMedia = (q: string) => (q.includes('pointer: coarse') ? ({ matches: true, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) as MediaQueryList : real(q)) })
   await page.goto('/#/boards')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Boards need a bigger screen' })).toBeVisible()
