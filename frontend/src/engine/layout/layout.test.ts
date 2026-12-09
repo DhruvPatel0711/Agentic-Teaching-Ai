@@ -26,3 +26,17 @@ test('computed ones start to the right of authored ones', () => {
   const p = elementPositions(scene([el('fixed', { x: 5, y: 1 }), el('free')]))
   expect(p.get('free')!.x).toBeGreaterThan(5)
 })
+
+test('authored positions that crowd each other are laid out again, apart', () => {
+  const p = elementPositions(scene([el('a', { x: 0, y: 0 }), el('b', { x: 0.5, y: 0.3 })], [{ id: 'r', source: 'a', target: 'b', direction: 'directed' }]))
+  const a = p.get('a')!
+  const b = p.get('b')!
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(1.8)
+  expect(a.x).toBeLessThan(b.x)
+})
+
+test('a tight layout is spread out, keeping its shape', () => {
+  const p = elementPositions(scene([el('a', { x: 0, y: 0 }), el('b', { x: 2, y: 0 }), el('c', { x: 2, y: 2 })]))
+  expect(p.get('b')).toEqual({ x: 4, y: 0 })
+  expect(p.get('c')).toEqual({ x: 4, y: 4 })
+})

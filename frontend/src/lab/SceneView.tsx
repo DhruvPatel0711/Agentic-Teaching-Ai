@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { HOME, between, drag, panBy, same, target, zoomAt, type Camera } from '../engine/camera/camera'
 import { CATEGORY_SYMBOL, formatValue, rate } from '../engine/format/format'
 import { elementPositions } from '../engine/layout/layout'
+import { along, route } from '../engine/layout/route'
 import type { Note } from '../engine/lesson/lesson'
 import { depth, project, type Point, type View } from '../engine/projection/projection'
 import type { Scene, Threshold } from '../engine/schema/types.generated'
@@ -260,11 +261,46 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
   }, [moving])
 
   const ordered = [...scene.elements].sort((a, b) => (at.get(a.id)?.depth ?? 0) - (at.get(b.id)?.depth ?? 0))
-  const anchor = (id: string) => {
-    const e = scene.elements.find((x) => x.id === id)
-    const a = at.get(id)
-    if (!e || !a) return null
-    return project({ ...a.world, z: heightOf(e) * 0.5 }, view)
+  // each connector's right-angle path on the ground, in screen points
+  const paths = new Map<string, Point[]>()
+  for (const r of scene.relations ?? []) {
+    const a = positions.get(r.source)
+    const b = positions.get(r.target)
+    if (!a || !b || r.source === r.target) continue
+    const others = scene.elements.filter((e) => e.id !== r.source && e.id !== r.target).flatMap((e) => (positions.has(e.id) ? [positions.get(e.id)!] : []))
+    // the way back between the same two elements runs in its own lane beside the way there
+    const back = (scene.relations ?? []).some((o) => o !== r && o.source === r.target && o.target === r.source && paths.has(o.id)) ? 0.3 : 0
+    paths.set(r.id, route(a, b, others).map((w) => project({ x: w.x + back, y: w.y + back, z: 0.02 }, view)))
+  }
+
+  // connector tags take the first spot along their path that covers no other tag, shape or element name
+  type Box = { x: number; y: number; w: number; h: number }
+  const taken: Box[] = scene.elements.filter((e) => shown(e.id) && at.has(e.id)).flatMap((e) => {
+    const s = at.get(e.id)!.screen
+    const tall = heightOf(e) * 30
+    return [
+      { x: s.x, y: s.y + (e.type === 'crowd' ? 22 : 40), w: textWidth(e.label, 12.5) + 8, h: 18 },
+      { x: s.x, y: s.y - tall / 2, w: 76, h: tall + 30 },
+    ]
+  })
+  const clash = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h
+  const tags = new Map<string, Point>()
+  const tagged = new Set<Box>()
+  for (const r of scene.relations ?? []) {
+    const pts = paths.get(r.id)
+    if (!r.label || !pts || !shown(r.id)) continue
+    const w = textWidth(r.label, 11) + 14
+    const spots = [0, 20, -20, 40, -40, 60, -60].flatMap((dy) => [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9].map((t) => {
+      const c = along(pts, t)
+      return { x: c.x, y: c.y + dy }
+    }))
+    // where no spot is free, at least keep clear of the other tags
+    const free = (boxes: Box[]) => spots.find((c) => !boxes.some((b) => clash(b, { ...c, w, h: 18 })))
+    const spot = free(taken) ?? free([...tagged]) ?? spots[0]
+    const box = { ...spot, w, h: 18 }
+    taken.push(box)
+    tagged.add(box)
+    tags.set(r.id, spot)
   }
   const toneOfRelation = (r: NonNullable<Scene['relations']>[number]) => r.tone ?? 'neutral'
 
@@ -313,22 +349,11 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
           })}
 
           {(scene.relations ?? []).filter((r) => shown(r.id)).map((r) => {
-            const a = anchor(r.source)
-            const b = anchor(r.target)
-            if (!a || !b) return null
-            const [p, q] = shorten(a, b, 30)
-            const mx = (p.x + q.x) / 2
-            const my = (p.y + q.y) / 2
-            const w = r.label ? textWidth(r.label, 11) + 14 : 0
+            const pts = paths.get(r.id)
+            if (!pts) return null
             return (
               <g key={r.id} className={`link tone-${toneOfRelation(r)}`}>
-                <line className="connector" x1={p.x} y1={p.y} x2={q.x} y2={q.y} markerEnd="url(#arrow)" />
-                {r.label && (
-                  <g className="connector-chip" transform={`translate(${mx} ${my})`}>
-                    <rect x={-w / 2} y={-9} width={w} height={18} rx={9} />
-                    <text className="connector-label" y={4}>{r.label}</text>
-                  </g>
-                )}
+                <polyline className="connector" fill="none" strokeLinejoin="round" points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} />
               </g>
             )
           })}
@@ -365,15 +390,34 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
             )
           })}
 
+          {/* arrowheads go above the shapes: one arriving from behind a block would be hidden by it */}
+          {(scene.relations ?? []).filter((r) => shown(r.id) && paths.has(r.id)).map((r) => {
+            const pts = paths.get(r.id)!
+            const q = pts[pts.length - 1]
+            const p = pts[pts.length - 2]
+            const len = Math.hypot(q.x - p.x, q.y - p.y) || 1
+            const tag = tags.get(r.id)
+            const w = r.label ? textWidth(r.label, 11) + 14 : 0
+            return (
+              <g key={r.id} className={`link tone-${toneOfRelation(r)}`}>
+                <path className="connector-tip" d={`M${q.x - (q.x - p.x) / len},${q.y - (q.y - p.y) / len} L${q.x},${q.y}`} markerEnd="url(#arrow)" />
+                {r.label && tag && (
+                  <g className="connector-chip" transform={`translate(${tag.x} ${tag.y})`}>
+                    <rect x={-w / 2} y={-9} width={w} height={18} rx={9} />
+                    <text className="connector-label" y={4}>{r.label}</text>
+                  </g>
+                )}
+              </g>
+            )
+          })}
+
           {packets.map((pk) => {
             const r = scene.relations?.find((x) => x.id === pk.connectorId)
-            const a = r && anchor(r.source)
-            const b = r && anchor(r.target)
-            if (!a || !b || !shown(pk.connectorId)) return null
+            const pts = paths.get(pk.connectorId)
+            if (!r || !pts || !shown(pk.connectorId)) return null
             if (now < pk.born) return null // waiting its turn
-            const [p, q] = shorten(a, b, 30)
-            const t = Math.min(1, (now - pk.born) / PACKET_MS)
-            return <circle key={pk.key} className={`packet tone-${r ? toneOfRelation(r) : 'neutral'}`} r={5} cx={p.x + (q.x - p.x) * t} cy={p.y + (q.y - p.y) * t} />
+            const c = along(pts, (now - pk.born) / PACKET_MS)
+            return <circle key={pk.key} className={`packet tone-${toneOfRelation(r)}`} r={5} cx={c.x} cy={c.y - 4} />
           })}
 
           {notes.filter((n) => shown(n.target)).map((n, i) => {
@@ -404,15 +448,6 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
       {children}
     </div>
   )
-}
-
-function shorten(a: Point, b: Point, gap: number): [Point, Point] {
-  const dx = b.x - a.x
-  const dy = b.y - a.y
-  const len = Math.hypot(dx, dy) || 1
-  const ux = (dx / len) * gap
-  const uy = (dy / len) * gap
-  return [{ x: a.x + ux, y: a.y + uy }, { x: b.x - ux, y: b.y - uy }]
 }
 
 function Grid({ at, view }: { at: Map<string, { world: { x: number; y: number } }>; view: View }) {
