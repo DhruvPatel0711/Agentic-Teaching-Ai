@@ -6,7 +6,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import exists, func, select
 
 from app import board_context
@@ -14,7 +14,7 @@ from app.agent.runner import run_turn
 from app.board_doc import check
 from app.db import Session
 from app.guard import device_allowed, local_origin
-from app.models import Board, Conversation, ConversationDocument, Message
+from app.models import Board, Conversation, ConversationDocument, Document, Message
 from app.scenes import validate_scene
 
 router = APIRouter()
@@ -56,6 +56,8 @@ class UserMessageIn(BaseModel):
     type: str
     content: str
     images: list[ImageIn] = []
+    # materials picked for this one message (@ or the + menu): the answer reads only these
+    documents: list[uuid.UUID] = Field(default=[], max_length=10)
     conversation_id: uuid.UUID | None = None
     board_id: uuid.UUID | None = None  # asked from a board: its blocks are context
     selected: list[str] = []
@@ -128,7 +130,7 @@ async def chat_socket(ws: WebSocket):
                     continue
                 await ws.send_json({"type": "board_context", "seen": board["seen"]})
             conversation_id = uuid.UUID(board["conversation_id"]) if board else msg.conversation_id
-            await _answer(ws, conversation_id, content, images, board)
+            await _answer(ws, conversation_id, content, images, board, msg.documents)
     except WebSocketDisconnect:
         pass
 
@@ -157,6 +159,7 @@ async def _answer(
     content: str,
     images: list[dict] | None = None,
     board: dict | None = None,
+    documents: list[uuid.UUID] | None = None,
 ) -> None:
     async with Session() as db:
         conv = await db.get(Conversation, conversation_id) if conversation_id else None
@@ -168,6 +171,10 @@ async def _answer(
         if conv.title == "New chat":  # made empty so materials could be added first
             conv.title = content[:80]
         db.add(Message(conversation=conv, role="user", content=content, images=images or None))
+        picked = list(await db.scalars(select(Document.id).where(Document.id.in_(documents or []))))
+        for did in picked:  # a material picked for a message joins the chat's materials
+            if await db.get(ConversationDocument, (conv.id, did)) is None:
+                db.add(ConversationDocument(conversation_id=conv.id, document_id=did))
         await db.commit()
         rows = list(
             await db.scalars(
@@ -186,7 +193,14 @@ async def _answer(
     ]
     try:
         result = await run_turn(
-            ws.app.state.graph, conv_id, content, history, ws.send_json, images or [], board
+            ws.app.state.graph,
+            conv_id,
+            content,
+            history,
+            ws.send_json,
+            images or [],
+            board,
+            focus=picked,
         )
     except Exception as e:  # noqa: BLE001 - report to the learner, keep the socket open
         await ws.send_json({"type": "error", "message": f"The tutor could not answer: {e}"})

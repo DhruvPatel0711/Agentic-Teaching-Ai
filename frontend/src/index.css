@@ -1187,3 +1187,10 @@ button.cite:hover { background: var(--accent-2); color: var(--surface); }
 .msg.assistant:last-of-type .actions-row, .msg.assistant:hover .actions-row, .msg.assistant:focus-within .actions-row { opacity: 1; }
 @media (hover: none) { .msg.assistant .actions-row { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .plus-menu { animation: none; } .composer .plus-btn svg, .composer .send, .msg.assistant .actions-row { transition: none; } }
+/* materials picked with @: the list opens above the box, the picks sit in the tray in the second colour */
+.composer { position: relative; }
+.plus-menu.mention { left: var(--space-2); right: var(--space-2); max-width: 420px; }
+.plus-menu.mention [aria-selected='true'] { background: var(--raised); }
+.plus-menu.mention > .hint { margin: 0; padding: var(--space-2); }
+.chip.material { border-color: color-mix(in srgb, var(--accent-2) 40%, transparent); background: var(--accent-2-soft); }
+.chip.material .chip-icon { color: var(--accent-2); }

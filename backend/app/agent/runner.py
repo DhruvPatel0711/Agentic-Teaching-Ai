@@ -126,6 +126,7 @@ async def run_turn(
     emit: Emit,
     images: list[dict] | None = None,
     board: dict | None = None,
+    focus: list[uuid.UUID] | None = None,
 ) -> TurnResult:
     """`history` holds earlier messages from the database; it only seeds a thread that has no
     checkpoint yet (for example a conversation from before the graph existed)."""
@@ -135,7 +136,8 @@ async def run_turn(
     seed = [] if before else history
     known_ids = {m.id for m in before or []}
 
-    allowed = await conversation_documents(conversation_id)
+    # materials picked for this message narrow the search to them; otherwise all of the chat's
+    allowed = focus or await conversation_documents(conversation_id)
     materials = await ready_materials(allowed) if allowed else []
     turn_input = {
         "messages": [*seed, human_message(content, images or [])],

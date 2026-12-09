@@ -186,3 +186,35 @@ async def test_sources_are_listed_when_the_model_forgets_to_cite(setup, monkeypa
     search = AIMessage("", tool_calls=[call("search_materials", question="why syn")])
     result, _, _ = await play([search, AIMessage("Because of numbers [1].")], "again")
     assert not result.citations_added and "Sources consulted" not in result.text
+
+
+async def test_materials_picked_for_a_message_are_the_only_ones_searched(monkeypatch):
+    seen: list[list[str]] = []
+
+    async def fake_titles(only):
+        seen.append([str(d) for d in only])
+        return ["slides.pdf (covers: graphs)"]
+
+    async def chat_materials(conversation_id):
+        return [uuid.uuid4(), uuid.uuid4()]
+
+    async def no_log(*args, **kwargs):
+        pass
+
+    async def no_hint(content, allowed):
+        return None
+
+    monkeypatch.setattr(llm, "_log", no_log)
+    monkeypatch.setattr(runner, "ready_materials", fake_titles)
+    monkeypatch.setattr(runner, "conversation_documents", chat_materials)
+    monkeypatch.setattr(runner, "materials_hint", no_hint)
+    model = ScriptedModel(script=[AIMessage("ok")], seen_tool_names=[])
+    monkeypatch.setattr(llm, "build_model", lambda route: model)
+    picked = uuid.uuid4()
+
+    async def emit(e: dict):
+        pass
+
+    graph = build_graph(InMemorySaver())
+    await runner.run_turn(graph, uuid.uuid4(), "explain this", [], emit, focus=[picked])
+    assert seen == [[str(picked)]]

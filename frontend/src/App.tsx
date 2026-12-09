@@ -1,9 +1,10 @@
 import { Segmented } from './ui/Segmented'
-import { LayoutGrid, Library, MessageSquare, PanelLeft, PanelRight, Rows3 } from 'lucide-react'
+import { AtSign, LayoutGrid, Library, MessageSquare, PanelLeft, PanelRight, Rows3 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity } from './chat/Activity'
 import { Cards } from './chat/Cards'
 import { Composer } from './chat/Composer'
+import type { DocumentInfo } from './chat/socket'
 import { MAX_PICTURES, shrink, type Attached } from './chat/images'
 import { isPicture, useImports } from './chat/imports'
 import { Markdown } from './chat/Markdown'
@@ -60,6 +61,7 @@ export default function App() {
   const [layout, setLayoutState] = useState<'left' | 'right' | 'chat'>(() => (localStorage.getItem('tutor-visual-layout') as 'left' | 'right' | 'chat') || 'right')
   const setLayout = (l: 'left' | 'right' | 'chat') => { localStorage.setItem('tutor-visual-layout', l); setLayoutState(l) }
   const [picked, setPicked] = useState<string | null>(null)
+  const [focus, setFocus] = useState<DocumentInfo[]>([]) // files picked with @ for the next message
   const wide = useWide()
   const toBoard = async () => {
     setBoardError(null)
@@ -92,8 +94,9 @@ export default function App() {
   const submit = () => {
     const text = draft.trim() || (pictures.length ? 'Please look at this picture and help me with it.' : '')
     if (!text || chat.streaming) return
-    chat.send(text, pictures.map(({ mime, data }) => ({ mime, data })))
+    chat.send(text, pictures.map(({ mime, data }) => ({ mime, data })), focus.map((d) => d.id))
     setDraft('')
+    setFocus([])
     setPictures([])
     setPictureError(null)
   }
@@ -158,7 +161,11 @@ export default function App() {
         <Composer value={draft} onChange={setDraft} onSend={submit} busy={chat.streaming} pictures={pictures} pictureError={pictureError}
           onRemovePicture={(i) => setPictures((p) => p.filter((_, j) => j !== i))}
           imports={imports.items} onDismissImport={imports.dismiss}
-          menu={[{ id: 'materials', label: 'Materials', hint: 'what the tutor can read', icon: Library, onSelect: () => setShowMaterials(true) }]}
+          focus={focus} onFocus={setFocus}
+          menu={[
+            { id: 'ask-file', label: 'Ask about a file', hint: 'or type @ in the message', icon: AtSign, onSelect: () => setDraft((d) => `${d}${d && !d.endsWith(' ') ? ' ' : ''}@`) },
+            { id: 'materials', label: 'Materials', hint: 'what the tutor can read', icon: Library, onSelect: () => setShowMaterials(true) },
+          ]}
           tools={chat.activeId && materialCount > 0 ? (
             <button type="button" className="attach materials-btn" aria-label={`Materials, ${materialCount}`} aria-expanded={showMaterials} title="This chat's materials: what the tutor can read and cite" onClick={() => setShowMaterials((v) => !v)}>
               <Library size={16} aria-hidden="true" /><span>{materialCount}</span>

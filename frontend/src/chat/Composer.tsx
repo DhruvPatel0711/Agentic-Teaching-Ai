@@ -2,7 +2,9 @@ import { AlertCircle, ArrowUp, Check, FileAudio, FileImage, FileSpreadsheet, Fil
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { type Attached } from './images'
 import type { Import } from './imports'
+import { MaterialPicker, mentionAt } from './MaterialPicker'
 import { MicButton } from './MicButton'
+import type { DocumentInfo } from './socket'
 
 const KINDS: [RegExp, LucideIcon][] = [
   [/\.(png|jpe?g|webp|gif)$/i, FileImage],
@@ -40,6 +42,8 @@ export function Composer({
   onDismissImport,
   tools,
   menu = [],
+  focus = [],
+  onFocus,
 }: {
   value: string
   onChange: (v: string) => void
@@ -53,6 +57,8 @@ export function Composer({
   onDismissImport?: (key: string) => void
   tools?: ReactNode // more buttons beside the + menu (the chat's materials)
   menu?: MenuItem[] // more entries in the + menu
+  focus?: DocumentInfo[] // materials picked for this message with @
+  onFocus?: (docs: DocumentInfo[]) => void
 }) {
   const picker = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
@@ -67,6 +73,13 @@ export function Composer({
     addEventListener('keydown', esc)
     return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', esc) }
   }, [open])
+  const mention = onFocus ? mentionAt(value) : null
+  const pickerKeys = useRef<((e: React.KeyboardEvent) => boolean) | null>(null)
+  const pick = (d: DocumentInfo) => {
+    onFocus?.([...focus, d])
+    onChange(value.replace(/@[^\s@]*$/, ''))
+    box.current?.focus()
+  }
   const items: MenuItem[] = [{ id: 'files', label: 'Files and pictures', hint: 'or paste or drop them', icon: Paperclip, onSelect: () => picker.current?.click() }, ...menu]
 
   useEffect(() => {
@@ -88,7 +101,7 @@ export function Composer({
     return () => removeEventListener('keydown', onKey)
   }, [])
 
-  const tray = pictures.length > 0 || imports.length > 0
+  const tray = pictures.length > 0 || imports.length > 0 || focus.length > 0
   return (
     <div
       className="composer-wrap"
@@ -111,6 +124,13 @@ export function Composer({
                 <img src={p.url} alt={`Attached picture ${i + 1}`} />
                 <span className="chip-name">Picture {i + 1}</span>
                 <button type="button" className="chip-x" aria-label={`Remove picture ${i + 1}`} onClick={() => onRemovePicture(i)}><X size={12} aria-hidden="true" /></button>
+              </li>
+            ))}
+            {focus.map((d) => (
+              <li key={`m${d.id}`} className="chip material" title="The answer reads only the files picked here">
+                <span className="chip-icon" aria-hidden="true"><FileText size={14} /></span>
+                <span className="chip-name">{d.title}</span>
+                <button type="button" className="chip-x" aria-label={`Do not use ${d.title}`} onClick={() => onFocus?.(focus.filter((x) => x.id !== d.id))}><X size={12} aria-hidden="true" /></button>
               </li>
             ))}
             {imports.map((i) => {
@@ -143,16 +163,19 @@ export function Composer({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
+            if (mention !== null && pickerKeys.current?.(e)) { e.preventDefault(); return }
+            if (mention !== null && e.key === 'Escape') { onChange(value.replace(/@([^\s@]*)$/, '$1')); return }
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               onSend()
             }
           }}
-          placeholder={dragging ? 'Drop to attach' : 'Ask anything'}
+          placeholder={dragging ? 'Drop to attach' : onFocus ? 'Ask anything, @ to pick a file' : 'Ask anything'}
           rows={1}
           aria-label="Message"
           aria-describedby="composer-keys"
         />
+        {mention !== null && <MaterialPicker query={mention} exclude={focus.map((d) => d.id)} onPick={pick} keyRef={pickerKeys} />}
         <p id="composer-keys" className="sr-only">Enter sends, Shift and Enter starts a new line, and the slash key jumps here from anywhere.</p>
         <div className="composer-bar">
           <input ref={picker} type="file" multiple hidden aria-label="Attach files"
