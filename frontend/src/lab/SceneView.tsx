@@ -289,9 +289,12 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
         <title id="scene-title">{scene.metadata.title}</title>
         <SceneDescription scene={scene} store={store} visible={visible} />
         <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
             <path d="M0,0 L10,5 L0,10 z" className="arrow-head" />
           </marker>
+          {/* the floor grid fades out towards the edges */}
+          <radialGradient id="grid-fade"><stop offset="0.35" stopColor="#fff" /><stop offset="1" stopColor="#000" /></radialGradient>
+          <mask id="grid-mask" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#grid-fade)" /></mask>
         </defs>
         <g transform={`translate(${frame.cx + cam.panX} ${frame.cy + cam.panY}) scale(${cam.zoom}) translate(${-frame.cx} ${-frame.cy})`}>
           {scene.stage?.grid !== false && <Grid at={at} view={view} />}
@@ -429,7 +432,7 @@ function Grid({ at, view }: { at: Map<string, { world: { x: number; y: number } 
     const b = project({ x: x1, y }, view)
     lines.push(<line key={`y${y}`} className="grid" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />)
   }
-  return <g aria-hidden="true">{lines}</g>
+  return <g aria-hidden="true" mask="url(#grid-mask)">{lines}</g>
 }
 
 // ---- shapes ----------------------------------------------------------------------------------
@@ -493,6 +496,7 @@ function Solid({ el, view, world }: { el: Entity; view: View; world: { x: number
     const top = topY(height)
     return (
       <g className={`shape cylinder ${tone}`}>
+        <ellipse className="contact" cx={0} cy={ry * 0.35} rx={rx * 1.1} ry={ry * 1.1} />
         <path className="side-left" d={`M${-rx},${top} L${-rx},0 A${rx},${ry} 0 0 0 ${rx},0 L${rx},${top} Z`} />
         <path className="band" d={`M${-rx},${top * 0.62} A${rx},${ry} 0 0 0 ${rx},${top * 0.62}`} />
         <path className="band" d={`M${-rx},${top * 0.3} A${rx},${ry} 0 0 0 ${rx},${top * 0.3}`} />
@@ -509,6 +513,7 @@ function Solid({ el, view, world }: { el: Entity; view: View; world: { x: number
   const sides = visibleSides(view, half, halfDepth)
   return (
     <g className={`shape ${el.variant} ${tone}`}>
+      {!monitor && <ellipse className="contact" cx={0} cy={view.scale * half * (view.tilt ?? 0.5) * 0.5} rx={view.scale * half * Math.SQRT2 * 1.12} ry={view.scale * half * Math.SQRT2 * (view.tilt ?? 0.5) * 1.12} />}
       {sides.map((s, i) => (
         <polygon
           key={i}

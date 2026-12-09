@@ -1216,3 +1216,30 @@ button.cite:hover { background: var(--accent-2); color: var(--surface); }
 .board-card, .library-list > li, .gallery-grid > li { animation: row-in 200ms var(--ease) both; }
 @keyframes row-in { from { transform: translateY(var(--space-1)); } } /* no fade: text keeps its contrast while it moves */
 @media (prefers-reduced-motion: reduce) { .board-card, .library-list > li, .gallery-grid > li { animation: none; } .react-flow__node.dragging > * { transform: none; transition: none; } .starters .rows::before { display: none; } }
+
+/* ---- isometric scenes, drafting style (after isokit "Metrics Board" and Hairline "Relay"):
+   calm tones, light tops, hairline edges, soft contact shadows; colour only where it means something ---- */
+.scene .shape { --t: color-mix(in srgb, var(--tn, var(--tone-neutral)) 72%, var(--tone-neutral)); --edge: color-mix(in srgb, var(--t) 55%, var(--ink)); }
+.scene .shape .top { fill: color-mix(in srgb, var(--t) var(--iso-top), var(--scene-bg)); stroke: var(--edge); stroke-width: 1; }
+.scene .shape .side-left { fill: color-mix(in srgb, var(--t) var(--iso-left), var(--scene-bg)); stroke: var(--edge); stroke-width: 1; }
+.scene .shape .side-right { fill: color-mix(in srgb, var(--t) var(--iso-right), var(--scene-bg)); stroke: var(--edge); stroke-width: 1; }
+.scene .shape .band { stroke-width: 1; opacity: 0.5; }
+.scene .shape .contact { fill: color-mix(in srgb, var(--ink) 10%, transparent); filter: blur(3px); }
+.scene .glyph { stroke: color-mix(in srgb, var(--ink) 80%, var(--t)); }
+.scene .grid { stroke: var(--line); stroke-width: 0.75; }
+.scene .zone polygon { fill: color-mix(in srgb, var(--tn, var(--tone-neutral)) 7%, transparent); stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 45%, var(--line)); stroke-width: 1; stroke-dasharray: none; stroke-linejoin: round; }
+.scene .zone text { font-size: 11.5px; fill: var(--muted); letter-spacing: 0.01em; }
+.scene .link .connector { stroke: color-mix(in srgb, var(--tn, var(--tone-neutral)) 35%, var(--ink-2)); stroke-width: 1.5; stroke-linecap: round; }
+.scene .arrow-head { fill: var(--ink-2); }
+.scene .connector-chip rect { fill: var(--surface); stroke: var(--line); }
+.scene .connector-label { fill: var(--ink-2); }
+.scene .element-label { font-size: 12.5px; }
+.scene .value-label, .scene .note-line { font-variant-numeric: tabular-nums; }
+.scene .note rect { stroke: var(--line); filter: drop-shadow(0 2px 6px var(--shade-3)); }
+.scene .note line { stroke: var(--line); }
+.scene .halo { fill: color-mix(in srgb, var(--accent-2) 12%, transparent); stroke: var(--accent-2); stroke-width: 1.5; stroke-dasharray: none; animation: halo-breathe 2.4s ease-in-out infinite; }
+@keyframes halo-breathe { 50% { fill-opacity: 0.4; stroke-opacity: 0.5; } }
+.scene .halo-sel { stroke: var(--accent-2); stroke-width: 1.5; }
+.scene .item.selected .halo-sel { stroke-width: 2; }
+.scene .packet { fill: var(--accent-2); stroke: var(--scene-bg); stroke-width: 2; }
+.scene .slot.full { fill: var(--accent-2); stroke: var(--accent-2); }

@@ -108,3 +108,7 @@
 [data-swatch='meadow'] { --sw-1: #047857; --sw-2: #c0392b; }
 [data-swatch='dusk'] { --sw-1: #4338ca; --sw-2: #b45309; }
 [data-swatch='citrus'] { --sw-1: #4d7c0f; --sw-2: #6d28d9; }
+/* isometric faces: light comes from above, so the top face is the lightest in both themes */
+:root { --iso-top: 22%; --iso-left: 46%; --iso-right: 66%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --iso-top: 66%; --iso-left: 46%; --iso-right: 32%; } }
+:root[data-theme='dark'] { --iso-top: 66%; --iso-left: 46%; --iso-right: 32%; }
