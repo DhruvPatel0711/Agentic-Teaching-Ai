@@ -1,18 +1,30 @@
 # Tutor
 
-A local, single-user AI tutor you can talk to. Upload your own study material (PDFs, slides, notes, web pages) and the tutor answers from it with clickable citations, quizzes you, and grades your answers.
+**An AI tutor that runs on your own computer and draws what it explains.** Ask about binary search, DNS or a quadratic and it answers from your own notes with citations, builds an interactive visual you can step through, quizzes you one question at a time and brings the questions back just before you would forget them. Free models only (Groq, Gemini, a local Ollama as the last resort); your chats and files stay in a local Postgres.
 
-**Status:** work in progress. Chat, document search and the tutoring agent work; animated lessons are planned. There is no licence yet, so all rights are reserved until one is added.
+![A chat with an interactive visual beside it](assets/screens/chat-split-dark.png)
+
+| | |
+|---|---|
+| ![The DNS scene stepping through](assets/screens/scene-steps.gif) | ![The same scene in light](assets/screens/scene-light.png) |
+| **Visuals**: a scene engine draws isometric diagrams from a JSON Schema the model writes, checked before it reaches you; narrated steps, voice, captions | **Two colours on black and white**: four palettes, light and dark |
+| ![One question at a time](assets/screens/quiz-dark.png) | ![On a phone](assets/screens/phone-dark.png) |
+| **Quizzes** one question at a time: right or wrong at once, *Explain this*, *Next*; spaced review (FSRS) | **On your phone** over the same Wi-Fi, with a QR code and an off switch |
 
 ## What it does
 
-- **Streaming chat** with Markdown, code highlighting and LaTeX maths.
-- **Your materials**: upload PDF, DOCX, PPTX, TXT, MD or HTML files, or paste a link. They are split by heading, embedded locally (Ollama `nomic-embed-text`) and stored in Postgres with pgvector.
-- **Hybrid search**: vector similarity plus full-text search, merged with Reciprocal Rank Fusion. Questions are rewritten, results are graded, and the search retries once with different wording.
-- **An agent, not a single prompt**: the tutor is a LangGraph agent that decides for itself when to search your materials (Researcher), write or grade a quiz question (Assessor), or read a link. A collapsible line under each answer shows the steps it took.
-- **Memory**: conversation state is checkpointed in Postgres, so a quiz question survives restarts.
-- **Free-tier friendly**: Groq `gpt-oss-120b` first, Gemini as fallback, local Ollama as the last resort. Every model call is logged in the `llm_calls` table.
+- **An agent, not one prompt.** A LangGraph tutor decides when to search your materials, make a quiz, solve maths, read a link or draw a visual; a collapsible line under each answer shows the steps it took.
+- **Your materials.** PDFs, slides, spreadsheets, e-books, web pages, pictures (described by a vision model), audio and video (local Whisper). Split by heading, embedded locally (`nomic-embed-text`), searched with pgvector plus full-text search merged by Reciprocal Rank Fusion. Type `@` to point a question at one file.
+- **Visuals.** The model writes a scene (elements, relations, zones, steps, variables); a JSON Schema plus cross-reference checks (Ajv, shared by browser and backend) reject a broken one before it is shown, and the model gets the errors to fix. Isometric or flat, narrated, shareable as one offline HTML file.
+- **Draw and ask.** Circle or point at part of a visual, a picture or a blank page and ask about it. `evals/doodle.py` checks the marks mean something to the model: three vision models each named the marked item in 6 of 6 test pictures.
+- **Boards.** Any chat opens as an infinite canvas (React Flow) of notes, visuals, quizzes and files, with undo, restore points and export.
+- **Learning loop.** Quizzes and practice become flashcards scheduled with FSRS; the tutor offers a short review when you open a chat.
+- **Free-tier friendly.** Calls are paced against Groq's per-minute token limit, fall back to Gemini and then Ollama, and are logged in `llm_calls`.
 - **What leaves your computer**: your messages, attached pictures and the passages quoted from your files go to the model that answers (Groq, or Google Gemini as the fallback; local Ollama sends nothing). Chats, boards, files and your profile stay in the local Postgres database; a daily dump goes to `backups/`.
+
+**Checked by** 145 backend tests, 279 frontend unit tests, 24 Playwright browser tests (with axe accessibility checks), CI on every push, and evals that run the real models (16 lesson topics, the doodle check).
+
+**Stack**: FastAPI, LangGraph, PostgreSQL + pgvector, React 19 + Vite + TypeScript, React Flow, KaTeX, Kokoro (local voice), Whisper. MIT licence.
 
 ## Requirements
 
@@ -80,7 +92,8 @@ cd backend; uv run python ../evals/run.py
 ## Layout
 
 ```
-backend/    FastAPI app: chat and document API, RAG pipeline (app/rag), agent (app/agent), prompts, migrations, tests
-frontend/   React + Vite + TypeScript chat UI
-evals/      scripted conversations and the runner
+backend/    FastAPI app: chat, documents, boards, review, devices; RAG (app/rag), agent (app/agent), lessons, prompts, migrations, tests
+frontend/   React + Vite + TypeScript: chat, boards, the scene engine (src/engine, src/lab), e2e tests
+evals/      scripted conversations, lesson topics and the doodle check, against the real models
+assets/     README screenshots (frontend/scripts/screens.mjs makes them)
 ```
