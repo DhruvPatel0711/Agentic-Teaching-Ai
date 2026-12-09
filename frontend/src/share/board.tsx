@@ -53,7 +53,7 @@ function Viewer() {
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={{ view: ViewBlock }} fitView nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} minZoom={0.1} maxZoom={2} proOptions={{ hideAttribution: false }}>
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} />
       </ReactFlow>
-      <p className="board-export-foot">{raw.title} · made with the Tutor · drag to move around, scroll to zoom</p>
+      <p className="board-export-foot">{raw.title} · made with Aurora · drag to move around, scroll to zoom</p>
     </main>
   )
 }

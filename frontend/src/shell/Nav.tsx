@@ -20,6 +20,17 @@ const KEY = 'nav-collapsed'
 const useHash = () => useSyncExternalStore((fn) => { addEventListener('hashchange', fn); return () => removeEventListener('hashchange', fn) }, () => location.hash)
 
 /** The floating navbar on every page. Wide screens: a panel that folds to an icon rail. Phones: a drawer. */
+/** Aurora's mark: dawn light rising over the horizon, drawn in the text colour of the tile it sits on. */
+export function AuroraMark({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="4 6 24 22" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
+      <path d="M6 21a10 10 0 0 1 20 0" />
+      <path d="M10.5 21a5.5 5.5 0 0 1 11 0" />
+      <path d="M5 25h22" />
+    </svg>
+  )
+}
+
 export function Nav() {
   const hash = useHash()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(KEY) === '1')
@@ -52,7 +63,7 @@ export function Nav() {
       {open && <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
       <nav id="nav" className={`nav${wide ? '' : ' rail'}${open ? ' open' : ''}`} aria-label="Main" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setOpen(false) }}>
         <div className="nav-head">
-          <a className="nav-brand" href="#/" title="Tutor"><span className="logo" aria-hidden="true">T</span>{wide && <strong>Tutor</strong>}</a>
+          <a className="nav-brand" href="#/" title="Aurora"><span className="logo" aria-hidden="true"><AuroraMark /></span>{wide && <strong>Aurora</strong>}</a>
           <button type="button" className="icon-btn nav-fold" aria-label={collapsed ? 'Expand the menu' : 'Collapse the menu'} title={collapsed ? 'Expand' : 'Collapse'} onClick={() => setCollapsed((c) => !c)}>
             {collapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
           </button>

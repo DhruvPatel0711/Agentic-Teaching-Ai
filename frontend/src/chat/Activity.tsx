@@ -1,7 +1,7 @@
 import type { ActivityStep } from './socket'
 
 const LABEL: Record<string, string> = {
-  tutor: 'Tutor',
+  tutor: 'Aurora',
   researcher: 'Researcher',
   assessor: 'Assessor',
 }

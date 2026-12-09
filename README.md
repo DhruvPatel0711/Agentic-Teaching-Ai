@@ -1,4 +1,4 @@
-# Tutor
+# Aurora
 
 **An AI tutor that runs on your own computer and draws what it explains.** Ask about binary search, DNS or a quadratic and it answers from your own notes with citations, builds an interactive visual you can step through, quizzes you one question at a time and brings the questions back just before you would forget them. Free models only (Groq, Gemini, a local Ollama as the last resort); your chats and files stay in a local Postgres.
 

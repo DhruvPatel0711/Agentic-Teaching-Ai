@@ -1,6 +1,6 @@
 # Design
 
-The look of the Tutor in one place. Tokens live in `src/design/tokens.css`; components use
+The look of Aurora in one place. Tokens live in `src/design/tokens.css`; components use
 `var(--name)` and never raw colours. If a colour you need is missing, add a token first.
 
 ## Themes

@@ -24,7 +24,7 @@ function Shared() {
     <main className="shared">
       <h1>{scene.metadata.title}</h1>
       <SceneBody scene={scene} resumeKey={`shared:${scene.metadata.title}`} />
-      <footer className="shared-foot">Made with the Tutor. Press F for full screen, drag the stage to turn it.</footer>
+      <footer className="shared-foot">Made with Aurora. Press F for full screen, drag the stage to turn it.</footer>
     </main>
   )
 }

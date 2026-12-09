@@ -53,7 +53,7 @@ async def lifespan(app: FastAPI):
 
 
 logs.setup()
-app = FastAPI(title="Tutor", lifespan=lifespan)
+app = FastAPI(title="Aurora", lifespan=lifespan)
 app.middleware("http")(same_machine_only)
 app.include_router(chat_router)
 app.include_router(cards_router)
