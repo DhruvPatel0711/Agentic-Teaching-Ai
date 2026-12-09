@@ -158,11 +158,12 @@ export default function App() {
         <Composer value={draft} onChange={setDraft} onSend={submit} busy={chat.streaming} pictures={pictures} pictureError={pictureError}
           onRemovePicture={(i) => setPictures((p) => p.filter((_, j) => j !== i))}
           imports={imports.items} onDismissImport={imports.dismiss}
-          tools={
-            <button type="button" className="attach materials-btn" aria-label={`Materials${chat.activeId && materialCount > 0 ? `, ${materialCount}` : ''}`} aria-expanded={showMaterials} title="This chat's materials: what the tutor can read and cite" onClick={() => setShowMaterials((v) => !v)}>
-              <Library size={18} aria-hidden="true" /><span>Materials{chat.activeId && materialCount > 0 ? ` · ${materialCount}` : ''}</span>
+          menu={[{ id: 'materials', label: 'Materials', hint: 'what the tutor can read', icon: Library, onSelect: () => setShowMaterials(true) }]}
+          tools={chat.activeId && materialCount > 0 ? (
+            <button type="button" className="attach materials-btn" aria-label={`Materials, ${materialCount}`} aria-expanded={showMaterials} title="This chat's materials: what the tutor can read and cite" onClick={() => setShowMaterials((v) => !v)}>
+              <Library size={16} aria-hidden="true" /><span>{materialCount}</span>
             </button>
-          }
+          ) : null}
           onFiles={(files) => {
             setPictureError(null)
             // pictures go to the model with the message (up to three); everything else is read into this chat's materials

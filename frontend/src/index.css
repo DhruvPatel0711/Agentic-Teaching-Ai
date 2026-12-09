@@ -1166,3 +1166,24 @@ button.cite:hover { background: var(--accent-2); color: var(--surface); }
   .visual-frame .lab-grid { grid-template-columns: 1fr; }
   .visual-frame .lab-side { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 }
+
+/* ---- chat layout (after 21st "Chat with Model Menu" and "AI Agent Input"): plain answers, quiet actions, one + menu ---- */
+.composer .send, .composer .plus-btn { border-radius: 50%; }
+.composer .send { background: var(--raised); color: var(--muted); transition: background-color 150ms var(--ease), color 150ms var(--ease); }
+.composer .send.ready { background: var(--accent); color: var(--on-accent); }
+.composer .send:not(.ready):hover:not(:disabled) { background: var(--raised); }
+.plus { position: relative; }
+.composer .plus-btn { width: 36px; padding: 0; justify-content: center; }
+.composer .plus-btn svg { transition: transform 200ms var(--ease); }
+.composer .plus-btn[aria-expanded='true'] svg { transform: rotate(45deg); }
+.plus-menu { position: absolute; bottom: calc(100% + var(--space-2)); left: 0; z-index: 20; min-width: 240px; display: flex; flex-direction: column; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); transform-origin: bottom left; animation: plus-open 160ms var(--ease); }
+@keyframes plus-open { from { opacity: 0; transform: scale(0.96) translateY(var(--space-1)); } }
+.plus-menu button { display: grid; grid-template-columns: 16px 1fr; column-gap: var(--space-2); align-items: center; padding: var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
+.plus-menu button .hint { grid-column: 2; margin: 0; font-size: 0.78rem; }
+.plus-menu button:hover, .plus-menu button:focus-visible { background: var(--raised); }
+.composer .materials-btn { gap: var(--space-1); color: var(--accent-2); }
+/* answers read as text; actions sit quietly and come up on the last answer or under the pointer */
+.msg.assistant .actions-row { opacity: 0; transition: opacity 150ms var(--ease); }
+.msg.assistant:last-of-type .actions-row, .msg.assistant:hover .actions-row, .msg.assistant:focus-within .actions-row { opacity: 1; }
+@media (hover: none) { .msg.assistant .actions-row { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .plus-menu { animation: none; } .composer .plus-btn svg, .composer .send, .msg.assistant .actions-row { transition: none; } }

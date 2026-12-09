@@ -164,7 +164,8 @@ test('profile: edits are saved on the computer, survive a reload, and can be und
 test('materials belong to one chat: add, ready, remove from the chat, delete from the library', async ({ page }) => {
   test.skip(!(await backendUp(page)), 'needs the backend')
   await page.goto('/')
-  await page.getByRole('button', { name: /^Materials/ }).click()
+  await page.getByRole('button', { name: 'Add' }).click()
+  await page.getByRole('menuitem', { name: /^Materials/ }).click()
   const panel = page.getByRole('dialog', { name: 'Materials for this chat' })
   await panel.locator('input[type=file]').setInputFiles({ name: 'e2e-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('The e2e check note. Photosynthesis happens in chloroplasts.\n'.repeat(20)) })
   const row = panel.getByRole('list', { name: 'Materials in this chat' }).locator('li', { hasText: 'e2e-notes.txt' })

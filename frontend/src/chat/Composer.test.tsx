@@ -28,5 +28,5 @@ test('any pasted file is handed on, and files being read show their state and wh
   expect(screen.getByRole('alert')).toHaveTextContent('Could not read it. No speech found in this file.')
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss quiet.wav' }))
   expect(dismiss).toHaveBeenCalledWith('b')
-  expect(screen.getByRole('button', { name: 'Attach files' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 })

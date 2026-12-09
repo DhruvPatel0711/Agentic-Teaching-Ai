@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowUp, Check, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Paperclip, Presentation, X, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ArrowUp, Check, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Paperclip, Plus, Presentation, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { type Attached } from './images'
 import type { Import } from './imports'
@@ -11,6 +11,8 @@ const KINDS: [RegExp, LucideIcon][] = [
   [/\.(mp3|wav|m4a|ogg|flac|aac|opus)$/i, FileAudio],
   [/\.(mp4|mov|mkv|avi|webm)$/i, FileVideo],
 ]
+export type MenuItem = { id: string; label: string; hint?: string; icon: LucideIcon; onSelect: () => void }
+
 const iconFor = (name: string) => KINDS.find(([re]) => re.test(name))?.[1] ?? FileText
 
 export const fileSize = (n?: number) => (n === undefined ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
@@ -37,6 +39,7 @@ export function Composer({
   imports = [],
   onDismissImport,
   tools,
+  menu = [],
 }: {
   value: string
   onChange: (v: string) => void
@@ -48,11 +51,23 @@ export function Composer({
   pictureError?: string | null
   imports?: Import[]
   onDismissImport?: (key: string) => void
-  tools?: ReactNode // more buttons beside Attach (the chat's materials)
+  tools?: ReactNode // more buttons beside the + menu (the chat's materials)
+  menu?: MenuItem[] // more entries in the + menu
 }) {
   const picker = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const [dragging, setDragging] = useState(false)
+  const [open, setOpen] = useState(false)
+  const plus = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => { if (!plus.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    addEventListener('pointerdown', away)
+    addEventListener('keydown', esc)
+    return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', esc) }
+  }, [open])
+  const items: MenuItem[] = [{ id: 'files', label: 'Files and pictures', hint: 'or paste or drop them', icon: Paperclip, onSelect: () => picker.current?.click() }, ...menu]
 
   useEffect(() => {
     const el = box.current
@@ -142,13 +157,24 @@ export function Composer({
         <div className="composer-bar">
           <input ref={picker} type="file" multiple hidden aria-label="Attach files"
             onChange={(e) => { onFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
-          <button type="button" className="attach" aria-label="Attach files" title="Attach pictures, documents, slides, spreadsheets, audio or video (or paste or drop them)" disabled={busy} onClick={() => picker.current?.click()}>
-            <Paperclip size={18} aria-hidden="true" />
-          </button>
+          <div className="plus" ref={plus}>
+            <button type="button" className="attach plus-btn" aria-label="Add" aria-haspopup="menu" aria-expanded={open} title="Add files, materials or a sketch" disabled={busy} onClick={() => setOpen((v) => !v)}>
+              <Plus size={18} aria-hidden="true" />
+            </button>
+            {open && (
+              <div className="plus-menu" role="menu" aria-label="Add">
+                {items.map(({ id, label, hint, icon: Icon, onSelect }) => (
+                  <button key={id} type="button" role="menuitem" onClick={() => { setOpen(false); onSelect() }}>
+                    <Icon size={16} aria-hidden="true" /><span>{label}</span>{hint && <span className="hint">{hint}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           {tools}
           <span className="composer-gap" />
           <MicButton disabled={busy} onText={(t) => onChange(value ? `${value} ${t}` : t)} />
-          <button type="submit" className="send" aria-label={busy ? 'Waiting for the answer' : 'Send'} title="Send (Enter)" disabled={busy || (!value.trim() && pictures.length === 0)} aria-busy={busy}>
+          <button type="submit" className={`send${value.trim() || pictures.length ? ' ready' : ''}`} aria-label={busy ? 'Waiting for the answer' : 'Send'} title="Send (Enter)" disabled={busy || (!value.trim() && pictures.length === 0)} aria-busy={busy}>
             <ArrowUp size={18} aria-hidden="true" />
           </button>
         </div>
