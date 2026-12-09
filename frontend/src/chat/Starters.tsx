@@ -15,7 +15,7 @@ export function Starters({ onPick, disabled }: { onPick: (prompt: string) => voi
       <div className="starters-text">
         <h1>What would you like to understand?</h1>
         <p className="lede">Ask anything. The tutor can draw it, run it and let you step through it.</p>
-        <ul className="rows">
+        <ul className="rows" onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--spot-x', `${e.clientX - r.left}px`); e.currentTarget.style.setProperty('--spot-y', `${e.clientY - r.top}px`) }}>
           {STARTERS.map(({ icon: Icon, title, hint, kit, prompt }) => (
             <li key={title}>
               <button type="button" disabled={disabled} onClick={() => onPick(prompt)}>

@@ -2,6 +2,7 @@ import katex from 'katex'
 import { Check, ChevronRight, Download, FileText, HelpCircle, Lightbulb, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { compileCurve, sampleCurve } from '../engine/math/curve'
+import { useCountUp } from '../ui/useCountUp'
 import { Markdown } from './Markdown'
 import { checkAnswer, downloadDocument, gradeSet, gradeShort, recordAnswer, type Card, type Grade, type Problem, type QuizItem } from './socket'
 import { friendly } from '../ui/ErrorNote'
@@ -164,13 +165,17 @@ function QuizSetCard({ card, onChange, onAsk, conversationId, busy }: { card: Qu
       )}
       {done && (
         <div className="card-actions quiz-end">
-          <p className="quiz-score"><strong>{right} of {qs.length}</strong> right</p>
+          <p className="quiz-score"><strong><Count to={right} /> of {qs.length}</strong> right</p>
           {missed.length > 0 && <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Explain the quiz questions I missed:\n${missed.map((m) => `- ${m}`).join('\n')}`)}>Explain what I missed</button>}
           <button type="button" className="chip-btn" disabled={busy} onClick={() => onAsk(`Quiz me on ${card.topic} again, a little harder.`)}>Another quiz</button>
         </div>
       )}
     </section>
   )
+}
+
+function Count({ to }: { to: number }) {
+  return <>{useCountUp(to)}</>
 }
 
 function QuizCard({ card, onChange, onAsk, conversationId, busy }: Omit<Props<'quiz'>, 'card'> & { card: Single }) {

@@ -206,8 +206,8 @@ function FrameView({ block, selected }: { block: Block; selected: boolean }) {
       <NodeResizer isVisible={selected} minWidth={200} minHeight={120} lineClassName="board-resize-line" handleClassName="board-resize-handle" />
       <Ends />
       <header className="block-drag frame-title">
-        <input className="frame-title-input nodrag" aria-label="Frame name" defaultValue={String(block.data.title ?? 'Frame')}
-          onBlur={(e) => { if (e.target.value !== block.data.title) edit(block.id, { title: e.target.value || 'Frame' }) }}
+        <input className="frame-title-input nodrag" aria-label="Frame name" placeholder="Name this frame" defaultValue={block.data.title === 'Frame' ? '' : String(block.data.title ?? '')}
+          onBlur={(e) => { if ((e.target.value.trim() || 'Frame') !== block.data.title) edit(block.id, { title: e.target.value.trim() || 'Frame' }) }}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
       </header>
     </div>
