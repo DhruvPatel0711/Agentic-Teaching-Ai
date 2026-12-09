@@ -1,5 +1,5 @@
 import { Segmented } from './ui/Segmented'
-import { LayoutGrid, Library, MessageSquare } from 'lucide-react'
+import { LayoutGrid, Library, MessageSquare, PanelLeft, PanelRight, Rows3 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity } from './chat/Activity'
 import { Cards } from './chat/Cards'
@@ -10,6 +10,8 @@ import { Markdown } from './chat/Markdown'
 import { MessageActions } from './chat/MessageActions'
 import { saveLesson, type ChatMessage, type Source } from './chat/socket'
 import { Starters } from './chat/Starters'
+import { VisualFrame } from './chat/VisualFrame'
+import { useWide } from './ui/useWide'
 import { ReviewOffer } from './review/Review'
 import { useChat } from './chat/useChat'
 import { SceneBody } from './lab/SceneBody'
@@ -55,6 +57,10 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted])
   const [boardError, setBoardError] = useState<string | null>(null)
+  const [layout, setLayoutState] = useState<'left' | 'right' | 'chat'>(() => (localStorage.getItem('tutor-visual-layout') as 'left' | 'right' | 'chat') || 'right')
+  const setLayout = (l: 'left' | 'right' | 'chat') => { localStorage.setItem('tutor-visual-layout', l); setLayoutState(l) }
+  const [picked, setPicked] = useState<string | null>(null)
+  const wide = useWide()
   const toBoard = async () => {
     setBoardError(null)
     const id = chat.activeId ?? (await chat.ensureConversation())
@@ -64,6 +70,22 @@ export default function App() {
   }
 
   const lastLesson = chat.messages.findLast((m) => m.lesson)
+  // a chat with a visual splits 2:3, the visual on the larger side; the picker moves it or turns the split off
+  const shown = (picked && chat.messages.find((m) => m.id === picked && m.lesson)) || lastLesson
+  const split = wide && !!shown && layout !== 'chat'
+  const visual = (m: (typeof chat.messages)[number]) => (
+    <ErrorBoundary what="This visual">
+      <VisualFrame className={split ? 'in-pane' : ''}>
+        <SceneBody
+          resumeKey={`lesson-step:${m.id}`}
+          scene={m.lesson!}
+          pointAt={m === lastLesson ? chat.pointer : null}
+          detour={m === lastLesson ? chat.detour : null}
+          onLessonChange={(s) => void saveLesson(m.id, s)}
+        />
+      </VisualFrame>
+    </ErrorBoundary>
+  )
   const lastAsked = chat.messages.findLast((m) => m.role === 'user')?.content
   const waiting = chat.streaming && chat.messages.at(-1)?.role !== 'assistant'
 
@@ -77,12 +99,16 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app${split ? ` split visual-${layout}` : ''}`}>
       <main className="chat">
         <div className="chat-bar">
           {chat.activeId && (
             <Segmented label="View" value="chat" onChange={() => void toBoard()}
               options={[{ id: 'chat', label: 'Chat', icon: MessageSquare }, { id: 'board', label: 'Board', icon: LayoutGrid, className: 'wide-only', disabled: chat.streaming }]} />
+          )}
+          {wide && shown && (
+            <Segmented label="Layout" value={layout} onChange={setLayout}
+              options={[{ id: 'left', label: 'Visual left', icon: PanelLeft }, { id: 'right', label: 'Visual right', icon: PanelRight }, { id: 'chat', label: 'Chat only', icon: Rows3 }]} />
           )}
           {!chat.connected && <span className="muted conn" role="status">Reconnecting…</span>}
           {boardError && <span className="error" role="alert">{boardError}</span>}
@@ -104,18 +130,12 @@ export default function App() {
                   <p>{m.content}</p>
                 </>
               )}
-              {m.lesson && m.id !== 'streaming' && <LessonShare scene={m.lesson} />}
-              {m.lesson && (
-                <ErrorBoundary what="This visual">
-                <SceneBody
-                  resumeKey={`lesson-step:${m.id}`}
-                  scene={m.lesson}
-                  pointAt={m === lastLesson ? chat.pointer : null}
-                  detour={m === lastLesson ? chat.detour : null}
-                  onLessonChange={(s) => void saveLesson(m.id, s)}
-                />
-                </ErrorBoundary>
-              )}
+              {m.lesson && m.id !== 'streaming' && !split && <LessonShare scene={m.lesson} />}
+              {m.lesson && (split && m === shown ? (
+                <p className="visual-elsewhere muted">This visual is open {layout === 'left' ? 'on the left' : 'on the right'}.</p>
+              ) : split ? (
+                <button type="button" className="chip-btn" onClick={() => setPicked(m.id)}>Open this visual {layout === 'left' ? 'on the left' : 'on the right'}</button>
+              ) : visual(m))}
               {m.cards && m.cards.length > 0 && (
                 <Cards cards={m.cards} conversationId={chat.activeId} busy={chat.streaming} onAsk={chat.send} onChange={(c) => chat.updateCard(m.id, c)} />
               )}
@@ -157,6 +177,7 @@ export default function App() {
             if (rest.length) void imports.add(rest).catch((e) => setPictureError(e instanceof Error ? e.message : String(e)))
           }} />
       </main>
+      {split && shown && <aside className="visual-pane" aria-label="Visual">{shown.lesson && <LessonShare scene={shown.lesson} />}{visual(shown)}</aside>}
       {showMaterials && <Materials conversationId={chat.activeId} ensure={chat.ensureConversation} onClose={() => setShowMaterials(false)} onCount={setMaterialCount} />}
       <SelectionAsk onAsk={(quote) => {
         setDraft((d) => withQuote(quote, d) + '\n\n')

@@ -1135,3 +1135,34 @@ button.cite:hover { background: var(--accent-2); color: var(--surface); }
 .review-offer { padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-left: 2px solid var(--accent-2); border-radius: var(--radius-lg); background: var(--surface); }
 .review-offer > p { margin-top: 0; }
 .review.in-chat { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* ---- visuals: as big as the room allows; centre on double-click; beside the chat at 2:3 ---- */
+.visual-frame { position: relative; }
+.visual-tools { display: flex; justify-content: flex-end; margin-bottom: var(--space-1); }
+.msg .visual-frame { margin-top: var(--space-3); }
+.visual-frame-placeholder { min-height: 240px; border: 1px dashed var(--line); border-radius: var(--radius-lg); margin-top: var(--space-3); }
+.visual-focus { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-6); background: var(--scrim); animation: visual-scrim 200ms var(--ease); }
+.visual-focus > .visual-frame { width: min(1400px, 100%); max-height: 100%; overflow: auto; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--bg); box-shadow: var(--shadow); animation: visual-grow 240ms var(--ease); }
+@keyframes visual-scrim { from { opacity: 0; } }
+@keyframes visual-grow { from { opacity: 0; transform: scale(0.94); } }
+.app.split { display: grid; grid-template-columns: minmax(360px, 2fr) 3fr; }
+.app.split.visual-left { grid-template-columns: 3fr minmax(360px, 2fr); }
+.app.split.visual-left .visual-pane { order: -1; border-left: 0; border-right: 1px solid var(--line); }
+.app.split .chat { min-width: 0; }
+.app.split .composer-wrap { width: calc(100% - 2 * var(--space-4)); }
+.visual-pane { height: 100dvh; overflow: auto; padding: var(--space-4); border-left: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; gap: var(--space-2); animation: visual-pane-in 240ms var(--ease); }
+.visual-pane .visual-frame { flex: 1; min-height: 0; }
+@keyframes visual-pane-in { from { opacity: 0; transform: translateX(var(--space-4)); } }
+.app.split.visual-left .visual-pane { animation-name: visual-pane-in-left; }
+@keyframes visual-pane-in-left { from { opacity: 0; transform: translateX(calc(-1 * var(--space-4))); } }
+.visual-elsewhere { margin: var(--space-2) 0 0; font-size: 0.85rem; }
+@media (prefers-reduced-motion: reduce) { .visual-focus, .visual-focus > .visual-frame, .visual-pane { animation: none; } }
+
+.app.split .chat-bar .view-switch .seg-text { display: none; } /* icons only beside a visual; names stay as labels */
+:is(.visual-pane, .visual-focus, .msg) .visual-frame .plot svg { max-width: none; max-height: 72vh; } /* as big as the room allows */
+/* a visual sizes itself to its own box (pane, chat column or centre), not to the window */
+.visual-frame { container-type: inline-size; }
+@container (max-width: 960px) {
+  .visual-frame .lab-grid { grid-template-columns: 1fr; }
+  .visual-frame .lab-side { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}

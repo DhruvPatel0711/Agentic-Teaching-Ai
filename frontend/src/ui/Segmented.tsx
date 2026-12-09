@@ -23,8 +23,8 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
     <div className="view-switch" role="radiogroup" aria-label={label} onKeyDown={move} style={{ '--n': options.length, '--i': i } as CSSProperties}>
       <span className="view-switch-thumb" aria-hidden="true" />
       {options.map(({ id, label: text, icon: Icon, disabled, className }) => (
-        <button key={id} type="button" role="radio" data-id={id} className={className} aria-checked={id === value} tabIndex={id === value ? 0 : -1} disabled={disabled} onClick={() => id !== value && onChange(id)}>
-          {Icon && <Icon size={14} aria-hidden="true" />} {text}
+        <button key={id} type="button" role="radio" data-id={id} className={className} aria-checked={id === value} aria-label={text} title={text} tabIndex={id === value ? 0 : -1} disabled={disabled} onClick={() => id !== value && onChange(id)}>
+          {Icon && <Icon size={14} aria-hidden="true" />} <span className="seg-text">{text}</span>
         </button>
       ))}
     </div>
