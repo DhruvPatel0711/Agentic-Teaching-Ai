@@ -30,41 +30,52 @@ function mockApi() {
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('a form about you and notes on how you learn; topics are not listed here', async () => {
+const open = (tab: string) => fireEvent.click(screen.getByRole('tab', { name: tab }))
+
+test('tabs: about you, then how the tutor answers and what it noticed; topics are not listed', async () => {
   mockApi()
   render(<Profile />)
-  expect(await screen.findByText('asks for a worked example first')).toBeInTheDocument()
-  expect(screen.getByLabelText('What should the tutor call you?')).toHaveValue('Sam')
+  expect(await screen.findByLabelText('What should the tutor call you?')).toHaveValue('Sam')
+  expect(screen.getByRole('slider', { name: 'Your level' })).toHaveAttribute('aria-valuetext', 'Comfortable') // older free text becomes the note
+  expect(screen.getByLabelText('More about your level')).toHaveValue('new to programming')
+  open('Learning')
   expect(screen.getByRole('radio', { name: /Brief/ })).toBeChecked()
+  expect(screen.getByText('asks for a worked example first')).toBeInTheDocument()
   expect(screen.queryByText('binary search')).toBeNull()
 })
 
-test('saving sends the form and confirms that the next message will use it', async () => {
+test('saving sends the form, level and interests included, and says the next message uses it', async () => {
   const calls = mockApi()
   render(<Profile />)
-  await screen.findByText('asks for a worked example first')
-  fireEvent.change(screen.getByLabelText('What I want to learn'), { target: { value: 'learn graphs' } })
-  fireEvent.change(screen.getByLabelText(/Things I like/), { target: { value: 'chess, music' } })
+  fireEvent.change(await screen.findByLabelText('What I want to learn'), { target: { value: 'learn graphs' } })
+  fireEvent.change(screen.getByRole('slider', { name: 'Your level' }), { target: { value: '3' } })
+  fireEvent.change(screen.getByLabelText(/Things I like/), { target: { value: 'music' } })
+  open('Learning')
   fireEvent.click(screen.getByRole('radio', { name: /Thorough/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('status')).toHaveTextContent(/from your next message/)
   const put = calls.find((c) => c.startsWith('PUT /api/profile '))!
-  expect(JSON.parse(put.slice(put.indexOf('{')))).toMatchObject({ goals: 'learn graphs', interests: ['chess', 'music'], style: 'thorough', name: 'Sam' })
+  expect(JSON.parse(put.slice(put.indexOf('{')))).toMatchObject({ goals: 'learn graphs', interests: ['chess', 'music'], style: 'thorough', name: 'Sam', level_notes: 'Advanced: new to programming' })
 })
 
 test('a note can be forgotten', async () => {
   const calls = mockApi()
   render(<Profile />)
-  fireEvent.click(await screen.findByRole('button', { name: /Forget: asks for a worked/ }))
+  await screen.findByLabelText('What should the tutor call you?')
+  open('Learning')
+  fireEvent.click(screen.getByRole('button', { name: /Forget: asks for a worked/ }))
   await waitFor(() => expect(screen.getByText(/Nothing yet/)).toBeInTheDocument())
   expect(calls.some((c) => c.startsWith('PUT /api/profile ') && c.includes('"about":[]'))).toBe(true)
 })
 
-test('mastery bands use words, and the page has no automatic accessibility violations', async () => {
+test('mastery bands use words, and every tab has no automatic accessibility violations', async () => {
   expect([band(0.1), band(0.5), band(0.9)]).toEqual(['new or shaky', 'learning', 'confident'])
   mockApi()
   const { container } = render(<Profile />)
-  await screen.findByText('asks for a worked example first')
-  const r = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
-  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  await screen.findByLabelText('What should the tutor call you?')
+  for (const tab of ['Profile', 'Learning', 'Appearance', 'Voice']) {
+    open(tab)
+    const r = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
+    expect(r.violations.map((v) => `${tab} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  }
 })

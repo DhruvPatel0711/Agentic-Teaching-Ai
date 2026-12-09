@@ -13,7 +13,7 @@ from app import board_context
 from app.agent.runner import run_turn
 from app.board_doc import check
 from app.db import Session
-from app.guard import local_origin
+from app.guard import device_allowed, local_origin
 from app.models import Board, Conversation, ConversationDocument, Message
 from app.scenes import validate_scene
 
@@ -91,7 +91,7 @@ async def list_messages(conversation_id: uuid.UUID):
 
 @router.websocket("/ws")
 async def chat_socket(ws: WebSocket):
-    if not local_origin(ws.headers.get("origin")):
+    if not local_origin(ws.headers.get("origin")) or not device_allowed(ws):
         await ws.close(code=1008)  # a page on another website: refused before anything is read
         return
     await ws.accept()

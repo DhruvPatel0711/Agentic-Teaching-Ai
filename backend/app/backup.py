@@ -25,15 +25,15 @@ def _dumps():
     return sorted(DIR.glob("tutor-2*.dump"), key=lambda p: p.stat().st_mtime)  # daily ones only
 
 
-async def backup_once() -> str | None:
-    """Take a dump if the newest is older than a day. Returns the new file's name, or None."""
+async def backup_once(force: bool = False) -> str | None:
+    """A dump when the newest is over a day old (or now, with `force`); returns its name or None."""
     pg_dump = shutil.which("pg_dump")
     if pg_dump is None:
         log.warning("pg_dump is not on PATH; no daily backup")
         return None
     DIR.mkdir(exist_ok=True)
     existing = _dumps()
-    if existing and time.time() - existing[-1].stat().st_mtime < DAY:
+    if not force and existing and time.time() - existing[-1].stat().st_mtime < DAY:
         return None
     url = urlparse(settings.database_url.replace("+asyncpg", ""))
     target = DIR / f"tutor-{datetime.now():%Y%m%d-%H%M}.dump"

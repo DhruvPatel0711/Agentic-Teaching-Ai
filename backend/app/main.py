@@ -13,6 +13,7 @@ from app.boards import router as boards_router
 from app.cards import router as cards_router
 from app.chat import router as chat_router
 from app.config import settings
+from app.devices import router as devices_router
 from app.documents import router as documents_router
 from app.guard import same_machine_only
 from app.profile import router as profile_router
@@ -61,6 +62,7 @@ app.include_router(documents_router)
 app.include_router(voice_router)
 app.include_router(tts_router)
 app.include_router(profile_router)
+app.include_router(devices_router)
 
 
 @app.get("/health")

@@ -103,3 +103,8 @@
   --machine-left: color-mix(in srgb, var(--accent) 30%, var(--block-left)); /* machines in visuals */
   --machine-right: color-mix(in srgb, var(--accent) 42%, var(--block-right));
 }
+/* the palette picker shows each palette's two colours whatever the current one is */
+[data-swatch='ember'] { --sw-1: #c2410c; --sw-2: #1d4ed8; }
+[data-swatch='meadow'] { --sw-1: #047857; --sw-2: #c0392b; }
+[data-swatch='dusk'] { --sw-1: #4338ca; --sw-2: #b45309; }
+[data-swatch='citrus'] { --sw-1: #4d7c0f; --sw-2: #6d28d9; }

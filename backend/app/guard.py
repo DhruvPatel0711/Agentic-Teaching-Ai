@@ -17,16 +17,54 @@ LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
 
+PHONE_OFF = "Phone access is off. Turn it on in Personalization, on the computer running the tutor."
+
+
+def _private_ip(host: str | None) -> bool:
+    try:
+        return host is not None and ipaddress.ip_address(host.strip("[]")).is_private
+    except ValueError:
+        return False
+
+
 def local_origin(origin: str | None) -> bool:
-    """True for no Origin (not a web page) or a page served from this machine."""
+    """True for no Origin (not a web page), a page served from this machine, or, while phones are
+    allowed, a page served from this machine's address on the Wi-Fi (a private IP)."""
     if origin is None:
         return True
     host = urlparse(origin).hostname  # "null" (a file or sandboxed page) has none
-    return host is not None and (host in LOCAL_NAMES or host.endswith(".localhost"))
+    if host is None:
+        return False
+    if host in LOCAL_NAMES or host.endswith(".localhost"):
+        return True
+    from app.devices import lan_allowed
+
+    return lan_allowed() and _private_ip(host)
+
+
+def client_address(conn) -> str:
+    """Who is asking: the device Vite forwarded for (only trusted from Vite on this machine)."""
+    direct = conn.client.host if conn.client else "127.0.0.1"
+    forwarded = conn.headers.get("x-forwarded-for")
+    if forwarded and direct in LOCAL_NAMES:
+        return forwarded.split(",")[0].strip()
+    return direct
+
+
+def device_allowed(conn) -> bool:
+    """This computer always; another device only on a private network and while phones are on."""
+    from app.devices import lan_allowed
+
+    host = client_address(conn)
+    if host in LOCAL_NAMES or host == "testclient":
+        return True
+    return lan_allowed() and _private_ip(host)
 
 
 async def same_machine_only(request: Request, call_next):
-    """HTTP middleware: a changing request from a page on another site is refused."""
+    """HTTP middleware: other devices only while allowed; changes never from another website."""
+    if not device_allowed(request):
+        return JSONResponse({"detail": PHONE_OFF}, 403)
     if request.method in UNSAFE and (
         not local_origin(request.headers.get("origin"))
         or request.headers.get("sec-fetch-site") == "cross-site"

@@ -49,3 +49,27 @@ def test_the_tutor_cannot_fetch_this_machine_even_through_a_redirect(monkeypatch
     monkeypatch.setattr(guard, "public_host", lambda h: seen.append(h) or h == "public.example")
     hooks_ok = guard.check_public_url("https://public.example/page") is None
     assert hooks_ok and seen == ["public.example"]
+
+
+def test_phones_on_the_wifi_get_in_only_while_the_switch_is_on(monkeypatch):
+    import types
+
+    import app.devices as devices
+
+    def conn(ip, forwarded=None):
+        headers = {"x-forwarded-for": forwarded} if forwarded else {}
+        return types.SimpleNamespace(client=types.SimpleNamespace(host=ip), headers=headers)
+
+    monkeypatch.setattr(devices, "lan_allowed", lambda: True)
+    assert guard.device_allowed(conn("127.0.0.1"))  # this computer
+    assert guard.device_allowed(conn("127.0.0.1", "192.168.1.40"))  # a phone, through Vite
+    assert not guard.device_allowed(conn("127.0.0.1", "8.8.8.8"))  # never the internet
+    assert guard.client_address(conn("192.168.1.9", "127.0.0.1")) == "192.168.1.9"  # forged header
+    assert guard.local_origin("http://192.168.1.20:5173") and not guard.local_origin(
+        "https://evil.example"
+    )
+    monkeypatch.setattr(devices, "lan_allowed", lambda: False)
+    assert not guard.device_allowed(conn("127.0.0.1", "192.168.1.40"))
+    assert guard.device_allowed(conn("127.0.0.1")) and not guard.local_origin(
+        "http://192.168.1.20:5173"
+    )
