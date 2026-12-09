@@ -77,6 +77,17 @@ def _speak(text: str, voice: str, speed: float) -> bytes:
     return buf.getvalue()
 
 
+async def warm() -> None:
+    """Load the model at startup (about 20 s the first time), so the first Play speaks at once."""
+    if not available():
+        return
+    try:
+        async with _lock:
+            await asyncio.to_thread(_speak, "Ready.", OFFERED[0][0], 1.0)
+    except Exception:  # noqa: BLE001 — a broken model only means the browser voice is used
+        return
+
+
 def clean(text: str) -> str:
     """Words only: no markdown marks or link addresses to be read out loud."""
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
@@ -110,7 +121,8 @@ async def speak(body: SpeakIn) -> Response:
         _cache.move_to_end(key)
         return Response(_cache[key], media_type="audio/wav")
     async with _lock:  # one at a time: it must not starve the language model
-        audio = await asyncio.to_thread(_speak, text, body.voice, speed)
+        # the page may have asked ahead for the same words: made while this call waited
+        audio = _cache.get(key) or await asyncio.to_thread(_speak, text, body.voice, speed)
     _cache[key] = audio
     while len(_cache) > CACHE_SIZE:
         _cache.popitem(last=False)

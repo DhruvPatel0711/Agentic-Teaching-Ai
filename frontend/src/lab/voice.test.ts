@@ -21,3 +21,9 @@ test('the spoken position moves through the letters, not the spaces', () => {
   expect(charAt(t, 0.5)).toBe(0) // two letters of four heard: still inside the first word, marked from its start
   expect(charAt(t, 1)).toBe(3) // the end falls in the second word, marked from its first letter
 })
+
+test('no words are lost when a sentence ends in a quote or a bracket', () => {
+  const text = 'Is it cached? "Yes," says the resolver. Done!) And the end'
+  const bare = (s: string) => s.replace(/\s/g, '')
+  expect(bare(chunks(text).map((c) => c.text).join(''))).toBe(bare(text))
+})

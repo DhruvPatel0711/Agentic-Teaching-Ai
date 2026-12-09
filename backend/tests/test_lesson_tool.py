@@ -122,6 +122,9 @@ def test_every_block_example_exists_and_is_json():
 
 def test_missing_parts_are_named_for_the_repair():
     assert "too few steps" in missing_for(["steps"], {"timeline": {"steps": [{}]}})
+    # a one-step timeline the plan never asked for would still show Play and stop at once
+    one_step = {"elements": [{}], "timeline": {"steps": [{}]}}
+    assert "too few steps" in missing_for(["stage"], one_step)
     assert "plot" in missing_for(["plot"], {"overlays": {}})
     assert "sort trace" in missing_for(["array"], {"overlays": {"arrays": [{}]}})
     assert "graph trace" in missing_for(["graph"], {"trace": {"kind": "sort"}})

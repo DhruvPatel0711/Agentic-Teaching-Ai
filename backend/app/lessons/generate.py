@@ -141,10 +141,15 @@ def tidy(scene: dict) -> dict:
     return scene
 
 
+def whole_lesson(scene: dict) -> bool:
+    return len((scene.get("timeline") or {}).get("steps", [])) >= MIN_STEPS
+
+
 def missing_for(blocks: list[str], scene: dict) -> str | None:
     """What a scene of these blocks must contain that the schema alone cannot demand."""
     o = scene.get("overlays") or {}
-    if "steps" in blocks and len((scene.get("timeline") or {}).get("steps", [])) < MIN_STEPS:
+    # a timeline the plan did not ask for still gets a Play button: it must be a whole lesson too
+    if ("steps" in blocks or scene.get("timeline")) and not whole_lesson(scene):
         return "The scene has too few steps. Write 4 to 7 steps."
     if "plot" in blocks and not (o.get("plots") and o.get("controls")):
         return "A plot block needs at least one plot and one slider in overlays."

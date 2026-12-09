@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.db import Session
+from app.lessons.generate import whole_lesson
 from app.models import SavedScene
 
 router = APIRouter()
@@ -54,7 +55,8 @@ async def find(topic: str) -> dict | None:
             .limit(300)
         )
     for title, scene in rows:
-        if wanted <= _words(title):
+        # a lesson cut short (made before every timeline had to be whole) is made again instead
+        if wanted <= _words(title) and (not scene.get("timeline") or whole_lesson(scene)):
             return scene
     return None
 

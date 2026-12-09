@@ -42,6 +42,9 @@ async def test_a_built_scene_is_kept_once_and_found_by_its_topic(clean):
         await scene_library.find("quantum router cache invalidation") is None
     )  # an extra idea: not the same scene
     assert await scene_library.find("how does it work") is None  # nothing specific to match
+    short = {"metadata": {"title": "ZZ test Quantum tunnel"}, "timeline": {"steps": [{}]}}
+    await scene_library.remember(short)
+    assert await scene_library.find("quantum tunnel") is None  # a lesson cut short is made again
 
 
 async def test_saved_scenes_can_be_listed_opened_and_deleted(clean):

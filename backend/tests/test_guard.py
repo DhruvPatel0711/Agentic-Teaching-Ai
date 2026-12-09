@@ -73,3 +73,6 @@ def test_phones_on_the_wifi_get_in_only_while_the_switch_is_on(monkeypatch):
     assert guard.device_allowed(conn("127.0.0.1")) and not guard.local_origin(
         "http://192.168.1.20:5173"
     )
+    # Vite reports this computer as IPv4 written as IPv6 when the page is opened on 127.0.0.1
+    assert guard.device_allowed(conn("127.0.0.1", "::ffff:127.0.0.1"))
+    assert not guard.device_allowed(conn("127.0.0.1", "::ffff:192.168.1.40"))

@@ -83,6 +83,15 @@ export function usePlayback(lesson: LessonPlayer, state: PlayerState) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, state.index, speaks, speed, guided])
 
+  // Have this step's first words (before Play) and the next step's made ahead, so nothing waits on the voice.
+  const { prepare } = voice
+  useEffect(() => {
+    if (muted) return
+    if (!playing) prepare(state.narration, speed)
+    const next = lesson.scene.timeline?.steps[state.index + 1]?.narration
+    if (next) prepare(next, speed)
+  }, [lesson, state.index, state.narration, speed, muted, playing, prepare])
+
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   const toggle = useCallback(() => {

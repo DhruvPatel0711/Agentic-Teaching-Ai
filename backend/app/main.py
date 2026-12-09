@@ -21,6 +21,7 @@ from app.review import router as review_router
 from app.scene_library import router as scene_library_router
 from app.share import router as share_router
 from app.tts import router as tts_router
+from app.tts import warm as warm_voice
 from app.voice import router as voice_router
 
 RUN_HINT = (
@@ -45,8 +46,10 @@ async def lifespan(app: FastAPI):
         await saver.setup()  # creates its own tables on first run
         app.state.graph = build_graph(saver)
         backups = asyncio.create_task(daily_backups())
+        voice = asyncio.create_task(warm_voice())
         yield
         backups.cancel()
+        voice.cancel()
 
 
 logs.setup()

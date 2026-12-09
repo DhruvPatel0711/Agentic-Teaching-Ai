@@ -20,11 +20,23 @@ UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 PHONE_OFF = "Phone access is off. Turn it on in Personalization, on the computer running the tutor."
 
 
-def _private_ip(host: str | None) -> bool:
+def _ip(host: str | None):
+    """The address, with IPv4 written as IPv6 (::ffff:127.0.0.1, as Vite forwards it) unwrapped."""
     try:
-        return host is not None and ipaddress.ip_address(host.strip("[]")).is_private
+        ip = ipaddress.ip_address((host or "").strip("[]"))
     except ValueError:
-        return False
+        return None
+    return getattr(ip, "ipv4_mapped", None) or ip
+
+
+def _private_ip(host: str | None) -> bool:
+    ip = _ip(host)
+    return ip is not None and ip.is_private
+
+
+def _this_machine(host: str | None) -> bool:
+    ip = _ip(host)
+    return host in LOCAL_NAMES or (ip is not None and ip.is_loopback)
 
 
 def local_origin(origin: str | None) -> bool:
@@ -46,7 +58,7 @@ def client_address(conn) -> str:
     """Who is asking: the device Vite forwarded for (only trusted from Vite on this machine)."""
     direct = conn.client.host if conn.client else "127.0.0.1"
     forwarded = conn.headers.get("x-forwarded-for")
-    if forwarded and direct in LOCAL_NAMES:
+    if forwarded and _this_machine(direct):
         return forwarded.split(",")[0].strip()
     return direct
 
@@ -56,7 +68,7 @@ def device_allowed(conn) -> bool:
     from app.devices import lan_allowed
 
     host = client_address(conn)
-    if host in LOCAL_NAMES or host == "testclient":
+    if _this_machine(host) or host == "testclient":
         return True
     return lan_allowed() and _private_ip(host)
 

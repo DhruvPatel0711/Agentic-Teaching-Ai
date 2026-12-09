@@ -23,7 +23,7 @@ interface Chunk { text: string; start: number; last: boolean; pitch: number; pau
 /** Cut text at sentence ends and long clauses; the ending punctuation decides pitch and the pause after. */
 export function chunks(text: string): Chunk[] {
   const out: Chunk[] = []
-  for (const m of text.matchAll(/(?:[^.!?;:\n]|[.](?=\S))+(?:[.!?]+(?=\s|$)|[;:]|\n|$)\s*/g)) {
+  for (const m of text.matchAll(/(?:[^.!?;:\n]|[.](?=\S))+(?:[.!?]+["'”’)\]]*(?=\s|$)|[;:]|\n|$)\s*/g)) {
     const sentence = m[0]
     const end = sentence.trim().slice(-1)
     const parts = sentence.length > 90 ? sentence.split(/(?<=,)\s+/) : [sentence]
@@ -232,5 +232,12 @@ export function useVoice() {
 
   useEffect(() => cancel, [cancel]) // never leave a voice talking on a closed page
 
-  return { supported, speaking, at, speak, cancel }
+  /** Ask the server to make the first words ahead of time (it keeps them), so playing them starts at once. */
+  const prepare = useCallback((text: string, rate: number) => {
+    const g = natural ? groups(text)[0] : undefined
+    if (!g) return
+    void fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.slice(g.start, g.end), voice: choice.voice, speed: Math.min(2, Math.max(0.6, rate)) }) }).catch(() => {})
+  }, [natural, choice.voice])
+
+  return { supported, speaking, at, speak, cancel, prepare }
 }
