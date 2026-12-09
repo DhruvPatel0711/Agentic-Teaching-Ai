@@ -1,4 +1,4 @@
-export type Attached = { mime: string; data: string; url: string }
+export type Attached = { mime: string; data: string; url: string; marks?: string } // marks: what was drawn on it
 export const MAX_PICTURES = 3
 
 /** A picture shrunk to at most 1280 px on its long side and re-saved as JPEG, so a phone photo stays well under the size limit. */

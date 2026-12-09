@@ -36,7 +36,7 @@ function inlineStyles(source: Element, copy: Element) {
 
 /** The stage as it looks now, as SVG text, for saving or for a still picture. */
 function stageSvg(root: ParentNode): { text: string; w: number; h: number } {
-  const svg = root.querySelector('svg.scene') as SVGSVGElement | null
+  const svg = (root.querySelector('svg.scene') ?? root.querySelector('.plot svg')) as SVGSVGElement | null // a scene, or a plot's drawing
   if (!svg) throw new Error('There is no drawing to save here.')
   const copy = svg.cloneNode(true) as SVGSVGElement
   inlineStyles(svg, copy)

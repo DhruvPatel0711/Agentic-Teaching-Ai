@@ -1,5 +1,5 @@
 import { Segmented } from './ui/Segmented'
-import { AtSign, LayoutGrid, Library, MessageSquare, PanelLeft, PanelRight, Rows3 } from 'lucide-react'
+import { AtSign, LayoutGrid, Library, PenLine, MessageSquare, PanelLeft, PanelRight, Rows3 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity } from './chat/Activity'
 import { Cards } from './chat/Cards'
@@ -12,6 +12,7 @@ import { MessageActions } from './chat/MessageActions'
 import { saveLesson, type ChatMessage, type Source } from './chat/socket'
 import { Starters } from './chat/Starters'
 import { VisualFrame } from './chat/VisualFrame'
+import { SketchPad } from './chat/SketchPad'
 import { useWide } from './ui/useWide'
 import { ReviewOffer } from './review/Review'
 import { useChat } from './chat/useChat'
@@ -62,6 +63,7 @@ export default function App() {
   const setLayout = (l: 'left' | 'right' | 'chat') => { localStorage.setItem('tutor-visual-layout', l); setLayoutState(l) }
   const [picked, setPicked] = useState<string | null>(null)
   const [focus, setFocus] = useState<DocumentInfo[]>([]) // files picked with @ for the next message
+  const [sketch, setSketch] = useState<{ background?: string; replace?: number } | null>(null)
   const wide = useWide()
   const toBoard = async () => {
     setBoardError(null)
@@ -77,7 +79,7 @@ export default function App() {
   const split = wide && !!shown && layout !== 'chat'
   const visual = (m: (typeof chat.messages)[number]) => (
     <ErrorBoundary what="This visual">
-      <VisualFrame className={split ? 'in-pane' : ''}>
+      <VisualFrame className={split ? 'in-pane' : ''} onDraw={(still) => setSketch({ background: still })}>
         <SceneBody
           resumeKey={`lesson-step:${m.id}`}
           scene={m.lesson!}
@@ -94,7 +96,10 @@ export default function App() {
   const submit = () => {
     const text = draft.trim() || (pictures.length ? 'Please look at this picture and help me with it.' : '')
     if (!text || chat.streaming) return
-    chat.send(text, pictures.map(({ mime, data }) => ({ mime, data })), focus.map((d) => d.id))
+    // say what was drawn, so a model that misses the marks still knows to look for them
+    const marks = pictures.map((p, i) => (p.marks ? `picture ${i + 1}: ${p.marks}` : '')).filter(Boolean)
+    const said = marks.length ? `${text}\n\n(I drew on the picture to show what I mean: ${marks.join('; ')}.)` : text
+    chat.send(said, pictures.map(({ mime, data }) => ({ mime, data })), focus.map((d) => d.id))
     setDraft('')
     setFocus([])
     setPictures([])
@@ -165,7 +170,9 @@ export default function App() {
           menu={[
             { id: 'ask-file', label: 'Ask about a file', hint: 'or type @ in the message', icon: AtSign, onSelect: () => setDraft((d) => `${d}${d && !d.endsWith(' ') ? ' ' : ''}@`) },
             { id: 'materials', label: 'Materials', hint: 'what the tutor can read', icon: Library, onSelect: () => setShowMaterials(true) },
+            { id: 'sketch', label: 'Sketch', hint: 'draw something and ask about it', icon: PenLine, onSelect: () => setSketch({}) },
           ]}
+          onDrawOn={(i) => setSketch({ background: pictures[i].url, replace: i })}
           tools={chat.activeId && materialCount > 0 ? (
             <button type="button" className="attach materials-btn" aria-label={`Materials, ${materialCount}`} aria-expanded={showMaterials} title="This chat's materials: what the tutor can read and cite" onClick={() => setShowMaterials((v) => !v)}>
               <Library size={16} aria-hidden="true" /><span>{materialCount}</span>
@@ -186,6 +193,14 @@ export default function App() {
           }} />
       </main>
       {split && shown && <aside className="visual-pane" aria-label="Visual">{shown.lesson && <LessonShare scene={shown.lesson} />}{visual(shown)}</aside>}
+      {sketch && (
+        <SketchPad background={sketch.background} onCancel={() => setSketch(null)}
+          onDone={(pic, marks) => {
+            const done = { ...pic, marks: marks || undefined }
+            setPictures((p) => (sketch.replace !== undefined ? p.map((x, i) => (i === sketch.replace ? done : x)) : [...p, done].slice(-MAX_PICTURES)))
+            setSketch(null)
+          }} />
+      )}
       {showMaterials && <Materials conversationId={chat.activeId} ensure={chat.ensureConversation} onClose={() => setShowMaterials(false)} onCount={setMaterialCount} />}
       <SelectionAsk onAsk={(quote) => {
         setDraft((d) => withQuote(quote, d) + '\n\n')

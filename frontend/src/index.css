@@ -1194,3 +1194,14 @@ button.cite:hover { background: var(--accent-2); color: var(--surface); }
 .plus-menu.mention > .hint { margin: 0; padding: var(--space-2); }
 .chip.material { border-color: color-mix(in srgb, var(--accent-2) 40%, transparent); background: var(--accent-2-soft); }
 .chip.material .chip-icon { color: var(--accent-2); }
+
+/* ---- sketch pad: a white page (or the picture) with a few tools above and Attach below ---- */
+.sketch-box { display: flex; flex-direction: column; gap: var(--space-3); width: min(1100px, 100%); max-height: 100%; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--bg); box-shadow: var(--shadow); animation: visual-grow 240ms var(--ease); }
+.sketch-tools, .sketch-foot { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.sketch-foot .hint { margin: 0 auto 0 0; }
+.sketch-colors { display: flex; gap: var(--space-2); padding: 0 var(--space-2); }
+.sketch-colors button { width: 24px; height: 24px; padding: 0; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.sketch-colors button[aria-checked='true'] { box-shadow: 0 0 0 2px var(--ink); }
+.sketch-canvas { width: 100%; min-height: 0; max-height: 70vh; object-fit: contain; border: 1px solid var(--line); border-radius: var(--radius-md); cursor: crosshair; touch-action: none; background: var(--surface); } /* the canvas paints its own white page */
+.chip-draw { display: contents; cursor: pointer; }
+.chip-draw:focus-visible img { outline: var(--focus-ring); outline-offset: 2px; }

@@ -44,6 +44,7 @@ export function Composer({
   menu = [],
   focus = [],
   onFocus,
+  onDrawOn,
 }: {
   value: string
   onChange: (v: string) => void
@@ -59,6 +60,7 @@ export function Composer({
   menu?: MenuItem[] // more entries in the + menu
   focus?: DocumentInfo[] // materials picked for this message with @
   onFocus?: (docs: DocumentInfo[]) => void
+  onDrawOn?: (index: number) => void // open a picture in the sketch pad
 }) {
   const picker = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
@@ -121,8 +123,10 @@ export function Composer({
           <ul className="tray" aria-label="Attached">
             {pictures.map((p, i) => (
               <li key={`p${i}`} className="chip picture">
-                <img src={p.url} alt={`Attached picture ${i + 1}`} />
-                <span className="chip-name">Picture {i + 1}</span>
+                {onDrawOn ? (
+                  <button type="button" className="chip-draw" aria-label={`Draw on picture ${i + 1}`} title="Draw on it" onClick={() => onDrawOn(i)}><img src={p.url} alt="" /></button>
+                ) : <img src={p.url} alt={`Attached picture ${i + 1}`} />}
+                <span className="chip-name">{p.marks ? `Marked: ${p.marks}` : `Picture ${i + 1}`}</span>
                 <button type="button" className="chip-x" aria-label={`Remove picture ${i + 1}`} onClick={() => onRemovePicture(i)}><X size={12} aria-hidden="true" /></button>
               </li>
             ))}

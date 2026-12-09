@@ -1,10 +1,14 @@
-import { Maximize2, Minimize2 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Maximize2, Minimize2, PenLine } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { stageStill } from '../lab/shareScene'
 import { createPortal } from 'react-dom'
 
 /** A visual that can come to the centre of the screen: double-click it, the expand button or F; Esc puts it back. */
-export function VisualFrame({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function VisualFrame({ children, className = '', onDraw }: { children: ReactNode; className?: string; onDraw?: (still: string) => void }) {
   const [focused, setFocused] = useState(false)
+  const frame = useRef<HTMLDivElement>(null)
+  const [drawError, setDrawError] = useState<string | null>(null)
+  const draw = () => { setDrawError(null); stageStill(frame.current!, 2).then((still) => { setFocused(false); onDraw?.(still) }).catch(() => setDrawError('This visual has no drawing to mark.')) }
   useEffect(() => {
     if (!focused) return
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setFocused(false) }
@@ -17,10 +21,14 @@ export function VisualFrame({ children, className = '' }: { children: ReactNode;
     </button>
   )
   const body = (
-    <div className={`visual-frame ${className}${focused ? ' focused' : ''}`}
+    <div ref={frame} className={`visual-frame ${className}${focused ? ' focused' : ''}`}
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, select, textarea, a')) setFocused((v) => !v) }}
       onKeyDown={(e) => { if (e.key === 'f' && !(e.target as HTMLElement).closest('input, textarea')) setFocused(true) }}>
-      <div className="visual-tools">{toggle}</div>
+      <div className="visual-tools">
+        {drawError && <span className="hint" role="alert">{drawError}</span>}
+        {onDraw && <button type="button" className="icon-btn" aria-label="Draw on it and ask" title="Draw on it, then ask about what you marked" onClick={draw}><PenLine size={16} aria-hidden="true" /></button>}
+        {toggle}
+      </div>
       {children}
     </div>
   )
