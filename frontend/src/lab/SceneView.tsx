@@ -57,6 +57,8 @@ interface Props {
   camera?: CameraPreset | null
   /** Small cards pinned to elements during this step. */
   notes?: readonly Note[]
+  /** Connectors whose tags show now; null shows every tag. */
+  tagged?: ReadonlySet<string> | null
   /** Drawn over the stage: numbers, legend and so on. */
   children?: ReactNode
 }
@@ -67,7 +69,7 @@ const heightOf = (e: El) => (e.type === 'entity' ? (HEIGHT[e.variant] ?? 0.8) : 
 const DEFAULT_TONE: Record<string, string> = { block: 'neutral', machine: 'green', cylinder: 'blue', monitor: 'neutral', person: 'orange', cloud: 'blue' }
 const toneOf = (e: El) => (e.type === 'entity' ? (e.tone ?? DEFAULT_TONE[e.variant] ?? 'neutral') : 'neutral')
 
-export function SceneView({ scene, store, packets: source, visible = null, highlight = null, selected = null, onSelect, camera: preset = null, notes = [], children }: Props) {
+export function SceneView({ scene, store, packets: source, visible = null, highlight = null, selected = null, onSelect, camera: preset = null, notes = [], tagged = null, children }: Props) {
   const shown = (id: string) => visible === null || visible.has(id)
   const projection = scene.stage?.projection ?? 'isometric'
   const reduced = usePrefersReducedMotion()
@@ -142,6 +144,17 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
         end = { ...goal, panX: -0.6 * goal.zoom * (fx - frame.cx), panY: -0.6 * goal.zoom * (fy - frame.cy) }
       }
     }
+    // a step's view never crops what is on screen: zoom out and slide until every shape and name fits
+    const ev = viewFor(end)
+    const boxes = scene.elements.filter((e) => shown(e.id) && positions.has(e.id)).map((e) => project(positions.get(e.id)!, ev))
+    if (boxes.length) {
+      const b = { x0: Math.min(...boxes.map((p) => p.x)) - 70, x1: Math.max(...boxes.map((p) => p.x)) + 70, y0: Math.min(...boxes.map((p) => p.y)) - 80, y1: Math.max(...boxes.map((p) => p.y)) + 60 }
+      const zoom = Math.min(end.zoom, frame.w / (b.x1 - b.x0), frame.h / (b.y1 - b.y0))
+      // screen = c + pan + zoom * (p - c); keep [b0, b1] inside [frame.min, frame.min + size]
+      const fit = (pan: number, c: number, b0: number, b1: number, min: number, size: number) =>
+        Math.min(Math.max(pan, min - c - zoom * (b0 - c)), min + size - c - zoom * (b1 - c))
+      end = { ...end, zoom, panX: fit(end.panX, frame.cx, b.x0, b.x1, frame.minX, frame.w), panY: fit(end.panY, frame.cy, b.y0, b.y1, frame.minY, frame.h) }
+    }
     if (reduced) {
       setCam(end)
       return
@@ -157,8 +170,8 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a step view is applied once per change of the step's view
-  }, [presetKey, scene, reduced])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a step view is applied once per change of the step's view or of what is on screen
+  }, [presetKey, scene, reduced, visible?.size])
 
   // ---- the learner moves the view -------------------------------------------------------------------
   const svg = useRef<SVGSVGElement>(null)
@@ -285,10 +298,10 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
   })
   const clash = (a: Box, b: Box) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h
   const tags = new Map<string, Point>()
-  const tagged = new Set<Box>()
+  const tagBoxes = new Set<Box>()
   for (const r of scene.relations ?? []) {
     const pts = paths.get(r.id)
-    if (!r.label || !pts || !shown(r.id)) continue
+    if (!r.label || !pts || !shown(r.id) || (tagged && !tagged.has(r.id))) continue
     const w = textWidth(r.label, 11) + 14
     const spots = [0, 20, -20, 40, -40, 60, -60].flatMap((dy) => [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9].map((t) => {
       const c = along(pts, t)
@@ -296,10 +309,10 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     }))
     // where no spot is free, at least keep clear of the other tags
     const free = (boxes: Box[]) => spots.find((c) => !boxes.some((b) => clash(b, { ...c, w, h: 18 })))
-    const spot = free(taken) ?? free([...tagged]) ?? spots[0]
+    const spot = free(taken) ?? free([...tagBoxes]) ?? spots[0]
     const box = { ...spot, w, h: 18 }
     taken.push(box)
-    tagged.add(box)
+    tagBoxes.add(box)
     tags.set(r.id, spot)
   }
   const toneOfRelation = (r: NonNullable<Scene['relations']>[number]) => r.tone ?? 'neutral'
@@ -335,7 +348,8 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
         <g transform={`translate(${frame.cx + cam.panX} ${frame.cy + cam.panY}) scale(${cam.zoom}) translate(${-frame.cx} ${-frame.cy})`}>
           {scene.stage?.grid !== false && <Grid at={at} view={view} />}
 
-          {(scene.zones ?? []).filter((z) => shown(z.id)).map((z) => {
+          {/* a zone around every element marks nothing apart, and would cover the whole floor */}
+          {(scene.zones ?? []).filter((z) => shown(z.id) && !scene.elements.every((e) => z.members.includes(e.id))).map((z) => {
             const pts = footprint(z.members.flatMap((m) => (positions.has(m) ? [[positions.get(m)!.x, positions.get(m)!.y] as const] : [])), 1.1)
             if (pts.length < 3) return null
             const screen = pts.map(([x, y]) => project({ x, y }, view))

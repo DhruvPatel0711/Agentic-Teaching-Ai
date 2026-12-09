@@ -60,13 +60,19 @@ export function LessonLayout({
     return () => removeEventListener('keydown', onKey)
   })
 
+  // connector tags: only those this step is about, and every one on the last step
+  const hl = state.highlight?.ids ?? new Set<string>()
+  const tagged = state.index >= state.total - 1
+    ? null
+    : new Set((scene.relations ?? []).filter((r) => hl.has(r.id) || state.flows.some((f) => f.connector === r.id) || (hl.has(r.source) && hl.has(r.target))).map((r) => r.id))
+
   return (
     <div className="player-host">
     <div className="player-layout">
       <div className="player-main">
         <div className={`player-stage${fullscreen.on ? ' is-full' : ''}`} ref={box}>
           {hasStage ? (
-            <SceneView scene={scene} store={store} packets={packets} visible={visible} highlight={state.highlight} selected={selected} onSelect={onSelect} camera={state.camera} notes={state.notes}>
+            <SceneView scene={scene} store={store} packets={packets} visible={visible} highlight={state.highlight} selected={selected} onSelect={onSelect} camera={state.camera} notes={state.notes} tagged={tagged}>
               <Hud scene={scene} store={store} on={on} />
               <Legend scene={scene} />
               {playback.captions && <CaptionBar text={state.narration} at={playback.voice.at} />}

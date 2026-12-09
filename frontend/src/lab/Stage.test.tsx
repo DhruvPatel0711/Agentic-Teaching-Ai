@@ -115,3 +115,14 @@ test('the richer DNS lesson is valid with no warnings', () => {
   expect(validateScene(dns).issues).toEqual([])
   act(() => {})
 })
+
+test('a connector tag shows on the steps about that connector, and every tag on the last step', () => {
+  const { container } = render(<Lab name="dns" />)
+  const tags = () => [...container.querySelectorAll('.connector-chip')].map((g) => g.textContent)
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 2' }))
+  expect(tags()).toEqual(['example.com?'])
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 3' }))
+  expect(tags()).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Go to step 6' }))
+  expect(tags()).toEqual(['example.com?'])
+})
