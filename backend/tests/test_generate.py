@@ -130,3 +130,40 @@ async def test_a_tidied_scene_passes_the_checker():
     scene["stage"]["elements"] = scene.pop("elements")
     report = await validate_scene(generate.tidy(scene))
     assert report.ok, report.errors
+
+
+def test_tidy_drops_camera_highlight_and_note_aimed_at_things_that_are_not_elements():
+    scene = _fixture("quadratic-explorer")  # a plot: no diagram elements
+    scene["timeline"] = {
+        "steps": [
+            {
+                "id": "s1",
+                "title": "t",
+                "narration": "n",
+                "camera": {"zoom": 1.1, "focus": ["quadPlot"]},
+                "actions": [
+                    {"type": "highlight", "targets": ["quadPlot"]},
+                    {"type": "note", "target": "quadPlot", "title": "x", "lines": []},
+                    {"type": "set", "variable": "a", "value": 2},
+                ],
+            }
+        ]
+    }
+    step = generate.tidy(scene)["timeline"]["steps"][0]
+    assert "focus" not in step["camera"] and step["camera"]["zoom"] == 1.1
+    assert [a["type"] for a in step["actions"]] == ["set"]
+
+
+def test_tidy_widens_a_range_to_keep_a_start_value_outside_it():
+    scene = _fixture("quadratic-explorer")
+    scene["variables"].append(
+        {
+            "id": "dist",
+            "type": "integer",
+            "initialValue": -1,
+            "role": "input",
+            "constraints": {"min": 0, "max": 10},
+        }
+    )  # noqa: E501
+    out = generate.tidy(scene)["variables"][-1]
+    assert out["constraints"] == {"min": -1, "max": 10} and out["initialValue"] == -1

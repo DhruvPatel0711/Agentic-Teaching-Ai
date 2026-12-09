@@ -100,18 +100,40 @@ def tidy(scene: dict) -> dict:
     for v in scene.get("variables", []):
         if isinstance(v, dict) and v.get("expression") == "":
             del v["expression"]
+        # a start outside its own range ("-1 = not reached" with min 0): widen the range to keep it
+        c, start = (
+            (v.get("constraints"), v.get("initialValue")) if isinstance(v, dict) else (None, None)
+        )
+        if isinstance(c, dict) and isinstance(start, (int, float)) and not isinstance(start, bool):
+            if isinstance(c.get("min"), (int, float)) and start < c["min"]:
+                c["min"] = start
+            if isinstance(c.get("max"), (int, float)) and start > c["max"]:
+                c["max"] = start
     for e in scene.get("elements", []):
         if isinstance(e, dict) and "stateRef" in e and e["stateRef"] not in known:
             del e["stateRef"]
     controls = {c.get("id") for c in (scene.get("overlays") or {}).get("controls", []) or []}
+    elements = {e.get("id") for e in scene.get("elements", []) if isinstance(e, dict)}
     for step in (scene.get("timeline") or {}).get("steps", []):
         narration = step.get("narration", "")
+        # camera moves, highlights and notes only touch diagram elements; a plot has none
+        cam = step.get("camera")
+        if isinstance(cam, dict) and isinstance(cam.get("focus"), list):
+            cam["focus"] = [t for t in cam["focus"] if t in elements]
+            if not cam["focus"]:
+                del cam["focus"]
         kept = []
         for a in step.get("actions", []):
             if a.get("type") in ("show", "hide") and isinstance(a.get("targets"), list):
                 a["targets"] = [t for t in a["targets"] if t not in controls]
                 if not a["targets"]:
                     continue
+            if a.get("type") == "highlight" and isinstance(a.get("targets"), list):
+                a["targets"] = [t for t in a["targets"] if t in elements]
+                if not a["targets"]:
+                    continue
+            if a.get("type") == "note" and a.get("target") not in elements:
+                continue
             if "cue" in a and a["cue"] not in narration:
                 del a["cue"]
             kept.append(a)

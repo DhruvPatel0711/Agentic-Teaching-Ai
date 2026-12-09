@@ -1,6 +1,7 @@
 Block steps (narrated, one idea revealed at a time)
 - `timeline.steps`: 4 to 7 steps. Each has `id` (s1, s2, ...), a short `title`, `narration` (2 to 3 plain sentences a beginner can follow; it is read aloud) and `actions`.
 - Everything starts hidden. A `show` action reveals elements and panels by id (cards, gauges, plots, equations, tables, arrays, graphs, lists, codes, charts). Things stay visible once shown. Show every element and panel in some step. Controls are always on screen: never put a control id in `show`.
+- `highlight`, `note` and `camera` work on diagram elements only. A scene without a stage block has no elements: use only `show` and `set` there.
 - `highlight` (element ids only; effect outline or spotlight) and `flow` (a relation id; count 1 to 5) last for one step only. Never put a relation id in `show` or `highlight`: connectors appear by themselves once both ends are shown.
 - `set` changes an input variable to a number inside its min and max. Use it to make cards and plots move as the story goes.
 - Optional `cue` on a `highlight` or `flow`: a few words copied exactly from that step's narration. When the narration is read aloud, the action happens as the voice reaches those words (for example the highlight on the root server appears as the voice says "a root server"); otherwise it happens as the step starts. Use it on at most two actions per step, and only where the timing helps.

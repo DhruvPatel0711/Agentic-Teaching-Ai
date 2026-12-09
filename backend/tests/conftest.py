@@ -34,3 +34,11 @@ def _tools_do_not_touch_the_real_scene_library(monkeypatch):
         return None
 
     monkeypatch.setattr(tools, "scene_library", types.SimpleNamespace(find=none, remember=none))
+
+
+@pytest.fixture(autouse=True)
+def _fake_calls_do_not_spend_the_real_minute_budget(monkeypatch):
+    """Tests fake hundreds of Groq calls; counting them would make later tests wait a minute."""
+    from app import llm
+
+    monkeypatch.setattr(llm, "budget_for", lambda route: None)

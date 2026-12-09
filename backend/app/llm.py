@@ -106,7 +106,66 @@ def build_model(route: Route) -> BaseChatModel:
     raise ValueError(f"unknown provider {route.provider}")
 
 
-MAX_RETRY_WAIT = 60.0  # a per-minute window always resets within a minute; seen: "try again in 20.3s"
+# a scene request is ~7,000 of Groq's 8,000 tokens a minute, so one wait is not always enough
+MAX_WAITS = 2
+MAX_RETRY_WAIT = (
+    60.0  # a per-minute window always resets within a minute; seen: "try again in 20.3s"
+)
+
+
+GROQ_TOKENS_PER_MINUTE = 8000  # free tier, per model; Groq counts the prompt and the reply
+# what a reply may cost, reserved before the call (measured: a scene reply is 650 to 2,400 tokens)
+REPLY_RESERVE = {"lesson_scene": 2500, "write": 3000, "tutor_agent": 1500, "tutor_chat": 1500}
+
+
+class MinuteBudget:
+    """Our own count of one model's tokens over the last minute. A call waits here until its
+    estimate fits, instead of being sent, refused with a 429 and retried: two big requests in
+    one minute (a scene and its repair) are more than Groq's free tier allows."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self.spent: list[list[float]] = []  # [time, tokens], oldest first
+        self.lock = asyncio.Lock()
+
+    def used(self, now: float) -> float:
+        self.spent = [e for e in self.spent if now - e[0] < 60]
+        return sum(e[1] for e in self.spent)
+
+    async def reserve(self, tokens: float) -> list[float]:
+        async with self.lock:  # callers queue in order
+            while True:
+                now = time.monotonic()
+                if self.used(now) + tokens <= self.limit or not self.spent:
+                    break  # a request bigger than the whole minute still goes, alone
+                await asyncio.sleep(max(self.spent[0][0] + 60 - now, 0.05))
+            entry = [now, tokens]
+            self.spent.append(entry)
+            return entry
+
+
+_budgets: dict[str, MinuteBudget] = {}
+
+
+def budget_for(route: Route) -> MinuteBudget | None:
+    if route.provider != "groq":
+        return None
+    return _budgets.setdefault(route.model, MinuteBudget(GROQ_TOKENS_PER_MINUTE))
+
+
+def estimate_tokens(task: str, messages: list[BaseMessage], extra: object = None) -> float:
+    """Prompt tokens at about 3.5 characters each (schemas and tool lists count), plus the reply."""
+    chars = sum(len(str(m.content)) for m in messages) + (
+        len(json.dumps(extra, default=str)) if extra else 0
+    )
+    return chars / 3.5 + REPLY_RESERVE.get(task, 1000)
+
+
+def settle(entry: list[float] | None, message) -> None:
+    """Replace the estimate with what the provider reports it used, when it reports it."""
+    usage = getattr(message, "usage_metadata", None) or {}
+    if entry is not None and usage.get("total_tokens"):
+        entry[1] = usage["total_tokens"]
 
 
 def short_wait(error: str | None) -> float | None:
@@ -170,13 +229,17 @@ async def stream_chat(
     """
     log_input = _describe(messages)
     attempts = [(i, r) for i, r in enumerate(ROUTES[task])]
-    retried: set[int] = set()
+    retried: list[int] = []  # routes waited for; each may wait MAX_WAITS times
     while attempts:
         i, route = attempts.pop(0)
         start = time.perf_counter()
         full: AIMessageChunk | None = None
         error: str | None = None
+        entry: list[float] | None = None
         try:
+            budget = budget_for(route)
+            if budget:
+                entry = await budget.reserve(estimate_tokens(task, messages, tools))
             model = (build or build_model)(route)
             if tools:
                 model = model.bind_tools(tools)
@@ -197,6 +260,7 @@ async def stream_chat(
                 if text:
                     result.text += text
                     yield text
+            settle(entry, full)
         except Exception as e:  # noqa: BLE001 - any provider failure triggers fallback
             error = f"{type(e).__name__}: {e}"[:2000]
             result.errors.append(f"{route.provider}/{route.model}: {error}")
@@ -232,9 +296,9 @@ async def stream_chat(
             result.message = full
             return
         wait = short_wait(error)
-        if wait is not None and i not in retried:
+        if wait is not None and retried.count(i) < MAX_WAITS:
             # a per-minute limit that frees up within seconds: waiting beats a slower, weaker model
-            retried.add(i)
+            retried.append(i)
             await asyncio.sleep(wait)
             attempts.insert(0, (i, route))
     raise RuntimeError("all models failed: " + " | ".join(result.errors))
@@ -259,15 +323,20 @@ async def complete_structured[T: BaseModel](
     log_input = [{"role": m.type, "content": m.content} for m in messages]
     errors: list[str] = []
     attempts = list(enumerate(ROUTES[task]))
-    retried: set[int] = set()
+    retried: list[int] = []  # routes waited for; each may wait MAX_WAITS times
     while attempts:
         i, route = attempts.pop(0)
         start = time.perf_counter()
         raw = None
         parsed: T | None = None
         error: str | None = None
+        entry: list[float] | None = None
         try:
             wanted = schema(route) if callable(schema) and not isinstance(schema, type) else schema
+            budget = budget_for(route)
+            if budget:
+                shape = wanted.model_json_schema() if isinstance(wanted, type) else wanted
+                entry = await budget.reserve(estimate_tokens(task, messages, shape))
             model = (build or build_model)(route).with_structured_output(
                 wanted,  # ty: ignore[invalid-argument-type]
                 method="json_schema",
@@ -277,6 +346,7 @@ async def complete_structured[T: BaseModel](
                 dict, await asyncio.wait_for(model.ainvoke(messages), CALL_TIMEOUT)
             )  # include_raw=True -> dict
             raw = out.get("raw")
+            settle(entry, raw)
             if out.get("parsing_error") or out.get("parsed") is None:
                 raise ValueError(f"unparseable output: {out.get('parsing_error')}")
             parsed = out["parsed"]
@@ -291,8 +361,8 @@ async def complete_structured[T: BaseModel](
         if parsed is not None:
             return parsed, route, i > 0
         wait = short_wait(error)
-        if wait is not None and i not in retried:
-            retried.add(i)
+        if wait is not None and retried.count(i) < MAX_WAITS:
+            retried.append(i)
             await asyncio.sleep(wait)
             attempts.insert(0, (i, route))
     raise RuntimeError("all models failed: " + " | ".join(errors))

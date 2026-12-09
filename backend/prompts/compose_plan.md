@@ -10,7 +10,7 @@ Blocks
 Choosing
 - A process or system with no numbers: stage + steps.
 - A function or formula to play with: plot (add steps only if the learner asked to be walked through).
-- One sorting algorithm (bubble, insertion, merge, quick, heap sort...): array, with steps if asked to be walked through. Never plot.
+- One sorting algorithm (bubble, insertion, merge, quick, heap sort...): array, with steps if asked to be walked through. Never plot. A question about why a sort is fast or slow on some input (nearly sorted, reversed, many repeats) is still array: run it on that input.
 - Only when the learner compares algorithms or asks how the cost grows: array + plot.
 - A graph or tree algorithm: graph. That includes every tree traversal (in-order, pre-order, post-order, level-order) and binary search tree insert, search and delete: graph, never stage.
 - If the learner asked to be "shown" or "explained" step by step, add steps.

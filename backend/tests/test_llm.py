@@ -74,6 +74,32 @@ def test_short_per_minute_limits_are_waited_for_and_daily_ones_are_not():
     tpm = "RateLimitError: Error code: 429 - tokens per minute (TPM): Limit 8000. Please try again in 12.6s."  # noqa: E501
     assert short_wait(tpm) == 13.1
     assert short_wait("429 tokens per day (TPD). Please try again in 3m12.5s.") is None
-    assert short_wait("429 per minute. Please try again in 20.3s.") == 20.8  # seen live: just over the old cap
+    assert short_wait("429 per minute. Please try again in 20.3s.") == 20.8  # seen live
     assert short_wait("429 per minute. Please try again in 1m5s.") is None  # too long to wait
     assert short_wait("TimeoutError: ") is None and short_wait(None) is None
+
+
+async def test_a_minute_budget_makes_the_second_big_request_wait_instead_of_hitting_a_429(
+    monkeypatch,
+):
+    import app.llm as llm
+
+    clock = {"now": 1000.0}
+    slept: list[float] = []
+
+    async def fake_sleep(s):
+        slept.append(s)
+        clock["now"] += s
+
+    monkeypatch.setattr(llm.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(llm.asyncio, "sleep", fake_sleep)
+    budget = llm.MinuteBudget(8000)
+    first = await budget.reserve(7000)  # a scene request
+    clock["now"] += 10
+    await budget.reserve(500)  # a small one fits beside it
+    assert slept == []
+    llm.settle(first, type("M", (), {"usage_metadata": {"total_tokens": 6000}})())
+    await budget.reserve(7000)  # its repair: must wait until the scene is a minute old
+    assert round(sum(slept)) == 50 and clock["now"] >= 1060
+    await budget.reserve(9000)  # bigger than a whole minute: waits for an empty window, then goes
+    assert budget.used(clock["now"]) == 9000
