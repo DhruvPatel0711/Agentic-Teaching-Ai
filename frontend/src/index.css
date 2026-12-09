@@ -1224,6 +1224,10 @@ button.cite:hover { background: var(--accent-2); color: var(--surface); }
 .scene .shape .side-left { fill: color-mix(in srgb, var(--t) var(--iso-left), var(--scene-bg)); stroke: var(--edge); stroke-width: 1; }
 .scene .shape .side-right { fill: color-mix(in srgb, var(--t) var(--iso-right), var(--scene-bg)); stroke: var(--edge); stroke-width: 1; }
 .scene .shape .band { stroke-width: 1; opacity: 0.5; }
+.scene .shape .detail { fill: none; stroke: var(--edge); stroke-width: 0.75; opacity: 0.55; }
+.scene .shape .led { fill: color-mix(in srgb, var(--tn, var(--tone-neutral)) 70%, var(--ink)); }
+.scene g.person:not(.shape) > * { fill: color-mix(in srgb, var(--tone-orange) 45%, var(--scene-bg)); stroke: color-mix(in srgb, var(--tone-orange) 55%, var(--ink)); stroke-width: 1; }
+.scene .shape .screen { fill: color-mix(in srgb, var(--t) 22%, var(--scene-bg)); stroke: var(--edge); stroke-width: 0.75; }
 .scene .shape .contact { fill: color-mix(in srgb, var(--ink) 10%, transparent); filter: blur(3px); }
 .scene .glyph { stroke: color-mix(in srgb, var(--ink) 80%, var(--t)); }
 .scene .grid { stroke: var(--line); stroke-width: 0.75; }

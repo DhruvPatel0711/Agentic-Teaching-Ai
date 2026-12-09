@@ -490,43 +490,109 @@ function Solid({ el, view, world }: { el: Entity; view: View; world: { x: number
     )
   }
 
+  const contact = (half: number) => (
+    <ellipse className="contact" cx={0} cy={view.scale * half * (view.tilt ?? 0.5) * 0.5} rx={view.scale * half * Math.SQRT2 * 1.12} ry={view.scale * half * Math.SQRT2 * (view.tilt ?? 0.5) * 1.12} />
+  )
+
+  // Figures are built like Isometric's (MIT, github.com/Abhishek-Mallick/Isometric): small parts stacked
+  // bottom to top, so the order stays right however the scene is turned, plus a few line details.
   if (el.variant === 'cylinder') {
+    // a database: three disks with a thin gap, each with a lamp on the side nearest the viewer
     const rx = 0.5 * view.scale * Math.SQRT2
     const ry = rx * (view.tilt ?? 0.5)
-    const top = topY(height)
+    const disk = (height - 0.08) / 3
     return (
       <g className={`shape cylinder ${tone}`}>
         <ellipse className="contact" cx={0} cy={ry * 0.35} rx={rx * 1.1} ry={ry * 1.1} />
-        <path className="side-left" d={`M${-rx},${top} L${-rx},0 A${rx},${ry} 0 0 0 ${rx},0 L${rx},${top} Z`} />
-        <path className="band" d={`M${-rx},${top * 0.62} A${rx},${ry} 0 0 0 ${rx},${top * 0.62}`} />
-        <path className="band" d={`M${-rx},${top * 0.3} A${rx},${ry} 0 0 0 ${rx},${top * 0.3}`} />
-        <ellipse className="top" cx={0} cy={top} rx={rx} ry={ry} />
-        <Glyph name={el.icon} y={top} size={16} />
+        {[0, 1, 2].map((k) => {
+          const t0 = topY(k * (disk + 0.04))
+          const t1 = topY(k * (disk + 0.04) + disk)
+          return (
+            <g key={k}>
+              <path className="side-left" d={`M${-rx},${t1} L${-rx},${t0} A${rx},${ry} 0 0 0 ${rx},${t0} L${rx},${t1} Z`} />
+              <ellipse className="top" cx={0} cy={t1} rx={rx} ry={ry} />
+              <circle className="led" cx={rx * 0.5} cy={(t0 + t1) / 2 + ry * 0.87} r={1.6} />
+            </g>
+          )
+        })}
+        <ellipse className="detail" cx={0} cy={topY(height - 0.04)} rx={rx * 0.78} ry={ry * 0.78} />
+        <Glyph name={el.icon} y={topY(height - 0.04)} size={16} />
       </g>
     )
   }
 
-  // block, machine and monitor are boxes; a monitor is thin and shows its symbol upright on the face
-  const monitor = el.variant === 'monitor'
-  const half = monitor ? 0.62 : 0.55
-  const halfDepth = monitor ? 0.14 : 0.55
-  const sides = visibleSides(view, half, halfDepth)
+  if (el.variant === 'machine') {
+    // a server: an open rack of four units on a base, each unit with two lights on its visible faces
+    const unit = 0.26
+    const units = [0, 1, 2, 3].map((k) => 0.07 + k * (unit + 0.03))
+    return (
+      <g className={`shape machine ${tone}`}>
+        {contact(0.56)}
+        <Box view={view} p={p} hx={0.56} hy={0.56} z0={0} z1={0.06} />
+        {units.map((z0) => (
+          <g key={z0}>
+            <Box view={view} p={p} hx={0.5} hy={0.5} z0={z0} z1={z0 + unit} />
+            {visibleSides(view, 0.5, 0.5).map((s, i) =>
+              [0.14, 0.24].map((t) => {
+                const q = project({ x: world.x + s.from[0] + (s.to[0] - s.from[0]) * t, y: world.y + s.from[1] + (s.to[1] - s.from[1]) * t, z: z0 + unit / 2 }, view)
+                return <circle key={`${i}${t}`} className="led" cx={q.x - origin.x} cy={q.y - origin.y} r={1.5} />
+              }),
+            )}
+          </g>
+        ))}
+        <Box view={view} p={p} hx={0.56} hy={0.56} z0={height - 0.07} z1={height} />
+        <Glyph name={el.icon} y={topY(height)} size={18} />
+      </g>
+    )
+  }
+
+  if (el.variant === 'monitor') {
+    // a screen on a stand: a foot, a neck and a thin panel whose visible broad face is lit
+    const panel = 0.62
+    const thin = 0.07
+    const z0 = 0.3
+    return (
+      <g className={`shape monitor ${tone}`}>
+        {contact(0.3)}
+        <Box view={view} p={p} hx={0.3} hy={0.22} z0={0} z1={0.06} />
+        <Box view={view} p={p} hx={0.05} hy={0.05} z0={0.06} z1={z0} />
+        <Box view={view} p={p} hx={panel} hy={thin} z0={z0} z1={height} />
+        {visibleSides(view, panel, thin)
+          .filter((s) => Math.abs(s.to[0] - s.from[0]) > Math.abs(s.to[1] - s.from[1]))
+          .map((s, i) => {
+            const a = (t: number, z: number) => p(s.from[0] + (s.to[0] - s.from[0]) * t, s.from[1], z)
+            return <polygon key={i} className="screen" points={[a(0.07, z0 + 0.06), a(0.93, z0 + 0.06), a(0.93, height - 0.06), a(0.07, height - 0.06)].join(' ')} />
+          })}
+        <Glyph name={el.icon} y={topY((z0 + height) / 2)} size={20} />
+      </g>
+    )
+  }
+
+  // a block: a body on a slightly wider plinth, its top inset with a bevel line
   return (
     <g className={`shape ${el.variant} ${tone}`}>
-      {!monitor && <ellipse className="contact" cx={0} cy={view.scale * half * (view.tilt ?? 0.5) * 0.5} rx={view.scale * half * Math.SQRT2 * 1.12} ry={view.scale * half * Math.SQRT2 * (view.tilt ?? 0.5) * 1.12} />}
-      {sides.map((s, i) => (
+      {contact(0.58)}
+      <Box view={view} p={p} hx={0.58} hy={0.58} z0={0} z1={0.07} />
+      <Box view={view} p={p} hx={0.52} hy={0.52} z0={0.07} z1={height} />
+      <polygon className="detail" points={[p(-0.42, -0.42, height), p(0.42, -0.42, height), p(0.42, 0.42, height), p(-0.42, 0.42, height)].join(' ')} />
+      <Glyph name={el.icon} y={topY(height)} size={18} />
+    </g>
+  )
+}
+
+/** An upright box centred on the element, from height z0 to z1: its two visible sides and its top. */
+function Box({ view, p, hx, hy, z0, z1 }: { view: View; p: (dx: number, dy: number, z?: number) => string; hx: number; hy: number; z0: number; z1: number }) {
+  return (
+    <>
+      {visibleSides(view, hx, hy).map((s, i) => (
         <polygon
           key={i}
           className={s.shade === 'left' ? 'side-left' : 'side-right'}
-          points={[p(s.from[0], s.from[1]), p(s.to[0], s.to[1]), p(s.to[0], s.to[1], height), p(s.from[0], s.from[1], height)].join(' ')}
+          points={[p(s.from[0], s.from[1], z0), p(s.to[0], s.to[1], z0), p(s.to[0], s.to[1], z1), p(s.from[0], s.from[1], z1)].join(' ')}
         />
       ))}
-      <polygon
-        className="top"
-        points={[p(-half, -halfDepth, height), p(half, -halfDepth, height), p(half, halfDepth, height), p(-half, halfDepth, height)].join(' ')}
-      />
-      <Glyph name={el.icon} y={monitor ? topY(height * 0.55) : topY(height)} size={monitor ? 20 : 18} />
-    </g>
+      <polygon className="top" points={[p(-hx, -hy, z1), p(hx, -hy, z1), p(hx, hy, z1), p(-hx, hy, z1)].join(' ')} />
+    </>
   )
 }
 
