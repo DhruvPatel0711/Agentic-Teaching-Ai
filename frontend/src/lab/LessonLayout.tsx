@@ -46,7 +46,8 @@ export function LessonLayout({
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       const tag = t?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return
+      // typing anywhere (a field, or a rich-text note on a board beside this lesson) is never a shortcut
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'ArrowRight') lesson.next()
       else if (e.key === 'ArrowLeft') lesson.back()
       else if (e.key === ' ' && tag !== 'BUTTON' && t?.getAttribute('role') !== 'button') {

@@ -222,3 +222,16 @@ test('what changed in a scene is listed in words', () => {
   expect(screen.getByText('Resolver (your internet provider) appears')).toBeInTheDocument()
   expect(screen.getByText(/Time waiting: 0 → 10/)).toBeInTheDocument()
 })
+
+test('keys typed into editable text are not lesson shortcuts', () => {
+  render(<Lab name="dns" />)
+  const note = document.createElement('div')
+  note.contentEditable = 'true'
+  Object.defineProperty(note, 'isContentEditable', { value: true }) // jsdom does not compute it
+  document.body.append(note)
+  const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+  note.dispatchEvent(space)
+  expect(space.defaultPrevented).toBe(false) // the space is typed
+  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument() // and nothing started
+  note.remove()
+})
