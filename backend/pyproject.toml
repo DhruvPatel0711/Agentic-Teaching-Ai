@@ -1,6 +1,6 @@
 [project]
 name = "tutor-backend"
-version = "0.1.0"
+version = "0.2.0"
 description = "Backend for the 1-to-1 AI tutor"
 authors = [
     { name = "Dhruv Patel", email = "192692761+DhruvPatel0711@users.noreply.github.com" }

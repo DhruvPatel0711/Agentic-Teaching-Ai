@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import re
 import time
 from collections.abc import AsyncIterator, Callable
@@ -15,6 +16,8 @@ from pydantic import BaseModel
 from app.config import settings
 from app.db import Session
 from app.models import LlmCall
+
+log = logging.getLogger(__name__)
 
 FIRST_TOKEN_TIMEOUT = 45  # seconds a streaming model may stay silent before the next is tried
 CALL_TIMEOUT = (
@@ -388,6 +391,16 @@ async def _log(
     error,
 ) -> None:
     usage = getattr(full, "usage_metadata", None) or {}
+    if error:  # also in llm_calls; the log line makes failures visible while the server runs
+        log.warning(
+            "model call failed",
+            extra={
+                "task": task,
+                "provider": route.provider,
+                "model": route.model,
+                "error": error[:300],
+            },
+        )
     async with Session() as db:
         db.add(
             LlmCall(

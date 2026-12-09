@@ -6,6 +6,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
+from app import logs
 from app.agent.graph import build_graph
 from app.backup import daily_backups
 from app.boards import router as boards_router
@@ -47,6 +48,7 @@ async def lifespan(app: FastAPI):
         backups.cancel()
 
 
+logs.setup()
 app = FastAPI(title="Tutor", lifespan=lifespan)
 app.middleware("http")(same_machine_only)
 app.include_router(chat_router)

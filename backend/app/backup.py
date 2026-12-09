@@ -50,6 +50,7 @@ async def backup_once() -> str | None:
         return None
     for old in _dumps()[:-KEEP]:
         old.unlink(missing_ok=True)
+    log.info("daily backup written", extra={"file": target.name})
     return target.name
 
 
