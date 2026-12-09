@@ -938,3 +938,19 @@ button[aria-busy='true']:disabled { color: var(--ink-2); }
 @media (max-width: 700px) { .composer-wrap { width: calc(100% - var(--space-4)); margin-bottom: var(--space-2); } .materials-btn span { display: none; } .chip { max-width: 100%; } }
 @media (pointer: coarse) { .composer :is(.attach, .send, .mic) { min-height: 44px; min-width: 44px; } .chip-x { width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .chip-progress { transition: none; } }
+
+/* ---- the tutor's steps: folded to one line, open as a small timeline (chat and board) ---- */
+.note-thinking summary { list-style: none; display: inline-flex; align-items: center; gap: var(--space-2); }
+.note-thinking summary::before { content: '›'; transition: transform 0.15s; }
+.note-thinking[open] summary::before { transform: rotate(90deg); }
+:is(.activity, .note-thinking) summary::-webkit-details-marker { display: none; }
+:is(.activity, .note-thinking) summary:hover { color: var(--ink); }
+:is(.activity, .note-thinking) ol { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+:is(.activity, .note-thinking) li { position: relative; margin: 0; padding: 0 0 var(--space-2) var(--space-5); line-height: 1.45; }
+:is(.activity, .note-thinking) li::before { content: ''; position: absolute; left: 6px; top: 0.45em; width: 7px; height: 7px; border-radius: 50%; background: var(--surface); border: 1px solid var(--muted); }
+:is(.activity, .note-thinking) li::after { content: ''; position: absolute; left: 9px; top: calc(0.45em + 9px); bottom: 0; width: 1px; background: var(--line); }
+:is(.activity, .note-thinking) li:last-child { padding-bottom: 0; }
+:is(.activity, .note-thinking) li:last-child::after { display: none; }
+:is(.activity, .note-thinking) li:last-child::before { background: var(--muted); }
+.activity .agent { font-weight: 500; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { :is(.activity, .note-thinking) summary::before { transition: none; } }
