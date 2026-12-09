@@ -1,3 +1,4 @@
+import { Segmented } from '../ui/Segmented'
 import '@xyflow/react/dist/style.css'
 import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, useReactFlow, ReactFlowProvider, type Connection, type EdgeChangeset, type Node, type NodeChangeset } from '@xyflow/react'
 import { Clapperboard, MessageSquare, Download, Frame, Upload, History, ListTree, Maximize, Sparkles, LayoutGrid, Redo2, StickyNote, Undo2, X } from 'lucide-react'
@@ -258,10 +259,8 @@ function Board({ id }: { id: string }) {
         <Panel position="top-left" className="board-bar">
           <input className="board-title" aria-label="Board title" value={info.title} maxLength={200}
             onChange={(e) => useBoard.setState((s) => ({ info: s.info && { ...s.info, title: e.target.value }, dirty: true }))} />
-          <div className="view-switch" role="group" aria-label="View">
-            <a href={`#/c/${info.conversation_id}`} aria-pressed="false" role="button"><MessageSquare size={14} aria-hidden="true" /> Chat</a>
-            <button type="button" aria-pressed="true"><LayoutGrid size={14} aria-hidden="true" /> Board</button>
-          </div>
+          <Segmented label="View" value="board" onChange={() => { location.hash = `#/c/${info.conversation_id}` }}
+            options={[{ id: 'chat', label: 'Chat', icon: MessageSquare }, { id: 'board', label: 'Board', icon: LayoutGrid }]} />
           <span className="board-status muted" role="status">{error ?? (useBoard.getState().dirty ? 'Saving…' : 'Saved')}</span>
           <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length || chat.busy} onClick={undo}><Undo2 size={16} aria-hidden="true" /></button>
           <button type="button" className="icon-btn" aria-label="History" aria-pressed={history} title="Restore points" onClick={() => setHistory((v) => !v)}><History size={16} aria-hidden="true" /></button>

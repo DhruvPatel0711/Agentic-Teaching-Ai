@@ -1,3 +1,4 @@
+import { Segmented, type SegmentOption } from '../ui/Segmented'
 import { Check, HardDriveDownload, Monitor, Moon, Play, Smartphone, Sun, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { setVoicePref, useVoicePref } from '../lab/voice'
@@ -15,7 +16,7 @@ const STYLES: { id: Data['style']; label: string; hint: string; sample: string }
   { id: 'balanced', label: 'Balanced', hint: 'An explanation and an example', sample: 'Binary search looks at the middle of a sorted list and throws away the half that cannot hold the target. For 1,000 items: 500, 250, 125… about 10 looks.' },
   { id: 'thorough', label: 'Thorough', hint: 'Step by step, nothing skipped', sample: 'Start with a sorted list. Step 1: look at the middle item. Step 2: if it is the target, stop; if the target is smaller, keep the left half… and here is why that is log n.' },
 ]
-const THEMES: { id: Theme; label: string; icon: typeof Sun }[] = [
+const THEMES: SegmentOption<Theme>[] = [
   { id: 'light', label: 'Light', icon: Sun },
   { id: 'dark', label: 'Dark', icon: Moon },
   { id: 'system', label: 'Match my computer', icon: Monitor },
@@ -174,11 +175,7 @@ function Appearance() {
         </div>
       </Row>
       <Row label="Light or dark">
-        <div className="view-switch" role="radiogroup" aria-label="Light or dark">
-          {THEMES.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" role="radio" aria-checked={theme === id} onClick={() => setTheme(id)}><Icon size={14} aria-hidden="true" /> {label}</button>
-          ))}
-        </div>
+        <Segmented label="Light or dark" options={THEMES} value={theme} onChange={setTheme} />
       </Row>
     </>
   )
@@ -205,10 +202,8 @@ function Voice() {
   return (
     <>
       <Row label="Voice" help={status?.available ? 'The natural voice runs on this computer; the browser voice is a quick fallback.' : 'The natural voice is not installed, so the browser voice reads aloud.'}>
-        <div className="view-switch" role="radiogroup" aria-label="Voice">
-          <button type="button" role="radio" aria-checked={pref.engine === 'natural'} disabled={!status?.available} onClick={() => setVoicePref({ engine: 'natural' })}>Natural</button>
-          <button type="button" role="radio" aria-checked={pref.engine === 'browser'} onClick={() => setVoicePref({ engine: 'browser' })}>Browser</button>
-        </div>
+        <Segmented label="Voice" value={pref.engine} onChange={(engine) => setVoicePref({ engine })}
+          options={[{ id: 'natural', label: 'Natural', disabled: !status?.available }, { id: 'browser', label: 'Browser' }]} />
       </Row>
       {status?.available && pref.engine === 'natural' && (
         <Row label="Which voice" htmlFor="p-voice">

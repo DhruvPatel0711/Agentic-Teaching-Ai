@@ -1,3 +1,4 @@
+import { Segmented } from './ui/Segmented'
 import { LayoutGrid, Library, MessageSquare } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity } from './chat/Activity'
@@ -79,10 +80,8 @@ export default function App() {
       <main className="chat">
         <div className="chat-bar">
           {chat.activeId && (
-            <div className="view-switch" role="group" aria-label="View">
-              <button type="button" aria-pressed="true"><MessageSquare size={14} aria-hidden="true" /> Chat</button>
-              <button type="button" className="wide-only" aria-pressed="false" disabled={chat.streaming} onClick={() => void toBoard()}><LayoutGrid size={14} aria-hidden="true" /> Board</button>
-            </div>
+            <Segmented label="View" value="chat" onChange={() => void toBoard()}
+              options={[{ id: 'chat', label: 'Chat', icon: MessageSquare }, { id: 'board', label: 'Board', icon: LayoutGrid, className: 'wide-only', disabled: chat.streaming }]} />
           )}
           {!chat.connected && <span className="muted conn" role="status">Reconnecting…</span>}
           {boardError && <span className="error" role="alert">{boardError}</span>}

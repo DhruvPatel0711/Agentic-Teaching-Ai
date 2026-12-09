@@ -14,7 +14,6 @@
 body { margin: 0; }
 .app { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
 button:disabled { color: var(--muted); background-color: var(--raised); border-color: var(--line); cursor: not-allowed; }
-button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .status { font-size: 0.8rem; margin: 0; color: var(--muted); }
 .chat { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 .messages { flex: 1; overflow-y: auto; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
@@ -750,8 +749,6 @@ kbd { font: 0.72rem var(--font-ui); padding: 1px 5px; border: 1px solid var(--li
 .nav-foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: var(--space-2); display: flex; justify-content: center; }
 .view-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .view-switch > * { display: inline-flex; align-items: center; gap: var(--space-2); height: 28px; padding: 0 var(--space-3); border: 0; border-radius: calc(var(--radius-md) - 2px); background: none; color: var(--ink-2); font: inherit; font-size: 0.85rem; cursor: pointer; text-decoration: none; }
-.view-switch > [aria-pressed='true'] { background: var(--raised); color: var(--ink); font-weight: 500; cursor: default; }
-.view-switch > :not([aria-pressed='true']):hover { color: var(--ink); background: var(--line-soft); }
 .chat-bar { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4) 0; min-height: 44px; }
 .chat-bar > :last-child { margin-left: auto; }
 .chat-bar .conn { font-size: 0.85rem; }
@@ -869,7 +866,7 @@ input.slider:focus-visible::-moz-range-thumb { outline: var(--focus-ring); outli
 .command-bar, .board-picker, .board-turn-status, .board-export-foot { left: calc(50% + var(--nav-space) / 2); }
 
 /* ---- control states: one place for focus, hover, pressed, busy and touch size ---- */
-:is(a, button, input, select, textarea, summary, [role='button'], [tabindex]:not([tabindex='-1'])):not(svg, svg *, input.slider):focus-visible { outline: var(--focus-ring); outline-offset: 2px; } /* scenes draw their own focus */
+:is(a, button, input, select, textarea, summary, [role='button'], [tabindex]:not([tabindex='-1'])):not(svg, svg *, input.slider, :is(.composer, .tags, .nav-search, .setting-control, .board-title-wrap) :is(input, textarea, select)):focus-visible { outline: var(--focus-ring); outline-offset: 2px; } /* scenes draw their own focus */
 .btn:hover:not(:disabled) { background-color: var(--raised); }
 .btn.primary:hover:not(:disabled), .composer .send:hover:not(:disabled), .command-bar .send:hover:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
 :is(.btn, .chip-btn, .icon-btn, .ctl, .option, .block-btn, .composer .send, .composer .mic, .composer .attach, .command-bar .send, .nav-new, .view-switch > *, .board-card, .style-pick label):active:not(:disabled) { transform: scale(0.97); }
@@ -901,7 +898,7 @@ button[aria-busy='true']:disabled { color: var(--ink-2); }
 /* ---- the message box: a tray of attachments, the text, then a row of actions ---- */
 .composer-wrap { width: calc(100% - 2 * var(--space-4)); max-width: 776px; margin: 0 auto var(--space-4); }
 .composer { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); }
-.composer:focus-within { border-color: var(--accent); }
+.composer:focus-within { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .composer.dragging { border-style: dashed; border-color: var(--accent); background: var(--accent-soft); }
 .composer textarea { width: 100%; resize: none; border: 0; background: transparent; color: var(--ink); font: inherit; padding: var(--space-2); max-height: 200px; outline: none; }
 .composer textarea:focus-visible { outline: none; } /* the box shows focus */
@@ -1041,11 +1038,11 @@ button[aria-busy='true']:disabled { color: var(--ink-2); }
 .setting-label .hint { margin: var(--space-1) 0 0; font-size: 0.85rem; }
 .setting-control { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .setting-control :is(input:not([type]), input[type='text'], input[list], select, textarea) { width: 100%; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; }
-.setting-control :is(input, select, textarea):focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+.setting-control :is(input, select, textarea):focus { outline: none; border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .level-marks { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-top: calc(-1 * var(--space-1)); }
 .level-marks .on { color: var(--ink); font-weight: 500; }
 .tags { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.tags:focus-within { border-color: var(--accent); }
+.tags:focus-within { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .tags input { flex: 1; min-width: 120px; border: 0 !important; padding: var(--space-1) var(--space-2) !important; box-shadow: none !important; }
 .tag { display: inline-flex; align-items: center; gap: var(--space-1); height: 28px; padding: 0 var(--space-1) 0 var(--space-2); border-radius: var(--radius-sm); background: var(--accent-2-soft); color: var(--ink); font-size: 0.85rem; }
 .tag button { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-2); cursor: pointer; }
@@ -1081,4 +1078,27 @@ button[aria-busy='true']:disabled { color: var(--ink-2); }
   .setting { grid-template-columns: 1fr; gap: var(--space-2); }
   .settings .style-pick { grid-template-columns: 1fr; }
 }
-.view-switch > [aria-checked='true'] { background: var(--raised); color: var(--ink); font-weight: 500; }
+
+/* ---- one switch: equal segments, a thumb that slides to the chosen one ---- */
+.view-switch { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; padding: 2px; isolation: isolate; }
+.view-switch > button { justify-content: center; background: none; }
+.view-switch > button:not([aria-checked='true']):hover:not(:disabled) { color: var(--ink); background: none; }
+.view-switch > [aria-checked='true'] { color: var(--ink); font-weight: 500; cursor: default; }
+.view-switch-thumb { position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n)); transform: translateX(calc(var(--i) * 100%)); border-radius: calc(var(--radius-md) - 2px); background: var(--raised); box-shadow: 0 1px 2px var(--shade-4); transition: transform 200ms var(--ease); }
+@media (max-width: 767px) and (pointer: coarse) { .view-switch:has(> .wide-only) .view-switch-thumb { width: calc(100% - 4px); } }
+@media (prefers-reduced-motion: reduce) { .view-switch-thumb { transition: none; } }
+
+/* ---- the second colour: "look here" (focus, links, citations) ---- */
+.msg a, .data-note a { color: var(--accent-2); text-underline-offset: 2px; }
+button.cite { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent-2) 35%, transparent); }
+button.cite:hover { background: var(--accent-2); color: var(--surface); }
+
+/* ---- scrollbars: thin, quiet, a little wider under the pointer ---- */
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+*:hover { scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 8px; background: var(--line) padding-box; }
+::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+::-webkit-scrollbar-corner { background: transparent; }
+.setting-control > .view-switch { align-self: flex-start; }

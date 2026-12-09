@@ -43,7 +43,7 @@
   --shade-1: rgba(0, 0, 0, 0.04); --shade-2: rgba(0, 0, 0, 0.06); --shade-3: rgba(0, 0, 0, 0.08); --shade-4: rgba(0, 0, 0, 0.12); --shade-5: rgba(0, 0, 0, 0.15);
   --scrim: rgba(0, 0, 0, 0.4);
   --skin: #d6ae86; /* a person figure in scenes */
-  --focus-ring: 2px solid var(--accent);
+  --focus-ring: 2px solid var(--accent-2);
   /* scene tones: a colour role per kind of thing; shapes derive their faces from these */
   --tone-neutral: #a8a8a8; --tone-green: #7fb36b; --tone-orange: #ea6a2a; --tone-purple: #9a86d8; --tone-blue: #5b95d6; --tone-red: #d96a5f;
   --tone-ink: #141414;
