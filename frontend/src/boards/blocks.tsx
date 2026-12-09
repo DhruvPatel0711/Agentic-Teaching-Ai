@@ -22,7 +22,7 @@ const stills = new Map<string, string>()
 
 const ICON: Partial<Record<BlockType, LucideIcon>> = { note: StickyNote, scene: Clapperboard, image: ImageIcon, material: FileText, quiz: HelpCircle }
 const LABEL: Record<BlockType, string> = {
-  note: 'Note', scene: 'Scene', quiz: 'Quiz', practice: 'Practice', choices: 'Choice', math: 'Maths', document: 'Document',
+  note: 'Note', scene: 'Visual', quiz: 'Quiz', practice: 'Practice', choices: 'Choice', math: 'Maths', document: 'Document',
   file: 'File', material: 'Material', image: 'Picture', frame: 'Frame',
 }
 

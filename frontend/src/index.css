@@ -717,7 +717,7 @@ kbd { font: 0.72rem var(--font-ui); padding: 1px 5px; border: 1px solid var(--li
 .home-actions { display: flex; gap: var(--space-2); align-items: center; }
 .home-actions a.btn { text-decoration: none; }
 .board-export-foot { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; padding: var(--space-1) var(--space-3); font-size: 0.8rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
-@media (max-width: 767px) { .wide-only { display: none !important; } }
+@media (max-width: 767px) and (pointer: coarse) { .wide-only { display: none !important; } } /* phones only, not narrow windows */
 .phone-notice .btn { text-decoration: none; display: inline-flex; margin-top: var(--space-3); }
 .block-menu { z-index: 70; min-width: 190px; padding: var(--space-1); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow); display: grid; }
 .block-menu button { text-align: left; font: inherit; font-size: 0.88rem; color: var(--ink); background: none; border: 0; padding: 7px var(--space-3); border-radius: var(--radius-sm); cursor: pointer; }
@@ -978,3 +978,38 @@ button[aria-busy='true']:disabled { color: var(--ink-2); }
 .review-grades :is(.grade-again, .grade-hard, .grade-easy):hover:not(:disabled) { filter: brightness(0.97); }
 .review-grades .btn .muted { color: inherit; opacity: 0.8; }
 @media (prefers-reduced-motion: reduce) { .review-progress span { transition: none; } }
+
+/* ---- the palette's second colour: highlights and what is happening now ---- */
+.quiz-progress li.answered { background: var(--accent-2); }
+:is(.activity, .note-thinking) li:last-child::before { background: var(--accent-2); border-color: var(--accent-2); }
+.nav-chats .spinner { border-top-color: var(--accent-2); }
+.chip.reading .chip-icon, .chip.uploading .chip-icon { color: var(--accent-2); background: var(--accent-2-soft); }
+.chip-progress { background: var(--accent-2); }
+
+/* ---- buttons: one system ----
+   primary (the accent, one per area) · secondary (surface and hairline) · ghost icon · link.
+   Two heights: 34 px, and 30 px for chips and inline actions; 44 px on touch (above). */
+:is(.btn, .chip-btn, .ctl) { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: 34px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.88rem; font-weight: 500; line-height: 1; cursor: pointer; white-space: nowrap; }
+:is(.btn, .chip-btn, .ctl):hover:not(:disabled) { background: var(--raised); border-color: color-mix(in srgb, var(--ink) 18%, transparent); }
+.chip-btn { height: 30px; color: var(--ink-2); }
+.chip-btn svg { color: var(--accent); }
+.chip-btn.on, .chip-btn[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+:is(.btn.primary, .ctl.primary, .ctl.round) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:is(.btn.primary, .ctl.primary, .ctl.round):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); border-color: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+:is(.icon-btn, .ctl.icon, .block-btn) { display: inline-grid; place-items: center; width: 32px; height: 32px; min-width: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink-2); cursor: pointer; }
+.block-btn { width: 24px; height: 24px; min-width: 24px; border-radius: var(--radius-sm); }
+:is(.icon-btn, .ctl.icon, .block-btn):hover:not(:disabled) { background: var(--raised); color: var(--ink); }
+:is(.icon-btn, .ctl.icon)[aria-pressed='true'] { background: var(--raised); color: var(--ink); border-color: var(--line); }
+:is(.icon-btn, .ctl.icon)[aria-pressed='true'] svg { color: var(--accent); }
+.ctl.round { width: 36px; padding: 0; border-radius: 50%; }
+.link-button { height: auto; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+:is(.btn, .chip-btn, .ctl, .icon-btn, .block-btn):disabled { color: var(--muted); background-color: var(--raised); border-color: var(--line); cursor: not-allowed; }
+:is(.icon-btn, .block-btn):disabled { background-color: transparent; border-color: transparent; }
+
+/* ---- icons: Lucide only, one stroke, two sizes (16 in controls, 18 in the navbar) ---- */
+:is(button, a, summary, label, .chip-icon) > svg.lucide, :is(button, a) > span > svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
+.nav :is(a, button) > svg.lucide { width: 18px; height: 18px; }
+@media (pointer: coarse) { :is(.btn, .chip-btn, .ctl) { height: auto; } }
+/* the menu's open and close buttons exist only for the phone drawer */
+.nav .nav-close, .nav-open.icon-btn { display: none; }
+@media (max-width: 767px) { .nav .nav-close, .nav-open.icon-btn { display: inline-grid; } }

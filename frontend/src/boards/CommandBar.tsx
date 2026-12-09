@@ -6,7 +6,7 @@ import { withQuote } from '../ui/SelectionAsk'
 export const COMMANDS = [
   { name: 'note', hint: 'add a note (text after it is the note)' },
   { name: 'frame', hint: 'frame around the selected blocks' },
-  { name: 'scene', hint: 'add a scene' },
+  { name: 'visual', hint: 'add a visual' },
   { name: 'picture', hint: 'add a picture' },
   { name: 'material', hint: 'add a file from the library' },
   { name: 'find', hint: 'find a block and jump to it' },
@@ -23,7 +23,7 @@ export function CommandBar({ onAsk, onClose, selected, busy, quote, onDropQuote,
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { box.current?.focus() }, [])
   const slash = !quote && text.startsWith('/') ? /^\/(\w*)\s?(.*)$/s.exec(text) : null
-  const command = slash ? COMMANDS.find((c) => c.name === slash[1]) : undefined
+  const command = slash ? COMMANDS.find((c) => c.name === (slash[1] === 'scene' ? 'visual' : slash[1])) : undefined // /scene still works
   const matches = command?.name === 'find' && findBlocks ? findBlocks(slash![2]) : []
   const send = async () => {
     if (slash) {

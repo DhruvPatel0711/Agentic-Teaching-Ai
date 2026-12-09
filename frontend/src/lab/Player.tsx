@@ -245,7 +245,7 @@ export function ExplainPanel({
     <section className="explain" aria-label="Lesson">
       <div className="tabs" role="tablist" aria-label="Lesson views">
         <button type="button" role="tab" aria-selected={tab === 'explain'} onClick={() => setTab('explain')}>Explain</button>
-        <button type="button" role="tab" aria-selected={tab === 'scenes'} onClick={() => setTab('scenes')}>Scenes · {state.total}</button>
+        <button type="button" role="tab" aria-selected={tab === 'scenes'} onClick={() => setTab('scenes')}>Steps · {state.total}</button>
       </div>
       {tab === 'explain' ? (
         <div className="explain-body">
@@ -265,7 +265,7 @@ export function ExplainPanel({
           )}
           {state.changes.length > 0 && (
             <div className="changes">
-              <h2>What changed in this scene</h2>
+              <h2>What changed in this step</h2>
               <ul>{state.changes.map((c) => <li key={c}>{c}</li>)}</ul>
             </div>
           )}

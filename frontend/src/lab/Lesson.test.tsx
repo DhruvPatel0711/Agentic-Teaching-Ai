@@ -208,7 +208,7 @@ test('captions can be shown over the stage, and the keys work: space plays, F to
 
 test('the scene list tab shows every step with its kind and jumps to it', () => {
   render(<Lab name="dns" />)
-  fireEvent.click(screen.getByRole('tab', { name: /Scenes/ }))
+  fireEvent.click(screen.getByRole('tab', { name: /Steps/ }))
   fireEvent.click(screen.getByRole('button', { name: /The server that knows/ }))
   expect(screen.getByText(stepText(5))).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Explain' })).toHaveAttribute('aria-selected', 'true')

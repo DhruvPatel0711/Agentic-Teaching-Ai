@@ -11,7 +11,7 @@ const THEMES: { id: Theme; label: string; icon: typeof Sun }[] = [
 
 const PLACES = [
   { href: '#/boards', label: 'Boards', icon: LayoutGrid, match: ['#/boards', '#/board/'], wide: true },
-  { href: '#/gallery', label: 'Scenes', icon: FlaskConical, match: ['#/gallery', '#/lab'] },
+  { href: '#/gallery', label: 'Visuals', icon: FlaskConical, match: ['#/gallery', '#/lab'] },
   { href: '#/library', label: 'Library', icon: Library, match: ['#/library'] },
   { href: '#/review', label: 'Review', icon: BookOpenCheck, match: ['#/review'] },
   { href: '#/profile', label: 'Personalization', icon: UserRound, match: ['#/profile'] },

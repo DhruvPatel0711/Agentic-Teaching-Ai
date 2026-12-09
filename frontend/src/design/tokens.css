@@ -1,5 +1,5 @@
 /* Design tokens: the only place raw colours, radii and spacing are chosen.
-   Documented in ../../DESIGN.md. Monochrome greys, one orange accent. */
+   Documented in ../../DESIGN.md. Black, white and greys, plus a palette of two colours (below). */
 :root {
   /* surfaces and text: true greys, no tint */
   --bg: #f5f5f4;
@@ -13,11 +13,6 @@
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
   --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
 
-  /* accent (one, orange) and its tints; #c2410c keeps 5:1 on white for text and white text on it */
-  --accent: #c2410c;
-  --accent-tint: #fde9dd;
-  --accent-soft: #fff3ec;
-  --accent-mid: #f3a37a;
   --user: var(--raised);
 
   /* status: a strong colour for text and borders, a pale one for backgrounds; always with a word or symbol */
@@ -26,13 +21,11 @@
   --warning: #a16207; --warning-bg: #fdf3de;
   --critical: #b42318; --critical-bg: #fde7e5;
   --neutral: #666666; --neutral-bg: #efefee;
-  --error-text: #b42318;
-  --mark-bg: #fff3ec; --mark-line: #f3a37a; /* the cited passage */
+  --error-text: #b42318; /* the cited passage */
 
   /* drawing (the scene): grey blocks, the accent for machines */
   --stroke: #8a8a8a;
   --block-top: #f3f3f2; --block-left: #e2e2e1; --block-right: #cfcfce;
-  --machine-left: #fbd9c5; --machine-right: #f3bf9f;
   --track: #e6e6e5;
   --axis: #b0b0b0;
 
@@ -54,8 +47,6 @@
   /* scene tones: a colour role per kind of thing; shapes derive their faces from these */
   --tone-neutral: #a8a8a8; --tone-green: #7fb36b; --tone-orange: #ea6a2a; --tone-purple: #9a86d8; --tone-blue: #5b95d6; --tone-red: #d96a5f;
   --tone-ink: #141414;
-
-  --on-accent: #ffffff;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.10);
   color-scheme: light;
 }
@@ -66,13 +57,10 @@
   --bg: #0f0f0f; --panel: #0b0b0b; --surface: #171717; --scene-bg: #171717; --raised: #232323;
   --ink: #ededed; --ink-2: #a8a8a8; --muted: #949494; --line: color-mix(in srgb, var(--ink) 12%, transparent); --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
   --user: var(--raised);
-  --accent: #fb8c4a; --accent-tint: #3a1f10; --accent-soft: #24160e; --accent-mid: #8a4520; --on-accent: #1a0c04;
   --success: #5fc489; --success-bg: #17291e; --information: #a8a8a8; --information-bg: #232323;
   --warning: #e8b04a; --warning-bg: #33280f; --critical: #f0857a; --critical-bg: #3a1c19;
   --neutral: #949494; --neutral-bg: #232323; --error-text: #f0857a;
-  --mark-bg: #2a1a10; --mark-line: #8a4520;
-  --stroke: #8f8f8f; --block-top: #343434; --block-left: #2a2a2a; --block-right: #222222;
-  --machine-left: #5a2e16; --machine-right: #4a2612; --track: #2e2e2e; --axis: #5e5e5e;
+  --stroke: #8f8f8f; --block-top: #343434; --block-left: #2a2a2a; --block-right: #222222; --track: #2e2e2e; --axis: #5e5e5e;
   --tone-neutral: #808080; --tone-green: #6aa85a; --tone-orange: #f07a3a; --tone-purple: #8c78cc; --tone-blue: #5088c8; --tone-red: #cf5f55; --tone-ink: #f0f0f0;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); --shade-1: rgba(0, 0, 0, 0.25); --shade-2: rgba(0, 0, 0, 0.3); --shade-3: rgba(0, 0, 0, 0.35); --shade-4: rgba(0, 0, 0, 0.45); --shade-5: rgba(0, 0, 0, 0.5); --scrim: rgba(0, 0, 0, 0.6); color-scheme: dark;
   }
@@ -81,13 +69,37 @@
   --bg: #0f0f0f; --panel: #0b0b0b; --surface: #171717; --scene-bg: #171717; --raised: #232323;
   --ink: #ededed; --ink-2: #a8a8a8; --muted: #949494; --line: color-mix(in srgb, var(--ink) 12%, transparent); --line-soft: color-mix(in srgb, var(--ink) 6%, transparent);
   --user: var(--raised);
-  --accent: #fb8c4a; --accent-tint: #3a1f10; --accent-soft: #24160e; --accent-mid: #8a4520; --on-accent: #1a0c04;
   --success: #5fc489; --success-bg: #17291e; --information: #a8a8a8; --information-bg: #232323;
   --warning: #e8b04a; --warning-bg: #33280f; --critical: #f0857a; --critical-bg: #3a1c19;
   --neutral: #949494; --neutral-bg: #232323; --error-text: #f0857a;
-  --mark-bg: #2a1a10; --mark-line: #8a4520;
-  --stroke: #8f8f8f; --block-top: #343434; --block-left: #2a2a2a; --block-right: #222222;
-  --machine-left: #5a2e16; --machine-right: #4a2612; --track: #2e2e2e; --axis: #5e5e5e;
+  --stroke: #8f8f8f; --block-top: #343434; --block-left: #2a2a2a; --block-right: #222222; --track: #2e2e2e; --axis: #5e5e5e;
   --tone-neutral: #808080; --tone-green: #6aa85a; --tone-orange: #f07a3a; --tone-purple: #8c78cc; --tone-blue: #5088c8; --tone-red: #cf5f55; --tone-ink: #f0f0f0;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); --shade-1: rgba(0, 0, 0, 0.25); --shade-2: rgba(0, 0, 0, 0.3); --shade-3: rgba(0, 0, 0, 0.35); --shade-4: rgba(0, 0, 0, 0.45); --shade-5: rgba(0, 0, 0, 0.5); --scrim: rgba(0, 0, 0, 0.6); color-scheme: dark;
+}
+
+/* ---- palettes: two colours on black and white ----
+   --accent: actions, selection, focus. --accent-2: highlights, the current step, charts, the second
+   tone in visuals. Each colour is 4.5:1 or more as text on white and on near-black (checked). */
+:root, :root[data-palette='ember'] { --pal-1: #c2410c; --pal-2: #1d4ed8; --pal-1-dark: #fb8c4a; --pal-2-dark: #7aa2ff; } /* orange + ink blue */
+:root[data-palette='meadow'] { --pal-1: #047857; --pal-2: #c0392b; --pal-1-dark: #34d399; --pal-2-dark: #ff8a7a; } /* emerald + coral */
+:root[data-palette='dusk'] { --pal-1: #4338ca; --pal-2: #b45309; --pal-1-dark: #a5b4fc; --pal-2-dark: #fbbf24; } /* indigo + amber */
+:root[data-palette='citrus'] { --pal-1: #4d7c0f; --pal-2: #6d28d9; --pal-1-dark: #a3e635; --pal-2-dark: #c4b5fd; } /* lime + violet */
+
+:root { --accent: var(--pal-1); --accent-2: var(--pal-2); --on-accent: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --accent: var(--pal-1-dark); --accent-2: var(--pal-2-dark); --on-accent: #111111; }
+}
+:root[data-theme='dark'] { --accent: var(--pal-1-dark); --accent-2: var(--pal-2-dark); --on-accent: #111111; }
+
+/* everything else is mixed from the two colours and the surface, so it follows palette and mode */
+:root, :root:not([data-theme='light']), :root[data-theme='dark'] {
+  --accent-tint: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  --accent-mid: color-mix(in srgb, var(--accent) 55%, var(--surface));
+  --accent-2-tint: color-mix(in srgb, var(--accent-2) 16%, var(--surface));
+  --accent-2-soft: color-mix(in srgb, var(--accent-2) 8%, var(--surface));
+  --mark-bg: var(--accent-2-soft); /* the cited passage */
+  --mark-line: color-mix(in srgb, var(--accent-2) 55%, var(--surface));
+  --machine-left: color-mix(in srgb, var(--accent) 30%, var(--block-left)); /* machines in visuals */
+  --machine-right: color-mix(in srgb, var(--accent) 42%, var(--block-right));
 }

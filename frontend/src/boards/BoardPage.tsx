@@ -305,7 +305,7 @@ function Board({ id }: { id: string }) {
           onCommand={(cmd, arg) => {
             if (cmd === 'note') place('note', { text: arg })
             else if (cmd === 'frame') addFrame()
-            else if (cmd === 'scene') setPicker('scene')
+            else if (cmd === 'visual' || cmd === 'scene') setPicker('scene')
             else if (cmd === 'material') setPicker('material')
             else if (cmd === 'picture') fileInput.current?.click()
             setAsking(false)
@@ -433,12 +433,12 @@ function ScenePicker({ onPick, onClose }: { onPick: (s: Scene) => void; onClose:
   useEffect(() => { listSavedScenes().then(setSaved).catch(() => {}) }, [])
   const lab = useMemo(() => Object.values(LAB_SCENES), [])
   return (
-    <Picker title="Add a scene" onClose={onClose}>
-      {saved.length > 0 && <h3>Your scenes</h3>}
+    <Picker title="Add a visual" onClose={onClose}>
+      {saved.length > 0 && <h3>Your visuals</h3>}
       <ul>
         {saved.map((s) => <li key={s.id}><button type="button" onClick={() => void fetch(`/api/scenes/${s.id}`).then((r) => r.json()).then((d) => onPick(d.scene))}>{s.title}</button></li>)}
       </ul>
-      <h3>Lab scenes</h3>
+      <h3>Built-in visuals</h3>
       <ul>{lab.map((s) => <li key={s.href}><button type="button" onClick={() => onPick(s.scene as unknown as Scene)}>{s.label}</button></li>)}</ul>
     </Picker>
   )

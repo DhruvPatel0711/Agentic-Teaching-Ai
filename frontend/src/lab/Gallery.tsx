@@ -15,8 +15,8 @@ function YourScenes() {
   useEffect(load, [])
   if (!items?.length) return null
   return (
-    <section aria-label="Your scenes">
-      <h2>Your scenes</h2>
+    <section aria-label="Your visuals">
+      <h2>Your visuals</h2>
       <ul>
         {items.map((s) => (
           <li key={s.id} className="saved-scene">
@@ -39,7 +39,7 @@ export function Gallery() {
   return (
     <main className="gallery">
       
-      <h1>Scenes</h1>
+      <h1>Visuals</h1>
       <p className="hint">Hand-made examples of what the tutor can draw for you. In chat it builds new ones from the same parts, for whatever you ask.</p>
       <YourScenes />
       {kits.map((kit) => (

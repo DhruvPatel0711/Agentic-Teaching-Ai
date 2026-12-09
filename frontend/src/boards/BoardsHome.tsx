@@ -55,7 +55,7 @@ export function BoardsHome() {
           <button type="button" className="btn primary" disabled={moving} aria-busy={moving} onClick={bringIn}>{moving ? 'Bringing them in…' : 'Bring them in'}</button>
         </div>
       )}
-      {boards?.length === 0 && <EmptyState figure="boards" title="No boards yet">A board is a canvas for one topic: notes, scenes, quizzes and your files, laid out the way you think. Start one with New board, or open any chat as a board.</EmptyState>}
+      {boards?.length === 0 && <EmptyState figure="boards" title="No boards yet">A board is a canvas for one topic: notes, visuals, quizzes and your files, laid out the way you think. Start one with New board, or open any chat as a board.</EmptyState>}
       <ul className="boards-grid">
         {boards?.map((b) => (
           <li key={b.id}>

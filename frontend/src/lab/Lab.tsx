@@ -58,7 +58,7 @@ export function Lab({ name = 'queueing' }: { name?: LabSceneName }) {
       <SceneBody scene={scene} />
 
       <details className="editor">
-        <summary>Scene file: edit it and apply</summary>
+        <summary>Visual file: edit it and apply</summary>
         <p className="hint">
           Everything above is drawn from this JSON. Break something and the checker will say where.
           A rejected scene never replaces the one on screen.
