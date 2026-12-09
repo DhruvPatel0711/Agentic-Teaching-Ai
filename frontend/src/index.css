@@ -1059,18 +1059,18 @@ button[aria-busy='true']:disabled { color: var(--ink-2); }
 .swatch-dots i + i { margin-left: calc(-1 * var(--space-2)); background: var(--sw-2); }
 .palette-option:hover { border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
 .palette-option[aria-checked='true'] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-.switch { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; width: fit-content; }
-.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.switch span { width: 40px; height: 24px; border-radius: 12px; background: var(--line); position: relative; transition: background-color 150ms var(--ease); }
-.switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px var(--shade-4); transition: transform 150ms var(--ease); }
-.switch input:checked + span { background: var(--accent); }
-.switch input:checked + span::after { transform: translateX(16px); }
-.switch input:focus-visible + span { outline: var(--focus-ring); outline-offset: 2px; }
+.toggle { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; width: fit-content; }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle span { width: 40px; height: 24px; border-radius: 12px; background: var(--line); position: relative; transition: background-color 150ms var(--ease); }
+.toggle span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px var(--shade-4); transition: transform 150ms var(--ease); }
+.toggle input:checked + span { background: var(--accent); }
+.toggle input:checked + span::after { transform: translateX(16px); }
+.toggle input:focus-visible + span { outline: var(--focus-ring); outline-offset: 2px; }
 .phone-link { display: flex; gap: var(--space-4); align-items: center; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .phone-link img { border-radius: var(--radius-sm); flex: none; }
 .phone-link p { margin: 0 0 var(--space-1); }
 .save-bar { position: sticky; bottom: var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
-@media (prefers-reduced-motion: reduce) { .switch span, .switch span::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .toggle span, .toggle span::after { transition: none; } }
 @media (max-width: 760px) {
   .settings { grid-template-columns: 1fr; gap: var(--space-3); }
   .settings-tabs { flex-direction: row; overflow-x: auto; position: static; }
@@ -1243,3 +1243,4 @@ button.cite:hover { background: var(--accent-2); color: var(--surface); }
 .scene .item.selected .halo-sel { stroke-width: 2; }
 .scene .packet { fill: var(--accent-2); stroke: var(--scene-bg); stroke-width: 2; }
 .scene .slot.full { fill: var(--accent-2); stroke: var(--accent-2); }
+.quiz-progress li button { min-height: 0; min-width: 0; } /* a thin bar; the ::before gives it a finger-sized target */

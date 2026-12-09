@@ -273,7 +273,7 @@ function Board({ id }: { id: string }) {
           <button type="button" className="chip-btn ask" onClick={() => setAsking(true)} title="Ask the tutor (/ or Ctrl+K)"><Sparkles size={14} aria-hidden="true" /> Ask</button>
           <button type="button" className="chip-btn" onClick={() => place('note', { text: '' })}><StickyNote size={14} aria-hidden="true" /> Note</button>
           <button type="button" className="chip-btn" onClick={() => fileInput.current?.click()} title="Pictures, documents, slides, spreadsheets, audio, video (or drop them on the board)"><Upload size={14} aria-hidden="true" /> Import</button>
-          <button type="button" className="chip-btn" onClick={() => setPicker('scene')}><Clapperboard size={14} aria-hidden="true" /> Scene</button>
+          <button type="button" className="chip-btn" onClick={() => setPicker('scene')}><Clapperboard size={14} aria-hidden="true" /> Visual</button>
           <button type="button" className="chip-btn" onClick={addFrame} title="Frame around the selected blocks"><Frame size={14} aria-hidden="true" /> Frame</button>
           <input ref={fileInput} type="file" hidden multiple aria-label="Import files"
             onChange={(e) => {

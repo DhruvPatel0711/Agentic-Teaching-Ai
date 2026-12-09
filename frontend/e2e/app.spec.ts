@@ -163,6 +163,8 @@ test('profile: edits are saved on the computer, survive a reload, and can be und
 
 test('materials belong to one chat: add, ready, remove from the chat, delete from the library', async ({ page }) => {
   test.skip(!(await backendUp(page)), 'needs the backend')
+  // files left by an earlier run that stopped half way would match the names below
+  for (const d of await (await page.request.get('/api/documents')).json()) if (String(d.title).startsWith('e2e-')) await page.request.delete(`/api/documents/${d.id}`)
   await page.goto('/')
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('menuitem', { name: /^Materials/ }).click()

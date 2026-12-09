@@ -34,7 +34,7 @@ function edit(id: string, data: Record<string, unknown>, key?: string) {
 
 function title(block: Block): string {
   const d = block.data as Record<string, unknown>
-  if (block.type === 'scene') return String((d.scene as Scene | undefined)?.metadata?.title ?? 'Scene')
+  if (block.type === 'scene') return String((d.scene as Scene | undefined)?.metadata?.title ?? 'Visual')
   if (block.type === 'material' || block.type === 'image') return String(d.title ?? LABEL[block.type])
   if (block.type === 'note') return String(d.question ?? d.text ?? '').replace(/[#*_`>]/g, '').trim().split('\n')[0].slice(0, 60) || (d.role === 'answer' ? 'Answer' : 'Note')
   return LABEL[block.type]

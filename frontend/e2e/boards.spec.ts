@@ -19,6 +19,8 @@ async function backendUp(page: Page) {
 
 test('a board built by hand (note, scene, moved, resized, undone) survives a reload', async ({ page }) => {
   test.skip(!(await backendUp(page)), 'needs the backend')
+  // boards left by an earlier run that stopped half way would match the names below
+  for (const b of await (await page.request.get('/api/boards')).json()) if (String(b.title).startsWith('E2E')) await page.request.delete(`/api/boards/${b.id}`)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -34,7 +36,7 @@ test('a board built by hand (note, scene, moved, resized, undone) survives a rel
   await note.getByLabel('Note text').click()
   await page.keyboard.type('Photosynthesis makes sugar from light.')
 
-  await page.getByRole('button', { name: 'Scene' }).click()
+  await page.getByRole('button', { name: 'Visual', exact: true }).click()
   await page.getByRole('dialog', { name: 'Add a visual' }).getByRole('button', { name: 'DNS lookup', exact: true }).click()
   const scene = page.getByRole('group', { name: /^Visual/ })
   await expect(scene.getByRole('toolbar', { name: 'Lesson controls' })).toBeVisible()
@@ -278,6 +280,7 @@ test('in chat too: select part of an answer and it lands in the message box as a
 
 test('review, restore points and the offline board page', async ({ page }, info) => {
   test.skip(!(await backendUp(page)), 'needs the backend')
+  test.setTimeout(150_000) // other runs may have left due cards to skip past
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const question = `E2E ${Date.now()}: which colour scatters most?` // unique, so cards left by other runs never match
@@ -290,6 +293,8 @@ test('review, restore points and the offline board page', async ({ page }, info)
   expect((await page.request.put(`/api/boards/${b.id}`, { data: { version: b.version, doc } })).ok()).toBe(true)
 
   // review: the quiz became a due card; the tutor offers it on a new chat; recall, reveal, rate
+  // the card is made from the saved board in the background: wait until it is due
+  await expect.poll(async () => JSON.stringify(await (await page.request.get('/api/review/due')).json()), { timeout: 20_000 }).toContain(question)
   await page.goto('/#/')
   await page.evaluate(() => localStorage.removeItem('tutor-review-asked'))
   await page.reload()

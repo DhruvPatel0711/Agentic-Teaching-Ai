@@ -244,7 +244,7 @@ function Devices() {
     <>
       {error && <ErrorNote message={error} plain={error} />}
       <Row label="Open on my phone" help="Lets phones and tablets on the same Wi-Fi use the tutor. Anyone on that Wi-Fi could, so turn it off on networks you do not trust.">
-        <label className="switch">
+        <label className="toggle">
           <input type="checkbox" role="switch" checked={!!dev?.lan} disabled={!dev} onChange={(e) => void toggle(e.target.checked)} />
           <span aria-hidden="true" />
           {dev?.lan ? 'On' : 'Off'}

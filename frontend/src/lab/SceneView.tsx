@@ -303,11 +303,11 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
             const pts = footprint(z.members.flatMap((m) => (positions.has(m) ? [[positions.get(m)!.x, positions.get(m)!.y] as const] : [])), 1.1)
             if (pts.length < 3) return null
             const screen = pts.map(([x, y]) => project({ x, y }, view))
-            const low = screen.reduce((a, p) => (p.y > a.y ? p : a), screen[0])
+            const left = screen.reduce((a, p) => (p.x < a.x ? p : a), screen[0]) // its name sits off the left corner, clear of the labels inside
             return (
               <g key={z.id} className={`zone tone-${z.tone ?? 'neutral'}`}>
                 <polygon points={screen.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} />
-                <text x={low.x} y={low.y + 16} textAnchor="middle">{z.label}</text>
+                <text x={left.x - 8} y={left.y + 4} textAnchor="end">{z.label}</text>
               </g>
             )
           })}
