@@ -7,11 +7,13 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from app.agent.graph import build_graph
+from app.backup import daily_backups
 from app.boards import router as boards_router
 from app.cards import router as cards_router
 from app.chat import router as chat_router
 from app.config import settings
 from app.documents import router as documents_router
+from app.guard import same_machine_only
 from app.profile import router as profile_router
 from app.review import router as review_router
 from app.scene_library import router as scene_library_router
@@ -40,10 +42,13 @@ async def lifespan(app: FastAPI):
         saver = AsyncPostgresSaver(pool)  # ty: ignore[invalid-argument-type]
         await saver.setup()  # creates its own tables on first run
         app.state.graph = build_graph(saver)
+        backups = asyncio.create_task(daily_backups())
         yield
+        backups.cancel()
 
 
 app = FastAPI(title="Tutor", lifespan=lifespan)
+app.middleware("http")(same_machine_only)
 app.include_router(chat_router)
 app.include_router(cards_router)
 app.include_router(boards_router)

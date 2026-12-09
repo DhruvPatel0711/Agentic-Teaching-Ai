@@ -17,6 +17,7 @@ import { PassageViewer } from './materials/PassageViewer'
 import { chatIdFrom } from './shell/chats'
 import { SelectionAsk, withQuote } from './ui/SelectionAsk'
 import { ErrorNote } from './ui/ErrorNote'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 
 function LessonShare({ scene }: { scene: NonNullable<ChatMessage['lesson']> }) {
   const holder = useRef<HTMLElement | null>(null)
@@ -105,6 +106,7 @@ export default function App() {
               )}
               {m.lesson && m.id !== 'streaming' && <LessonShare scene={m.lesson} />}
               {m.lesson && (
+                <ErrorBoundary what="This visual">
                 <SceneBody
                   resumeKey={`lesson-step:${m.id}`}
                   scene={m.lesson}
@@ -112,6 +114,7 @@ export default function App() {
                   detour={m === lastLesson ? chat.detour : null}
                   onLessonChange={(s) => void saveLesson(m.id, s)}
                 />
+                </ErrorBoundary>
               )}
               {m.cards && m.cards.length > 0 && (
                 <Cards cards={m.cards} conversationId={chat.activeId} busy={chat.streaming} onAsk={chat.send} onChange={(c) => chat.updateCard(m.id, c)} />

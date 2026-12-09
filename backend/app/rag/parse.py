@@ -75,11 +75,20 @@ def parse_file(path: Path, kind: str) -> list[Section]:
     return split_markdown(_markitdown(str(path)))
 
 
-def parse_url(url: str) -> tuple[str, list[Section]]:
-    """Fetch a web page (or PDF) ourselves so we control the timeout, size and user agent."""
+def parse_url(url: str, public_only: bool = False) -> tuple[str, list[Section]]:
+    """Fetch a web page (or PDF) ourselves so we control the timeout, size and user agent.
+
+    `public_only` (the model's fetches): every request, redirects included, must go to a public
+    host; a link the learner adds themselves may point anywhere."""
+    from app.guard import check_public_url
+
+    hooks = {"request": [lambda req: check_public_url(str(req.url))]} if public_only else {}
     with (
         httpx.Client(
-            follow_redirects=True, timeout=20, headers={"User-Agent": USER_AGENT}
+            follow_redirects=True,
+            timeout=20,
+            headers={"User-Agent": USER_AGENT},
+            event_hooks=hooks,
         ) as client,
         client.stream("GET", url) as resp,
     ):

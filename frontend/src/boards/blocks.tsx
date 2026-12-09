@@ -13,6 +13,7 @@ import { SceneBody } from '../lab/SceneBody'
 import { stageStill } from '../lab/shareScene'
 import { addBlocks, patchData, removeBlocks, useBoard } from './store'
 import { newId, type Block, type BlockType } from './types'
+import { ErrorBoundary } from '../ui/ErrorBoundary'
 
 export type BlockNode = Node<{ block: Block; onFocus: (id: string) => void }, 'block'>
 
@@ -104,7 +105,7 @@ function Shell({ block, selected, children, actions, onFocus }: { block: Block; 
         </button>
       </header>
       {/* the wheel scrolls a block only once it is selected; otherwise it moves the board */}
-      <div className={`block-body nodrag${selected ? ' nowheel' : ''}`} data-askable data-block={block.id}>{children}</div>
+      <div className={`block-body nodrag${selected ? ' nowheel' : ''}`} data-askable data-block={block.id}><ErrorBoundary what="This block">{children}</ErrorBoundary></div>
       {menu && (
         <BlockMenu at={menu} onClose={() => setMenu(null)} items={[
           { label: 'Ask about this block', run: () => window.dispatchEvent(new CustomEvent('board:ask-about', { detail: block.id })) },

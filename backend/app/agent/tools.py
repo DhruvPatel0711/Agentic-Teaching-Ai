@@ -402,7 +402,10 @@ async def _fetch_url(args: dict, ctx: ToolContext) -> ToolOutcome:
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         return ToolOutcome("fetch_url needs a full http:// or https:// address.")
     ctx.status("Reading the page…")
-    title, sections = await asyncio.to_thread(parse_url, url)
+    try:
+        title, sections = await asyncio.to_thread(parse_url, url, True)
+    except ValueError as e:  # a private or local address, or a redirect to one
+        return ToolOutcome(f"Could not read {url}: {e}.")
     text = "\n\n".join(s.text for s in sections)[:PAGE_CHARS]
     ctx.activity("tutor", f"Read {url}")
     return ToolOutcome(

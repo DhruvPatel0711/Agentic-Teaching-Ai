@@ -31,6 +31,9 @@ export function Profile() {
     <main className="profile personalization">
       <h1>Personalization</h1>
       <p className="hint">The tutor reads this before every answer. It stays on your computer.</p>
+      <p className="hint data-note">
+        What leaves this computer: your messages, the pictures you attach and the passages the tutor quotes from your files are sent to the model that answers (Groq, then Google Gemini if Groq is busy; a local Ollama model sends nothing). Your chats, boards, files and this page are kept only here.
+      </p>
       {error && <ErrorNote message={error} />}
 
       <form

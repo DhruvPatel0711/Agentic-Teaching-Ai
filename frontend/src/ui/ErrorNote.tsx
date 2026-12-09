@@ -15,8 +15,8 @@ export function friendly(message: string): string {
   return 'Something went wrong while answering. Try again.'
 }
 
-export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  const plain = friendly(message)
+export function ErrorNote({ message, onRetry, plain: given }: { message: string; onRetry?: () => void; plain?: string }) {
+  const plain = given ?? friendly(message)
   return (
     <div className="error-note" role="alert">
       <AlertCircle size={16} aria-hidden="true" />

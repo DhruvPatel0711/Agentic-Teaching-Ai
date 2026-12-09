@@ -12,6 +12,7 @@ A local, single-user AI tutor you can talk to. Upload your own study material (P
 - **An agent, not a single prompt**: the tutor is a LangGraph agent that decides for itself when to search your materials (Researcher), write or grade a quiz question (Assessor), or read a link. A collapsible line under each answer shows the steps it took.
 - **Memory**: conversation state is checkpointed in Postgres, so a quiz question survives restarts.
 - **Free-tier friendly**: Groq `gpt-oss-120b` first, Gemini as fallback, local Ollama as the last resort. Every model call is logged in the `llm_calls` table.
+- **What leaves your computer**: your messages, attached pictures and the passages quoted from your files go to the model that answers (Groq, or Google Gemini as the fallback; local Ollama sends nothing). Chats, boards, files and your profile stay in the local Postgres database; a daily dump goes to `backups/`.
 
 ## Requirements
 

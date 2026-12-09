@@ -5,6 +5,7 @@ import { compileCurve, sampleCurve } from '../engine/math/curve'
 import { Markdown } from './Markdown'
 import { checkAnswer, downloadDocument, gradeSet, gradeShort, recordAnswer, type Card, type Grade, type Problem, type QuizItem } from './socket'
 import { friendly } from '../ui/ErrorNote'
+import { ErrorBoundary } from '../ui/ErrorBoundary'
 
 type Of<K extends Card['kind']> = Extract<Card, { kind: K }>
 type Props<K extends Card['kind']> = { card: Of<K>; onChange: (c: Card) => void; onAsk: (text: string) => void; conversationId: string | null; busy: boolean }
@@ -14,16 +15,20 @@ const VERDICT: Record<Grade['verdict'], string> = { correct: 'Correct', partiall
 export function Cards({ cards, ...rest }: { cards: Card[]; onChange: (c: Card) => void; onAsk: (text: string) => void; conversationId: string | null; busy: boolean }) {
   return (
     <>
-      {cards.map((card) => {
-        switch (card.kind) {
-          case 'quiz': return 'questions' in card ? <QuizSetCard key={card.id} card={card} {...rest} /> : <QuizCard key={card.id} card={card} {...rest} />
-          case 'choices': return <ChoicesCard key={card.id} card={card} {...rest} />
-          case 'practice': return <PracticeCard key={card.id} card={card} {...rest} />
-          case 'math': return <MathCard key={card.id} card={card} />
-          case 'file': return <FileCard key={card.id} card={card} />
-          case 'document': return <DocumentCard key={card.id} card={card} />
-        }
-      })}
+      {cards.map((card) => (
+        <ErrorBoundary key={card.id} what="This card">
+          {(() => {
+            switch (card.kind) {
+              case 'quiz': return 'questions' in card ? <QuizSetCard key={card.id} card={card} {...rest} /> : <QuizCard key={card.id} card={card} {...rest} />
+              case 'choices': return <ChoicesCard key={card.id} card={card} {...rest} />
+              case 'practice': return <PracticeCard key={card.id} card={card} {...rest} />
+              case 'math': return <MathCard key={card.id} card={card} />
+              case 'file': return <FileCard key={card.id} card={card} />
+              case 'document': return <DocumentCard key={card.id} card={card} />
+            }
+          })()}
+        </ErrorBoundary>
+      ))}
     </>
   )
 }

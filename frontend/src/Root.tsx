@@ -15,9 +15,10 @@ import { SavedScene } from './lab/SavedScene'
 import { Profile } from './profile/Profile'
 import { Lab } from './lab/Lab.tsx'
 import type { LabSceneName } from './lab/scenes.ts'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 
 export default function Root() {
-  return <><Nav /><div className="page"><Page /></div></>
+  return <><Nav /><div className="page"><ErrorBoundary what="This page"><Page /></ErrorBoundary></div></>
 }
 
 // Pages, chosen by the address after "#": a chat (default, or #/c/<id>), boards, scenes and the rest.
