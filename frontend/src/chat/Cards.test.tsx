@@ -84,6 +84,7 @@ test('a quiz set: choices check at once, written answers are graded together on 
     rerender(<Cards cards={[card]} onChange={onChange} {...base} />)
   }
   expect(screen.getAllByText('Correct.')).toHaveLength(4) // checked without waiting
+  expect([...document.querySelectorAll('.quiz-progress li')].map((li) => li.className)).toEqual(['right', 'right', 'right', 'right', ''])
   const submit = screen.getByRole('button', { name: 'Submit answers' }) as HTMLButtonElement
   expect(submit.disabled).toBe(true) // the written answer is still empty
   fireEvent.change(screen.getByLabelText('Your answer to question 5'), { target: { value: 'To agree on numbers' } })

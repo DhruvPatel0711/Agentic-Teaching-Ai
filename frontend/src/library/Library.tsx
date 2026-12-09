@@ -1,6 +1,8 @@
 import { FileText, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { deleteDocument, type DocumentInfo } from '../chat/socket'
+import { EmptyState } from '../ui/EmptyState'
+import { ErrorNote } from '../ui/ErrorNote'
 
 type Item = DocumentInfo & { chats: { id: string; title: string }[] }
 
@@ -18,9 +20,9 @@ export function Library() {
       
       <h1>Materials library</h1>
       <p className="hint">Everything you have uploaded. A chat only reads the files added to it; this page shows which chats use each one. Deleting here removes the file from every chat for good.</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <ErrorNote message={error} onRetry={() => location.reload()} />}
       {items === null && !error && <p className="muted">Loading…</p>}
-      {items?.length === 0 && <p className="hint">Nothing uploaded yet. Add files from the Materials button inside a chat.</p>}
+      {items?.length === 0 && <EmptyState figure="library" title="Nothing here yet">Drop a document, slides, a spreadsheet, a recording or a picture into any chat. The tutor reads it and can cite it; everything you add is listed here.</EmptyState>}
       <ul className="library-list" aria-label="Materials">
         {items?.map((d) => (
           <li key={d.id}>

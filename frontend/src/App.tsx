@@ -92,7 +92,7 @@ export default function App() {
             <article key={m.id} className={`msg ${m.role}`}>
               {m.role === 'assistant' ? (
                 <>
-                  {m.activity && m.activity.length > 0 && <Activity steps={m.activity} />}
+                  {((m.activity?.length ?? 0) > 0 || m.fallback_used) && <Activity steps={[...(m.activity ?? []), ...(m.fallback_used ? [{ agent: 'tutor', text: `Answered by ${m.model}: the first model was busy` }] : [])]} />}
                   <div data-askable><Markdown text={m.content} sources={m.sources} onCite={setCited} /></div>
                 </>
               ) : (
@@ -119,7 +119,6 @@ export default function App() {
               {m.role === 'assistant' && m.id !== 'streaming' && (
                 <MessageActions text={m.content} canShow={!m.lesson} busy={chat.streaming} onAsk={chat.send} onShow={() => chat.send('Show me that as an interactive visual.')} />
               )}
-              {m.fallback_used && <small className="badge">Answered by {m.model} (fallback)</small>}
             </article>
           ))}
           {waiting && (

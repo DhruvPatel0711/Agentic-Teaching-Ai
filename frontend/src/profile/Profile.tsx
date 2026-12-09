@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getProfile, saveProfile, type Profile as Data } from './api'
+import { ErrorNote } from '../ui/ErrorNote'
 
 const STYLES: { id: Data['style']; label: string; hint: string }[] = [
   { id: 'brief', label: 'Brief', hint: 'The key idea in a few sentences' },
@@ -24,13 +25,13 @@ export function Profile() {
   }, [])
   const field = (k: keyof typeof form) => (e: { target: { value: string } }) => { setSaved(false); setForm((f) => ({ ...f, [k]: e.target.value })) }
 
-  if (!p) return <main className="profile"><p className="muted">{error ?? 'Loading…'}</p></main>
+  if (!p) return <main className="profile">{error ? <ErrorNote message={error} onRetry={() => location.reload()} /> : <p className="muted">Loading…</p>}</main>
 
   return (
     <main className="profile personalization">
       <h1>Personalization</h1>
       <p className="hint">The tutor reads this before every answer. It stays on your computer.</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <ErrorNote message={error} />}
 
       <form
         className="profile-form"

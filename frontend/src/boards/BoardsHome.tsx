@@ -1,6 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { createBoard, deleteBoard, listBoards, type BoardSummary } from './api'
+import { EmptyState } from '../ui/EmptyState'
+import { ErrorNote } from '../ui/ErrorNote'
 
 const KIND_FILL: Record<string, string> = { note: 'var(--raised)', scene: 'var(--accent-mid)', image: 'var(--line)', material: 'var(--line)', frame: 'transparent' }
 
@@ -46,14 +48,14 @@ export function BoardsHome() {
           <button type="button" className="btn primary" onClick={() => void make()}><Plus size={16} aria-hidden="true" /> New board</button>
         </div>
       </header>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <ErrorNote message={error} onRetry={() => location.reload()} />}
       {pending > 0 && (
         <div className="migrate-banner">
           <span>{pending} chat{pending === 1 ? ' is' : 's are'} not on a board yet. Each becomes a board with its questions, answers, quizzes and visuals; the chats stay as they are.</span>
           <button type="button" className="btn primary" disabled={moving} aria-busy={moving} onClick={bringIn}>{moving ? 'Bringing them in…' : 'Bring them in'}</button>
         </div>
       )}
-      {boards?.length === 0 && <p className="hint">No boards yet. A board is a canvas for one topic: notes, scenes, quizzes and your files, laid out the way you think.</p>}
+      {boards?.length === 0 && <EmptyState figure="boards" title="No boards yet">A board is a canvas for one topic: notes, scenes, quizzes and your files, laid out the way you think. Start one with New board, or open any chat as a board.</EmptyState>}
       <ul className="boards-grid">
         {boards?.map((b) => (
           <li key={b.id}>

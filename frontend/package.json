@@ -20,6 +20,7 @@
     "@dagrejs/dagre": "^3.1.4",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
+    "@lucasmarkes/hairline": "^0.5.1",
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",

@@ -72,6 +72,13 @@ function QuizSetCard({ card, onChange, onAsk, conversationId, busy }: { card: Qu
   return (
     <section className="card quiz quiz-set" aria-label="Quiz">
       <p className="card-kicker"><HelpCircle size={14} aria-hidden="true" /> Quiz · {card.topic} <span className="muted">· {done ? `${right} of ${qs.length} right` : `${answered} of ${qs.length} answered`}</span></p>
+      <ol className="quiz-progress" aria-hidden="true">
+        {qs.map((q, i) => {
+          const verdict = q.mode === 'choice' ? (q.picked === undefined ? null : q.picked === q.correct_index) : q.grade ? q.grade.verdict === 'correct' : null
+          const state = verdict === true ? 'right' : verdict === false ? 'wrong' : (q.mode === 'choice' ? q.picked !== undefined : !!q.text?.trim()) ? 'answered' : ''
+          return <li key={i} className={state} />
+        })}
+      </ol>
       <ol className="quiz-items">
         {qs.map((q, i) => (
           <li key={i} className="quiz-item">

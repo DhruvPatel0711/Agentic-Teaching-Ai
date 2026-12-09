@@ -1,6 +1,8 @@
 import { createEmptyCard, FSRS, Rating, type Card as FsrsCard, type Grade } from 'ts-fsrs'
 import { useEffect, useMemo, useState } from 'react'
 import { Markdown } from '../chat/Markdown'
+import { EmptyState } from '../ui/EmptyState'
+import { ErrorNote } from '../ui/ErrorNote'
 
 type Due = { id: string; board_id: string; board_title: string; front: string; back: string; topic: string; state: Record<string, unknown> | null; due: string }
 
@@ -66,14 +68,17 @@ export function Review() {
     <main className="review profile">
       
       <h1>Review</h1>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <ErrorNote message={error} onRetry={() => location.reload()} />}
       {cards === null && !error && <p className="muted">Loading…</p>}
       {cards && !card && (
-        <p className="hint" role="status">{done ? `Done for now: ${done} card${done === 1 ? '' : 's'} reviewed. They come back when they are due.` : 'Nothing is due. Quizzes and practice on your boards become review cards automatically.'}</p>
+        <EmptyState figure="review" title={done ? 'Done for now' : 'Nothing is due'}>{done ? `${done} card${done === 1 ? '' : 's'} reviewed. They come back when they are due.` : 'Quizzes and practice on your boards become review cards automatically, and come back here when they are due.'}</EmptyState>
       )}
       {card && (
         <section className="review-card" aria-label="Review card">
           <p className="muted review-meta">{index + 1} of {cards!.length} · {card.board_title}{card.topic ? ` · ${card.topic}` : ''}</p>
+          <div className="review-progress" role="progressbar" aria-label="Cards reviewed" aria-valuemin={0} aria-valuemax={cards!.length} aria-valuenow={index}>
+            <span style={{ transform: `scaleX(${index / cards!.length})` }} />
+          </div>
           <div className="review-front"><Markdown text={card.front} /></div>
           {!shown ? (
             <button type="button" className="btn primary" onClick={() => setShown(true)}>Show answer <kbd>Space</kbd></button>
@@ -83,7 +88,7 @@ export function Review() {
               <p className="muted review-ask">How well did you remember it?</p>
               <div className="review-grades" role="group" aria-label="Rate your recall">
                 {options.map((o) => (
-                  <button key={o.label} type="button" className={`btn${o.grade === Rating.Good ? ' primary' : ''}`} onClick={() => void rate(o)}>
+                  <button key={o.label} type="button" className={`btn grade-${o.label.toLowerCase()}${o.grade === Rating.Good ? ' primary' : ''}`} onClick={() => void rate(o)}>
                     {o.label} <span className="muted">{inWords(now, o.next.card.due)}</span> <kbd>{o.key}</kbd>
                   </button>
                 ))}

@@ -954,3 +954,27 @@ button[aria-busy='true']:disabled { color: var(--ink-2); }
 :is(.activity, .note-thinking) li:last-child::before { background: var(--muted); }
 .activity .agent { font-weight: 500; color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { :is(.activity, .note-thinking) summary::before { transition: none; } }
+
+/* ---- empty pages: a Hairline figure, a line, the action ---- */
+.empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); max-width: 420px; margin: var(--space-6) auto; color: var(--ink-2); }
+.empty-figure { width: min(240px, 70vw); color: var(--ink-2); }
+.empty-state h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; color: var(--ink); text-wrap: balance; }
+.empty-state .hint { margin: 0; }
+
+/* ---- quiz progress: one segment per question; right and wrong once known ---- */
+.quiz-progress { list-style: none; display: flex; gap: var(--space-1); margin: 0 0 var(--space-4); padding: 0; }
+.quiz-progress li { flex: 1; height: 4px; border-radius: 2px; background: var(--line); transition: background-color 150ms var(--ease); }
+.quiz-progress li.answered { background: var(--ink-2); }
+.quiz-progress li.right { background: var(--success); }
+.quiz-progress li.wrong { background: var(--critical); }
+@media (prefers-reduced-motion: reduce) { .quiz-progress li { transition: none; } }
+
+/* ---- review: progress through today's cards, ratings tinted by how well you knew it ---- */
+.review-progress { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin: 0 0 var(--space-4); }
+.review-progress span { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left center; transition: transform 200ms var(--ease); }
+.review-grades .grade-again { background: var(--critical-bg); border-color: color-mix(in srgb, var(--critical) 30%, var(--line)); color: var(--critical); }
+.review-grades .grade-hard { background: var(--warning-bg); border-color: color-mix(in srgb, var(--warning) 30%, var(--line)); color: var(--warning); }
+.review-grades .grade-easy { background: var(--success-bg); border-color: color-mix(in srgb, var(--success) 30%, var(--line)); color: var(--success); }
+.review-grades :is(.grade-again, .grade-hard, .grade-easy):hover:not(:disabled) { filter: brightness(0.97); }
+.review-grades .btn .muted { color: inherit; opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) { .review-progress span { transition: none; } }
