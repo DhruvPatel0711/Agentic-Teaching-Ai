@@ -58,3 +58,10 @@ test('typing a number is not fought key by key: 10000 passes through 1, 10, 100 
   fireEvent.blur(monthly) // ...and clamped when you leave the field
   expect(monthly).toHaveValue(500)
 })
+
+test("a calculator's table leaves out rows beyond the chart's range: no counts past n tries", () => {
+  render(<Lab name="binomial" />)
+  const table = screen.getByRole('table', { name: /Chance of each count/ })
+  const counts = [...table.querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent)
+  expect(counts).toEqual(['0', '1', '2', '3', '4', '5']) // 5 tries: nothing past 5, no "undefined"
+})

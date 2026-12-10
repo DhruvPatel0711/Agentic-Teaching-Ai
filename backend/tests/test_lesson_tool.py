@@ -198,3 +198,14 @@ def test_detours_are_offered_only_while_a_lesson_with_steps_is_on_screen():
     assert "insert_steps" not in names({**base, "lesson_steps": False})
     assert "insert_steps" in names({**base, "lesson_steps": True})
     assert "highlight_in_lesson" not in names({**base, "lesson_elements": []})
+
+
+def test_the_tutor_is_told_exactly_what_a_visual_offers():
+    from app.agent.tools import on_screen
+
+    lesson = json.loads((blocks.FIXTURES / "dns-lesson.json").read_text(encoding="utf-8"))
+    said = on_screen(lesson)
+    assert "6 narrated steps" in said and "no sliders or input fields" in said
+    calc = json.loads((blocks.FIXTURES / "sip-calculator.json").read_text(encoding="utf-8"))
+    said = on_screen(calc)
+    assert "Years (slider)" in said and "Monthly investment" in said and "no steps" in said

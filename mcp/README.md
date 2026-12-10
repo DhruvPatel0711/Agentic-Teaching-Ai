@@ -35,6 +35,12 @@ Claude Desktop (`claude_desktop_config.json`):
 | `calculate` | a saved calculator's exact results for new numbers, without drawing |
 | `list_visuals`, `get_visual` | find a saved drawing, open it to change it |
 
+## Skill
+
+`skill/aurora/SKILL.md` teaches Claude to use these tools well: when to draw, which kind, how to
+write a lesson that teaches, and to check understanding afterwards. For Claude Code, copy it to
+`~/.claude/skills/aurora/SKILL.md`.
+
 ## Settings
 
 `AURORA_HOME` (default `~/Aurora`): drawings, the voice model (about 330 MB, downloaded once) and

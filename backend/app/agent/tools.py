@@ -487,6 +487,23 @@ async def _highlight(args: dict, ctx: ToolContext) -> ToolOutcome:
     return ToolOutcome("Highlighted on the learner's screen. Now explain what they are looking at.")
 
 
+def on_screen(scene: dict) -> str:
+    """Exactly what a visual offers, so the tutor's words match it (it once told a learner to drag
+    sliders a lesson did not have)."""
+    parts = [str(e.get("label", e.get("id"))) for e in scene.get("elements", [])][:8]
+    controls = [
+        f"{c.get('label', c.get('id'))} ({c.get('kind')})"
+        for c in (scene.get("overlays") or {}).get("controls", []) or []
+    ]
+    steps = len((scene.get("timeline") or {}).get("steps", []))
+    said = []
+    if parts:
+        said.append("parts: " + ", ".join(parts))
+    said.append(f"{steps} narrated steps with Play, Next and Previous" if steps else "no steps")
+    said.append("controls: " + "; ".join(controls) if controls else "no sliders or input fields")
+    return "What the visual has (" + "; ".join(said) + "). Mention only these; it has nothing else."
+
+
 async def _create_visual(args: dict, ctx: ToolContext) -> ToolOutcome:
     topic = str(args.get("topic", "")).strip()
     if not topic:
@@ -500,7 +517,7 @@ async def _create_visual(args: dict, ctx: ToolContext) -> ToolOutcome:
         ]
         return ToolOutcome(
             "A saved visual now appears below your reply. Introduce it in one or two sentences and "
-            "suggest one thing to try. Do not repeat what is on the screen.",
+            "suggest one thing to try. Do not repeat what is on the screen. " + on_screen(saved),
             {"lesson_elements": elements, "lesson_steps": bool(saved.get("timeline"))},
         )
     ctx.activity("tutor", f"Asked the Visualizer for a visual on {topic}")
@@ -526,9 +543,8 @@ async def _create_visual(args: dict, ctx: ToolContext) -> ToolOutcome:
         {"id": e["id"], "label": e.get("label", e["id"])} for e in result.scene.get("elements", [])
     ]
     return ToolOutcome(
-        "The visual now appears below your reply, with its own controls and narration if it has "
-        "steps. Introduce it in one or two sentences and suggest one thing to try. Do not "
-        "repeat what is on the screen.",
+        "The visual now appears below your reply. Introduce it in one or two sentences and "
+        "suggest one thing to try. Do not repeat what is on the screen. " + on_screen(result.scene),
         {"lesson_elements": elements, "lesson_steps": bool(result.scene.get("timeline"))},
     )
 

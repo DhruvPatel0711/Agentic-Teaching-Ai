@@ -1,6 +1,6 @@
 {
   "name": "aurora-mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "An MCP server that lets Claude draw interactive diagrams with Aurora's scene engine; they play inside the chat",
   "mcpName": "io.github.DhruvPatel0711/aurora",
   "license": "MIT",
@@ -25,6 +25,7 @@
   },
   "files": [
     "dist",
+    "skill",
     "README.md"
   ],
   "scripts": {

@@ -27,7 +27,7 @@ import photosynthesis from '../../frontend/src/fixtures/scenes/photosynthesis.js
 import type { Scene } from '../../frontend/src/engine/schema/types.generated'
 import { results, resultsText } from './calc'
 
-const VERSION = '0.3.0'
+const VERSION = '0.3.1'
 const PLAYER = 'ui://aurora/player.html'
 const TEMPLATES = { lesson, comparison, process: photosynthesis, explorer, algorithm, calculator, probability } as const
 const MIN_STEPS = 3 // the app's rule: a lesson with a Play button has at least three steps

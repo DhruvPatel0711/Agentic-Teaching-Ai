@@ -33,7 +33,14 @@ export function ValueTable({ table, scene, store }: { table: NonNullable<Overlay
   const label = source?.label
   const curve = useMemo(() => (expression ? compileCurve(expression) : null), [expression])
   if (!curve) return null
-  const rows = tableRows(curve, (n) => store.get(n) ?? undefined, table.xs)
+  // rows beyond the chart's own range (counts past n tries, years past the horizon) are left out
+  const plot = scene.overlays?.plots?.find((p) => p.curves.some((c) => c.id === table.curve))
+  const at = (v: number | string | undefined) => (typeof v === 'number' ? v : typeof v === 'string' ? store.get(v) : null)
+  const lo = at(plot?.xMin)
+  const hi = at(plot?.xMax)
+  const rows = tableRows(curve, (n) => store.get(n) ?? undefined, table.xs).filter(
+    (r) => (typeof lo !== 'number' || r.x >= lo) && (typeof hi !== 'number' || r.x <= hi),
+  )
   return (
     <table className="value-table">
       <caption>{table.title}</caption>

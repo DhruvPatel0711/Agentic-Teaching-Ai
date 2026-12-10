@@ -18,8 +18,9 @@ export function zoneOutline(members: readonly Pt[], others: readonly Pt[]): Pt[]
   const box = ([x, y]: Pt) => [x - 1, y - 1, x + 1.5, y + 1.5] as const
   for (const m of members) fill(...box(m))
   // two members are joined by an L-shaped corridor as wide as their boxes (across, then down, or the
-  // other way round), drawn only when no other element is within a unit of it
-  const near = ([x, y]: Pt, b: readonly number[]) => x > b[0] - 1 && x < b[2] + 1 && y > b[1] - 1 && y < b[3] + 1
+  // other way round), drawn only when no other element is close to it
+  // two units: another part's box reaches 1.5 from its centre, and a corridor must not cut into it
+  const near = ([x, y]: Pt, b: readonly number[]) => x > b[0] - 2 && x < b[2] + 2 && y > b[1] - 2 && y < b[3] + 2
   const span = (p: number, q: number, lo: number, hi: number) => [Math.min(p, q) + lo, Math.max(p, q) + hi] as const
   for (const a of members)
     for (const b of members) {

@@ -2,9 +2,9 @@
   "manifest_version": "0.2",
   "name": "aurora",
   "display_name": "Aurora",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Draw interactive diagrams you can step through; they play inside the chat.",
-  "long_description": "Claude writes what a diagram shows (parts, links, steps, narration); Aurora checks it, lays it out, routes the arrows and plays it in the chat. Each diagram is also saved as one HTML file in ~/Aurora/visuals that opens in any browser, offline.",
+  "long_description": "Claude writes what a diagram shows (parts, links, steps, narration); Aurora checks it, lays it out, routes the arrows and plays it in the chat. Each diagram is also saved as one HTML file in ~/Aurora/visuals that opens in any browser, offline. This bundle is for Windows x64; on other systems install with npx -y aurora-mcp.",
   "author": {
     "name": "Dhruv Patel",
     "url": "https://github.com/DhruvPatel0711"
@@ -47,6 +47,9 @@
     }
   ],
   "compatibility": {
+    "platforms": [
+      "win32"
+    ],
     "runtimes": {
       "node": ">=20.0.0"
     }

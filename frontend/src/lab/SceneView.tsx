@@ -153,7 +153,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     const b = {
       x0: Math.min(...sides.map((s) => s.p.x - s.half), ...zoneNames),
       x1: Math.max(...sides.map((s) => s.p.x + s.half)),
-      y0: Math.min(...sides.map((s) => s.p.y)) - 130, // room above for the legend and numbers over the corners
+      y0: Math.min(...sides.map((s) => s.p.y)) - 160, // room above for the legend and numbers over the corners
       y1: Math.max(...sides.map((s) => s.p.y)) + 84 + 40, // below for a two-line name pill and the hint line
     }
     const zoom = Math.min(c.zoom, frame.w / (b.x1 - b.x0), frame.h / (b.y1 - b.y0))
@@ -164,6 +164,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
   }
 
   // A step's view: glide there (or jump when motion is reduced). Focus brings its elements to the middle.
+  const firstView = useRef(true)
   const presetKey = JSON.stringify(preset)
   useEffect(() => {
     let end = goal
@@ -178,7 +179,9 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
       }
     }
     end = fitIn(end)
-    if (reduced) {
+    // a scene opens already in place; only later step changes glide
+    if (reduced || firstView.current) {
+      firstView.current = false
       setCam(end)
       return
     }
