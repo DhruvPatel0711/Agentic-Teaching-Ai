@@ -797,14 +797,21 @@
             "integer",
             "decimal",
             "percent",
-            "seconds"
+            "seconds",
+            "money"
           ],
-          "default": "decimal"
+          "default": "decimal",
+          "description": "money groups thousands, with the card's currency in front; integer and decimal group thousands too."
         },
         "precision": {
           "type": "integer",
           "minimum": 0,
           "maximum": 6
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 4,
+          "description": "A money card's symbol, for example $, €, £ or ₹ (₹ groups as 12,34,567)."
         },
         "thresholds": {
           "type": "array",
@@ -1389,16 +1396,16 @@
           "maxLength": 80
         },
         "xMin": {
-          "type": "number"
+          "$ref": "#/$defs/numberOrVariable"
         },
         "xMax": {
-          "type": "number"
+          "$ref": "#/$defs/numberOrVariable"
         },
         "yMin": {
-          "type": "number"
+          "$ref": "#/$defs/numberOrVariable"
         },
         "yMax": {
-          "type": "number"
+          "$ref": "#/$defs/numberOrVariable"
         },
         "curves": {
           "type": "array",
@@ -1468,6 +1475,29 @@
           "items": {
             "type": "number"
           }
+        },
+        "xLabel": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "The first column's name, for example Year; defaults to x."
+        },
+        "format": {
+          "enum": [
+            "decimal",
+            "integer",
+            "percent",
+            "money"
+          ],
+          "description": "How the values read; money uses currency."
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "precision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
         }
       }
     },

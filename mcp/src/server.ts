@@ -21,10 +21,14 @@ import algorithm from '../../frontend/src/fixtures/scenes/bubble-sort.json'
 import lesson from '../../frontend/src/fixtures/scenes/dns-lesson.json'
 import comparison from '../../frontend/src/fixtures/scenes/latency-lesson.json'
 import explorer from '../../frontend/src/fixtures/scenes/quadratic-explorer.json'
+import calculator from '../../frontend/src/fixtures/scenes/sip-calculator.json'
+import probability from '../../frontend/src/fixtures/scenes/binomial-probability.json'
+import type { Scene } from '../../frontend/src/engine/schema/types.generated'
+import { results, resultsText } from './calc'
 
 const VERSION = '0.2.0'
 const PLAYER = 'ui://aurora/player.html'
-const TEMPLATES = { lesson, comparison, explorer, algorithm } as const
+const TEMPLATES = { lesson, comparison, explorer, algorithm, calculator, probability } as const
 const MIN_STEPS = 3 // the app's rule: a lesson with a Play button has at least three steps
 
 export type Settings = { home: string; log: string; api?: string; dist: string; voice: boolean; voiceBudgetMs: number }
@@ -102,11 +106,14 @@ export function createServer(s: Settings = settings()) {
     { name: 'aurora', title: 'Aurora', version: VERSION },
     {
       instructions:
-        'Aurora draws interactive diagrams you can step through. To draw one: call get_template with the ' +
-        'closest kind, change it to the topic (elements, relations, steps with narration), then call ' +
-        'draw_scene. Say what is in the picture and what happens; leave out positions: Aurora lays the scene ' +
-        'out and routes the arrows itself. If draw_scene lists problems, fix exactly those and call it again. ' +
-        'To change a diagram: get_visual, edit, draw_scene.',
+        'Aurora draws interactive diagrams you can step through, and calculators that work out exact answers. ' +
+        'First check list_visuals: if one already fits, reuse it (calculate for new numbers, get_visual to change it). ' +
+        'Pick the kind: a system of parts passing things along (networks, servers, pipelines) is a lesson or ' +
+        'comparison; the learner putting in their own numbers (SIP, EMI, loans, interest, probability) is a ' +
+        'calculator or probability, written as formulas, never numbers you worked out; a function to explore is ' +
+        'an explorer; an algorithm is algorithm. Call get_template with that kind, change it to the topic, then ' +
+        'draw_scene. Leave out positions: Aurora lays scenes out itself. If draw_scene lists problems, fix exactly ' +
+        'those and call it again. Quote the numbers draw_scene and calculate return; do not compute them yourself.',
     },
   )
 
@@ -155,9 +162,12 @@ export function createServer(s: Settings = settings()) {
           // the app is not running: the file is enough
         }
       }
+      const worked = resultsText(results(scene as unknown as Scene))
       const voiceNote = voiced.missing ? ` ${voiced.missing} step(s) have no voice yet (the voice is still loading); draw it again in a minute to add it.` : ''
       return {
-        ...text(`Drew "${title}". It plays in the chat where the chat can show it; the file opens in any browser: ${out.open}${voiceNote}`, { structuredContent: out }),
+        ...text(`Drew "${title}". It plays in the chat where the chat can show it; the file opens in any browser: ${out.open}${voiceNote}${worked ? `
+
+${worked}` : ''}`, { structuredContent: out }),
         _meta: { 'aurora/voice': voiced.clips }, // for the in-chat player; kept out of Claude's context
       }
     }),
@@ -170,8 +180,9 @@ export function createServer(s: Settings = settings()) {
       description:
         'A working example scene to start from. lesson: a process told in steps (a DNS lookup). comparison: ' +
         'two ways side by side (a far server against a nearby copy). explorer: maths with sliders (a parabola). ' +
-        'algorithm: an algorithm run step by step (bubble sort).',
-      inputSchema: z.object({ kind: z.enum(['lesson', 'comparison', 'explorer', 'algorithm']) }),
+        "algorithm: an algorithm run step by step (bubble sort). calculator: the learner's numbers in, exact " +
+        'money results out (an SIP). probability: the chance of k successes in n tries.',
+      inputSchema: z.object({ kind: z.enum(['lesson', 'comparison', 'explorer', 'algorithm', 'calculator', 'probability']) }),
     },
     logged(s, 'get_template', ({ kind }: { kind: keyof typeof TEMPLATES }) => text(JSON.stringify(TEMPLATES[kind]))),
   )
@@ -202,6 +213,26 @@ export function createServer(s: Settings = settings()) {
       const file = join(visuals, `${slug(name)}.json`)
       if (!existsSync(file)) return text(`No diagram named ${name}; list_visuals shows the ones there are.`, { isError: true })
       return text(readFileSync(file, 'utf8'))
+    }),
+  )
+
+  server.registerTool(
+    'calculate',
+    {
+      title: 'Work out a saved calculator',
+      description:
+        "Exact results from a saved calculator for the learner's own numbers, without drawing anything: the " +
+        'same formulas and the same numbers as the calculator shows. Use it whenever the learner gives numbers ' +
+        '(a monthly amount, a rate, years, tries); never work them out yourself. inputs maps input names (as ' +
+        'get_visual shows them) to numbers; anything left out keeps its starting value.',
+      inputSchema: z.object({ name: z.string(), inputs: z.record(z.string(), z.number()).optional() }),
+    },
+    logged(s, 'calculate', ({ name, inputs = {} }: { name: string; inputs?: Record<string, number> }) => {
+      const file = join(visuals, `${slug(name)}.json`)
+      if (!existsSync(file)) return text(`No diagram named ${name}; list_visuals shows the ones there are.`, { isError: true })
+      const r = results(JSON.parse(readFileSync(file, 'utf8')) as Scene, inputs)
+      if (!r.results.length) return text(`${name} has no results to work out (no result cards).`, { isError: true })
+      return text(resultsText(r), { structuredContent: { results: r.results, inputs: r.inputs, table: r.table, refused: r.refused } })
     }),
   )
 

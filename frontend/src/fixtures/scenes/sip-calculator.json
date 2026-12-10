@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "SIP calculator: what a monthly investment grows to",
+    "kit": "mathematics",
+    "objectives": [
+      "See how a fixed monthly investment grows with compound returns",
+      "See how much of the final value is growth, not money you put in"
+    ]
+  },
+  "variables": [
+    {
+      "id": "m",
+      "type": "number",
+      "initialValue": 5000,
+      "unit": "₹ a month",
+      "role": "input",
+      "constraints": {
+        "min": 500,
+        "max": 200000,
+        "step": 500
+      },
+      "description": "How much you invest at the start of every month."
+    },
+    {
+      "id": "r",
+      "type": "number",
+      "initialValue": 12,
+      "unit": "% a year",
+      "role": "input",
+      "constraints": {
+        "min": 1,
+        "max": 30,
+        "step": 0.5
+      },
+      "description": "The yearly return you expect."
+    },
+    {
+      "id": "y",
+      "type": "integer",
+      "initialValue": 10,
+      "unit": "years",
+      "role": "input",
+      "constraints": {
+        "min": 1,
+        "max": 40,
+        "step": 1
+      },
+      "description": "How many years you keep investing."
+    },
+    {
+      "id": "i",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "r/1200",
+      "description": "The monthly return as a fraction."
+    },
+    {
+      "id": "n",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "12*y",
+      "description": "The number of monthly payments."
+    },
+    {
+      "id": "fv",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "m*((1 + i)^n - 1)/i*(1 + i)",
+      "description": "What the investment is worth at the end.",
+      "unit": "₹"
+    },
+    {
+      "id": "invested",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "m*n",
+      "description": "Everything you paid in.",
+      "unit": "₹"
+    },
+    {
+      "id": "gains",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "fv - invested",
+      "description": "What the returns added.",
+      "unit": "₹"
+    },
+    {
+      "id": "top",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "fv*1.1",
+      "description": "The top of the chart, a little above the final value."
+    }
+  ],
+  "elements": [],
+  "overlays": {
+    "controls": [
+      {
+        "id": "cM",
+        "kind": "number",
+        "label": "Monthly investment (₹)",
+        "variableRef": "m"
+      },
+      {
+        "id": "cR",
+        "kind": "number",
+        "label": "Expected return (% a year)",
+        "variableRef": "r"
+      },
+      {
+        "id": "cY",
+        "kind": "slider",
+        "label": "Years",
+        "variableRef": "y"
+      }
+    ],
+    "metricCards": [
+      {
+        "id": "mInvested",
+        "label": "You invest",
+        "variableRef": "invested",
+        "format": "money",
+        "currency": "₹"
+      },
+      {
+        "id": "mValue",
+        "label": "It grows to",
+        "variableRef": "fv",
+        "format": "money",
+        "currency": "₹"
+      },
+      {
+        "id": "mGains",
+        "label": "Gains from returns",
+        "variableRef": "gains",
+        "format": "money",
+        "currency": "₹"
+      }
+    ],
+    "plots": [
+      {
+        "id": "growth",
+        "title": "Value over the years",
+        "xMin": 0,
+        "xMax": "y",
+        "yMin": 0,
+        "yMax": "top",
+        "curves": [
+          {
+            "id": "value",
+            "label": "Value",
+            "expression": "m*((1 + i)^(12*x) - 1)/i*(1 + i)"
+          },
+          {
+            "id": "paid",
+            "label": "Paid in",
+            "expression": "m*12*x"
+          }
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "id": "byYear",
+        "title": "Value after each year",
+        "curve": "value",
+        "xs": [
+          1,
+          2,
+          3,
+          5,
+          7,
+          10,
+          15,
+          20,
+          25,
+          30
+        ],
+        "format": "money",
+        "currency": "₹",
+        "precision": 0,
+        "xLabel": "Year"
+      }
+    ]
+  }
+}

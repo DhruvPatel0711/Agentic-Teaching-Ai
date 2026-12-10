@@ -81,14 +81,15 @@ npm run dev
 - **plays it inside the chat** in apps that show MCP Apps (Claude Desktop, claude.ai): steps, narration and turning, in the conversation;
 - **saves it as one HTML file** in `~/Aurora/visuals/` that opens in any browser, offline (this is what you get in Claude Code, which runs in a terminal).
 
-A scene with problems is not saved; Claude gets each problem and how to fix it, and tries again.
+A scene with problems is not saved; Claude gets each problem and how to fix it, and tries again. A calculator also answers in words: its exact results (and a short table) come back as text, worked out by Aurora's engine, so a chat that cannot show sliders still gets the right numbers; the model writes formulas and never does the arithmetic.
 
 Each lesson speaks in Aurora's voice (Kokoro, `af_heart`), and only that voice: the narration is spoken once when the diagram is drawn and kept inside it (about 50 KB per step as MP3), so it sounds the same in any browser, offline, and in the chat; no robotic browser voice ever stands in. The voice comes from a running Aurora (`AURORA_API_URL`) when there is one, otherwise from Kokoro inside the server, which downloads its model once (about 330 MB, into `~/Aurora/models`) and voices a five-step lesson in about 15 seconds on a laptop CPU. `AURORA_VOICE=off` makes silent diagrams.
 
 | Tool | What it does |
 |---|---|
 | `draw_scene` | check a scene, play it in the chat, save it as a file |
-| `get_template` | a working example to start from: `lesson`, `comparison`, `explorer` or `algorithm` |
+| `get_template` | a working example to start from: `lesson`, `comparison`, `explorer`, `algorithm`, `calculator` (an SIP) or `probability` |
+| `calculate` | exact results from a saved calculator for the learner's own numbers, without drawing |
 | `list_visuals`, `get_visual` | find a saved diagram, open it to change it |
 
 Build it once (it bundles the app's checker and player from `frontend/`):

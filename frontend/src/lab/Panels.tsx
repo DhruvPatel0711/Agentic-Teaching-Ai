@@ -12,9 +12,9 @@ export function MetricCard({ card, store }: { card: NonNullable<Overlays['metric
   return (
     <div className={`metric ${rating ? `cat-${rating.category}` : ''}`}>
       <div className="metric-label">{card.label}</div>
-      <div className="metric-value" aria-label={`${card.label}: ${formatValue(value, card.format, card.precision)}`}>
-        {formatValue(value, card.format, card.precision)}
-        {value !== null && unit && card.format !== 'seconds' && card.format !== 'percent' && <span className="unit"> {unit}</span>}
+      <div className="metric-value" aria-label={`${card.label}: ${formatValue(value, card.format, card.precision, card.currency)}`}>
+        {formatValue(value, card.format, card.precision, card.currency)}
+        {value !== null && unit && card.format !== 'seconds' && card.format !== 'percent' && card.format !== 'money' && <span className="unit"> {unit}</span>}
       </div>
       {rating && (
         <div className="metric-rating">

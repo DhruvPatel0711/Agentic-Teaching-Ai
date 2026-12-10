@@ -36,3 +36,10 @@ test('an unavailable value is neutral, not fine; no thresholds means no rating',
   expect(rate(0.5, undefined)).toBeNull()
   expect(rate(0.5, [])).toBeNull()
 })
+
+test('money groups thousands behind its symbol; the rupee groups the Indian way', () => {
+  expect(formatValue(1161695.38, 'money', 0, '₹')).toBe('₹11,61,695')
+  expect(formatValue(1161695.38, 'money', 2, '$')).toBe('$1,161,695.38')
+  expect(formatValue(-250, 'money', 0, '€')).toBe('-€250')
+  expect(formatValue(1500, 'integer')).toBe('1,500')
+})

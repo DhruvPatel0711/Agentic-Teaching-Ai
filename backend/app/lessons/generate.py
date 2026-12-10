@@ -22,7 +22,9 @@ MIN_STEPS = 3
 
 
 class Plan(BaseModel):
-    blocks: list[Literal["stage", "steps", "plot", "array", "graph"]] = Field(max_length=3)
+    blocks: list[Literal["stage", "steps", "plot", "calculator", "array", "graph"]] = Field(
+        max_length=3
+    )
     title: str = Field(max_length=80)
     idea: str = Field(max_length=300)
 
@@ -159,6 +161,17 @@ def missing_for(blocks: list[str], scene: dict) -> str | None:
         scene.get("trace", {}).get("kind") == "graph" and o.get("graphs")
     ):
         return "A graph block needs a graph trace and an overlays.graphs panel."
+    if "calculator" in blocks:
+        derived = [
+            v
+            for v in scene.get("variables", [])
+            if v.get("role") == "derived" and v.get("expression")
+        ]
+        if not (o.get("controls") and o.get("metricCards") and derived):
+            return (
+                "A calculator needs inputs with controls, at least one formula "
+                "(a derived variable with an expression) and result cards."
+            )
     if "stage" in blocks and not scene.get("elements"):
         return "A stage block needs elements."
     return None

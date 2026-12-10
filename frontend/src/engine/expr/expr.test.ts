@@ -60,3 +60,18 @@ test('syntax errors say where', () => {
   expect(() => parse('eval("x")')).toThrow(ExprError) // no way to run code
   expect(() => parse('a.b.c + 1')).not.toThrow()
 })
+
+test('calculator and probability functions: exact, and not a number for impossible input', () => {
+  const v = (src: string, vars: Record<string, number> = {}) => evaluate(parse(src), (n) => vars[n] ?? null)
+  expect(v('fact(5)')).toBe(120)
+  expect(v('nCr(5, 3)')).toBe(10)
+  expect(v('nCr(52, 5)')).toBe(2598960)
+  expect(v('log10(1000)')).toBeCloseTo(3)
+  expect(v('nCr(n, k) * p^k * (1 - p)^(n - k)', { n: 5, k: 3, p: 0.5 })).toBeCloseTo(0.3125) // 3 heads in 5 tosses
+  expect(v('fact(-1)')).toBeNull()
+  expect(v('fact(2.5)')).toBeNull()
+  expect(v('nCr(3, 5)')).toBeNull()
+  // SIP: 5,000 a month at 12% a year for 10 years, paid at the start of each month
+  const sip = 'm * ((1 + r/1200)^(12*y) - 1) / (r/1200) * (1 + r/1200)'
+  expect(v(sip, { m: 5000, r: 12, y: 10 })).toBeCloseTo(1161695.38, 0)
+})

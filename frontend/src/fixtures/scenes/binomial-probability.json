@@ -1,0 +1,186 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "Chance of k successes in n tries",
+    "kit": "mathematics",
+    "objectives": [
+      "Find the chance of exactly k successes when each try succeeds with chance p",
+      "See where the chances bunch up as n and p change"
+    ]
+  },
+  "variables": [
+    {
+      "id": "n",
+      "type": "integer",
+      "initialValue": 5,
+      "unit": "tries",
+      "role": "input",
+      "constraints": {
+        "min": 1,
+        "max": 30,
+        "step": 1
+      },
+      "description": "How many independent tries, like coin tosses."
+    },
+    {
+      "id": "k",
+      "type": "integer",
+      "initialValue": 3,
+      "unit": "successes",
+      "role": "input",
+      "constraints": {
+        "min": 0,
+        "max": 30,
+        "step": 1
+      },
+      "description": "How many successes you ask about."
+    },
+    {
+      "id": "p",
+      "type": "number",
+      "initialValue": 0.5,
+      "unit": "",
+      "role": "input",
+      "constraints": {
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "description": "The chance one try succeeds."
+    },
+    {
+      "id": "prob",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "nCr(n, k)*p^k*(1 - p)^(n - k)",
+      "description": "The chance of exactly k successes; unavailable when k is more than n."
+    },
+    {
+      "id": "mean",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "n*p",
+      "description": "The average number of successes."
+    },
+    {
+      "id": "spread",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "sqrt(n*p*(1 - p))",
+      "description": "The standard deviation: how far results usually land from the average."
+    },
+    {
+      "id": "mode",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "min(n, floor((n + 1)*p))",
+      "description": "The most likely number of successes."
+    },
+    {
+      "id": "top",
+      "type": "number",
+      "initialValue": 0,
+      "role": "derived",
+      "expression": "nCr(n, mode)*p^mode*(1 - p)^(n - mode)*1.2",
+      "description": "The top of the chart, a little above the most likely chance."
+    }
+  ],
+  "elements": [],
+  "overlays": {
+    "controls": [
+      {
+        "id": "cN",
+        "kind": "number",
+        "label": "Tries (n)",
+        "variableRef": "n"
+      },
+      {
+        "id": "cK",
+        "kind": "number",
+        "label": "Successes (k)",
+        "variableRef": "k"
+      },
+      {
+        "id": "cP",
+        "kind": "slider",
+        "label": "Chance of success per try (p)",
+        "variableRef": "p"
+      }
+    ],
+    "metricCards": [
+      {
+        "id": "mProb",
+        "label": "Chance of exactly k",
+        "variableRef": "prob",
+        "format": "percent",
+        "precision": 1
+      },
+      {
+        "id": "mMean",
+        "label": "Average successes",
+        "variableRef": "mean",
+        "format": "decimal",
+        "precision": 2
+      },
+      {
+        "id": "mSpread",
+        "label": "Usual spread",
+        "variableRef": "spread",
+        "format": "decimal",
+        "precision": 2
+      }
+    ],
+    "plots": [
+      {
+        "id": "dist",
+        "title": "Chance of each number of successes",
+        "xMin": 0,
+        "xMax": "n",
+        "yMin": 0,
+        "yMax": "top",
+        "curves": [
+          {
+            "id": "f",
+            "label": "Chance",
+            "expression": "nCr(n, round(x))*p^round(x)*(1 - p)^(n - round(x))"
+          }
+        ],
+        "points": [
+          {
+            "id": "atK",
+            "label": "k",
+            "xRef": "k",
+            "curve": "f"
+          }
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "id": "t",
+        "title": "Chance of each count",
+        "curve": "f",
+        "xs": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "format": "percent",
+        "precision": 1,
+        "xLabel": "Successes"
+      }
+    ]
+  }
+}

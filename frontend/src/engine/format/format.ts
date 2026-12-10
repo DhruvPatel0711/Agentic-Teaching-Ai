@@ -4,22 +4,26 @@
 import type { Value } from '../expr/expr'
 import type { Category, Threshold } from '../schema/types.generated'
 
-export type NumberFormat = 'integer' | 'decimal' | 'percent' | 'seconds'
+export type NumberFormat = 'integer' | 'decimal' | 'percent' | 'seconds' | 'money'
 
 export const UNAVAILABLE = '—'
 
-export function formatValue(value: Value, format: NumberFormat = 'decimal', precision?: number): string {
+export function formatValue(value: Value, format: NumberFormat = 'decimal', precision?: number, currency?: string): string {
   if (value === null) return UNAVAILABLE
   if (typeof value === 'boolean') return value ? 'on' : 'off'
+  // thousands grouped, so 1161695 reads as 1,161,695 (or 11,61,695 with the rupee)
+  const grouped = (digits: number) => value.toLocaleString(currency === '₹' ? 'en-IN' : 'en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
   switch (format) {
     case 'integer':
-      return String(Math.round(value))
+      return grouped(0)
     case 'percent':
       return `${(value * 100).toFixed(precision ?? 0)}%`
     case 'seconds':
       return `${value.toFixed(precision ?? 1)} s`
+    case 'money':
+      return `${value < 0 ? '-' : ''}${currency ?? ''}${grouped(precision ?? 0).replace('-', '')}`
     default:
-      return value.toFixed(precision ?? 1)
+      return grouped(precision ?? 1)
   }
 }
 

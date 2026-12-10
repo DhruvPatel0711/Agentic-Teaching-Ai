@@ -130,6 +130,20 @@ def test_missing_parts_are_named_for_the_repair():
     assert "graph trace" in missing_for(["graph"], {"trace": {"kind": "sort"}})
     assert missing_for(["array"], {"trace": {"kind": "sort"}, "overlays": {"arrays": [{}]}}) is None
     assert Plan(blocks=["plot"], title="t", idea="i").blocks == ["plot"]
+    calc = {"overlays": {"controls": [{}], "metricCards": [{}]}, "variables": [{"role": "input"}]}
+    assert "formula" in missing_for(["calculator"], calc)  # results must be formulas, not numbers
+    calc["variables"].append({"role": "derived", "expression": "m*12"})
+    assert missing_for(["calculator"], calc) is None
+
+
+def test_a_calculator_gets_inputs_formulas_chart_and_table_but_no_stage():
+    calc = _props(["calculator"])
+    assert calc["elements"]["maxItems"] == 0
+    assert set(calc["overlays"]["properties"]) == {"plots", "tables", "controls", "metricCards"}
+    assert (
+        "expression"
+        in blocks.compose_schema(["calculator"], "groq")["$defs"]["variable"]["properties"]
+    )
 
 
 # ---- detours: extra steps inside the lesson ------------------------------------------

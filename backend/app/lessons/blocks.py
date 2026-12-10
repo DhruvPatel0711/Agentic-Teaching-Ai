@@ -41,6 +41,12 @@ BLOCKS: dict[str, Block] = {
         example="quadratic-explorer",
         keeps_variable_roles=True,
     ),
+    "calculator": Block(
+        "a calculator: inputs the learner sets, exact results, a chart and a table",
+        overlays=frozenset({"plots", "tables", "controls"}),
+        example="sip-calculator",
+        keeps_variable_roles=True,
+    ),
     "array": Block(
         "a sorting algorithm run step by step",
         frozenset({"trace"}),
@@ -57,7 +63,13 @@ BLOCKS: dict[str, Block] = {
     ),
 }
 ALWAYS_OVERLAYS = frozenset({"metricCards"})
-KITS = {"stage": "systems", "plot": "mathematics", "array": "algorithms", "graph": "algorithms"}
+KITS = {
+    "stage": "systems",
+    "plot": "mathematics",
+    "calculator": "mathematics",
+    "array": "algorithms",
+    "graph": "algorithms",
+}
 MIXED_EXAMPLE = "sorting-cost-lesson"  # shows narrated steps, a trace, numbers and a plot together
 
 

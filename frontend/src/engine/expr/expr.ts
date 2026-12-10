@@ -41,6 +41,24 @@ const FUNCTIONS: Record<string, { arity: number; run: (...a: number[]) => number
   tan: { arity: 1, run: Math.tan },
   exp: { arity: 1, run: Math.exp },
   ln: { arity: 1, run: Math.log },
+  log10: { arity: 1, run: Math.log10 },
+  // for calculators and probability: whole numbers only, anything else is not a number (null)
+  fact: { arity: 1, run: (n) => (Number.isInteger(n) && n >= 0 && n <= 170 ? product(1, n) : NaN) },
+  nCr: { arity: 2, run: (n, k) => (Number.isInteger(n) && Number.isInteger(k) && n >= 0 && k >= 0 && k <= n ? choose(n, k) : NaN) },
+}
+
+function product(from: number, to: number): number {
+  let p = 1
+  for (let i = from; i <= to; i++) p *= i
+  return p
+}
+
+/** n choose k, multiplied and divided step by step so it stays exact for large n. */
+function choose(n: number, k: number): number {
+  const m = Math.min(k, n - k)
+  let c = 1
+  for (let i = 1; i <= m; i++) c = (c * (n - m + i)) / i
+  return Math.round(c)
 }
 
 /** Names a formula may use without declaring them. A declared variable of the same name wins. */

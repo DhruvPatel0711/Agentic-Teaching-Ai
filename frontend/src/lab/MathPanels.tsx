@@ -27,19 +27,21 @@ export function EquationView({ eq, store }: { eq: NonNullable<Overlays['equation
 
 export function ValueTable({ table, scene, store }: { table: NonNullable<Overlays['tables']>[number]; scene: Scene; store: VariableStore }) {
   useStoreVersion(store)
-  const expression = scene.overlays?.plots?.flatMap((p) => p.curves).find((c) => c.id === table.curve)?.expression
+  const source = scene.overlays?.plots?.flatMap((p) => p.curves).find((c) => c.id === table.curve)
+  const expression = source?.expression
+  const label = source?.label
   const curve = useMemo(() => (expression ? compileCurve(expression) : null), [expression])
   if (!curve) return null
   const rows = tableRows(curve, (n) => store.get(n) ?? undefined, table.xs)
   return (
     <table className="value-table">
       <caption>{table.title}</caption>
-      <thead><tr><th scope="col">x</th><th scope="col">y</th></tr></thead>
+      <thead><tr><th scope="col">{table.xLabel ?? 'x'}</th><th scope="col">{label ?? 'y'}</th></tr></thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.x}>
             <td>{fmt(r.x)}</td>
-            <td>{r.y === null ? <span title="not defined here">undefined</span> : fmt(r.y)}</td>
+            <td>{r.y === null ? <span title="not defined here">undefined</span> : table.format ? formatValue(r.y, table.format, table.precision ?? 2, table.currency) : fmt(r.y)}</td>
           </tr>
         ))}
       </tbody>

@@ -315,8 +315,15 @@ export interface MetricCard {
 id: Id
 label: string
 variableRef: Id
-format?: ("integer" | "decimal" | "percent" | "seconds")
+/**
+ * money groups thousands, with the card's currency in front; integer and decimal group thousands too.
+ */
+format?: ("integer" | "decimal" | "percent" | "seconds" | "money")
 precision?: number
+/**
+ * A money card's symbol, for example $, €, £ or ₹ (₹ groups as 12,34,567).
+ */
+currency?: string
 thresholds?: Threshold[]
 /**
  * hud puts the number on the drawing itself, top right, like a gauge on a dashboard.
@@ -398,10 +405,10 @@ variableRefs?: Id[]
 export interface Plot {
 id: Id
 title: string
-xMin: number
-xMax: number
-yMin: number
-yMax: number
+xMin: NumberOrVariable
+xMax: NumberOrVariable
+yMin: NumberOrVariable
+yMax: NumberOrVariable
 /**
  * @minItems 1
  * @maxItems 4
@@ -465,6 +472,16 @@ curve: Id
  * @maxItems 15
  */
 xs: number[]
+/**
+ * The first column's name, for example Year; defaults to x.
+ */
+xLabel?: string
+/**
+ * How the values read; money uses currency.
+ */
+format?: ("decimal" | "integer" | "percent" | "money")
+currency?: string
+precision?: number
 }
 /**
  * This interface was referenced by `Scene`'s JSON-Schema

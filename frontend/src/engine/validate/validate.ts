@@ -198,8 +198,10 @@ function checkMeaning(scene: Scene): ValidationIssue[] {
   o.plots?.forEach((pl) => pl.curves.forEach((c) => curveIds.add(c.id)))
   o.plots?.forEach((pl, i) => {
     const base = `overlays.plots[${i}]`
-    if (pl.xMin >= pl.xMax) err('BAD_RANGE', base, `Plot "${pl.id}" has xMin ${pl.xMin} >= xMax ${pl.xMax}.`, 'Make xMin smaller than xMax.', pl.id)
-    if (pl.yMin >= pl.yMax) err('BAD_RANGE', base, `Plot "${pl.id}" has yMin ${pl.yMin} >= yMax ${pl.yMax}.`, 'Make yMin smaller than yMax.', pl.id)
+    if (typeof pl.xMin === 'number' && typeof pl.xMax === 'number' && pl.xMin >= pl.xMax) err('BAD_RANGE', base, `Plot "${pl.id}" has xMin ${pl.xMin} >= xMax ${pl.xMax}.`, 'Make xMin smaller than xMax.', pl.id)
+    if (typeof pl.yMin === 'number' && typeof pl.yMax === 'number' && pl.yMin >= pl.yMax) err('BAD_RANGE', base, `Plot "${pl.id}" has yMin ${pl.yMin} >= yMax ${pl.yMax}.`, 'Make yMin smaller than yMax.', pl.id)
+    // an axis limit may name a variable, so the chart rescales with the inputs
+    for (const k of ['xMin', 'xMax', 'yMin', 'yMax'] as const) if (typeof pl[k] === 'string') needVar(pl[k] as string, `${base}.${k}`)
     pl.curves.forEach((c, j) => {
       try {
         for (const n of dependencies(parse(c.expression))) {

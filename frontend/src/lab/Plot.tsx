@@ -28,19 +28,30 @@ function ticks(min: number, max: number): number[] {
   return out
 }
 
-const fmt = (n: number) => String(Number(n.toFixed(3)))
+// big axis numbers shortened (a growing savings pot reaches millions): 1.5M, 250k
+const fmt = (n: number) =>
+  Math.abs(n) >= 1e6 ? `${Number((n / 1e6).toFixed(2))}M` : Math.abs(n) >= 1e4 ? `${Number((n / 1e3).toFixed(1))}k` : String(Number(n.toFixed(3)))
 
 export function Plot({ plot, store }: { plot: PlotSpec; store: VariableStore }) {
   useStoreVersion(store) // any variable may change the curves
   const svg = useRef<SVGSVGElement>(null)
   const curves = useMemo(() => new Map<string, Curve>(plot.curves.map((c) => [c.id, compileCurve(c.expression)])), [plot])
   const get = (n: string) => store.get(n) ?? undefined
-  const view = { xMin: plot.xMin, xMax: plot.xMax, yMin: plot.yMin, yMax: plot.yMax }
-  const sx = (x: number) => PAD.l + ((x - plot.xMin) / (plot.xMax - plot.xMin)) * (W - PAD.l - PAD.r)
-  const sy = (y: number) => H - PAD.b - ((y - plot.yMin) / (plot.yMax - plot.yMin)) * (H - PAD.t - PAD.b)
-  const xOf = (px: number) => plot.xMin + ((px - PAD.l) / (W - PAD.l - PAD.r)) * (plot.xMax - plot.xMin)
-  const xs = ticks(plot.xMin, plot.xMax)
-  const ys = ticks(plot.yMin, plot.yMax)
+  // an axis limit may follow a variable, so a calculator's chart rescales as its inputs change
+  const limit = (v: number | string, fallback: number) => {
+    const n = typeof v === 'number' ? v : store.get(v)
+    return typeof n === 'number' && Number.isFinite(n) ? n : fallback
+  }
+  const xMin = limit(plot.xMin, 0)
+  const yMin = limit(plot.yMin, 0)
+  const xMax = Math.max(limit(plot.xMax, xMin + 1), xMin + 1e-9)
+  const yMax = Math.max(limit(plot.yMax, yMin + 1), yMin + 1e-9)
+  const view = { xMin, xMax, yMin, yMax }
+  const sx = (x: number) => PAD.l + ((x - xMin) / (xMax - xMin)) * (W - PAD.l - PAD.r)
+  const sy = (y: number) => H - PAD.b - ((y - yMin) / (yMax - yMin)) * (H - PAD.t - PAD.b)
+  const xOf = (px: number) => xMin + ((px - PAD.l) / (W - PAD.l - PAD.r)) * (xMax - xMin)
+  const xs = ticks(xMin, xMax)
+  const ys = ticks(yMin, yMax)
 
   const drag = (xRef: string, e: React.PointerEvent) => {
     const box = svg.current?.getBoundingClientRect()
@@ -70,8 +81,8 @@ export function Plot({ plot, store }: { plot: PlotSpec; store: VariableStore }) 
         <g aria-hidden="true">
           {xs.map((v) => <line key={`gx${v}`} className="grid" x1={sx(v)} x2={sx(v)} y1={PAD.t} y2={H - PAD.b} />)}
           {ys.map((v) => <line key={`gy${v}`} className="grid" x1={PAD.l} x2={W - PAD.r} y1={sy(v)} y2={sy(v)} />)}
-          {plot.yMin <= 0 && plot.yMax >= 0 && <line className="axis strong" x1={PAD.l} x2={W - PAD.r} y1={sy(0)} y2={sy(0)} />}
-          {plot.xMin <= 0 && plot.xMax >= 0 && <line className="axis strong" x1={sx(0)} x2={sx(0)} y1={PAD.t} y2={H - PAD.b} />}
+          {yMin <= 0 && yMax >= 0 && <line className="axis strong" x1={PAD.l} x2={W - PAD.r} y1={sy(0)} y2={sy(0)} />}
+          {xMin <= 0 && xMax >= 0 && <line className="axis strong" x1={sx(0)} x2={sx(0)} y1={PAD.t} y2={H - PAD.b} />}
           {xs.map((v) => <text key={`tx${v}`} className="tick" x={sx(v)} y={H - PAD.b + 16} textAnchor="middle">{fmt(v)}</text>)}
           {ys.map((v) => <text key={`ty${v}`} className="tick" x={PAD.l - 6} y={sy(v) + 4} textAnchor="end">{fmt(v)}</text>)}
         </g>
@@ -94,9 +105,9 @@ export function Plot({ plot, store }: { plot: PlotSpec; store: VariableStore }) 
           const y = typeof x === 'number' ? curves.get(p.curve)?.at(x, get) : null
           if (typeof x !== 'number' || typeof y !== 'number') return null
           const movable = def !== undefined && roleOf(def) === 'input'
-          if (x < plot.xMin || x > plot.xMax || y < plot.yMin || y > plot.yMax) return null
-          const min = def?.constraints?.min ?? plot.xMin
-          const max = def?.constraints?.max ?? plot.xMax
+          if (x < xMin || x > xMax || y < yMin || y > yMax) return null
+          const min = def?.constraints?.min ?? xMin
+          const max = def?.constraints?.max ?? xMax
           const step = def?.constraints?.step ?? (max - min) / 100
           return (
             <g key={p.id} className={movable ? 'dot movable' : 'dot'} transform={`translate(${sx(x)} ${sy(y)})`}>

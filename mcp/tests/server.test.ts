@@ -25,7 +25,7 @@ const textOf = (r: { content: unknown }) => (r.content as { text: string }[])[0]
 test('the tools, the schema and the in-chat player are offered', async () => {
   const { client } = await connect()
   const tools = (await client.listTools()).tools
-  expect(tools.map((t) => t.name).sort()).toEqual(['draw_scene', 'get_template', 'get_visual', 'list_visuals'])
+  expect(tools.map((t) => t.name).sort()).toEqual(['calculate', 'draw_scene', 'get_template', 'get_visual', 'list_visuals'])
   expect(JSON.stringify(tools.find((t) => t.name === 'draw_scene')?._meta)).toContain('ui://aurora/player.html')
   const player = await client.readResource({ uri: 'ui://aurora/player.html' })
   expect((player.contents[0] as { text: string }).text).toContain('<div id="root">')
@@ -74,4 +74,19 @@ test('a lesson of one step is refused like the app refuses it', async () => {
   const refused = await client.callTool({ name: 'draw_scene', arguments: { scene } })
   expect(refused.isError).toBe(true)
   expect(textOf(refused)).toContain('at least 3 steps')
+})
+
+test('a calculator says its exact results in words, and calculate works out new numbers without drawing', async () => {
+  const { client } = await connect()
+  const scene = JSON.parse(textOf(await client.callTool({ name: 'get_template', arguments: { kind: 'calculator' } })))
+  const drawn = textOf(await client.callTool({ name: 'draw_scene', arguments: { scene } }))
+  expect(drawn).toContain('It grows to: ₹11,61,695') // 5,000 a month at 12% for 10 years
+  expect(drawn).toContain('Year | Value')
+  const name = slug(scene.metadata.title)
+  const worked = await client.callTool({ name: 'calculate', arguments: { name, inputs: { m: 10000, r: 14, y: 20 } } })
+  expect(worked.isError).toBeFalsy()
+  expect(textOf(worked)).toContain('You invest: ₹24,00,000')
+  expect(textOf(worked)).toContain('It grows to: ₹1,31,63,463') // checked by hand: 13,163,462.75
+  const wrong = await client.callTool({ name: 'calculate', arguments: { name, inputs: { fv: 5 } } })
+  expect(textOf(wrong)).toContain('calculated, not an input')
 })

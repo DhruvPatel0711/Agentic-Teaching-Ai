@@ -79,8 +79,8 @@ function HudCard({ card, store }: { card: NonNullable<NonNullable<Scene['overlay
   return (
     <div className={`hud-card${r ? ` cat-${r.category}` : ''}`}>
       <span className="hud-label">{card.label}</span>
-      <span className="hud-value" aria-label={`${card.label}: ${formatValue(value, card.format, card.precision)}`}>
-        {formatValue(value, card.format, card.precision)}
+      <span className="hud-value" aria-label={`${card.label}: ${formatValue(value, card.format, card.precision, card.currency)}`}>
+        {formatValue(value, card.format, card.precision, card.currency)}
       </span>
       {r && <span className="hud-rating"><span aria-hidden="true">{CATEGORY_SYMBOL[r.category]}</span> {r.label}</span>}
     </div>
