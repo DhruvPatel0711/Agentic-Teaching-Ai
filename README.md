@@ -92,19 +92,13 @@ Each lesson speaks in Aurora's voice (Kokoro, `af_heart`), and only that voice: 
 | `calculate` | exact results from a saved calculator for the learner's own numbers, without drawing |
 | `list_visuals`, `get_visual` | find a saved diagram, open it to change it |
 
-Build it once (it bundles the app's checker and player from `frontend/`):
+It is published on npm as [`aurora-mcp`](https://www.npmjs.com/package/aurora-mcp). Add it to Claude Code:
 
 ```powershell
-npm ci --prefix frontend; npm ci --prefix mcp; npm run build --prefix mcp
+claude mcp add aurora --scope user -- npx -y aurora-mcp
 ```
 
-Add it to Claude Code:
-
-```powershell
-claude mcp add aurora --scope user -- node C:/path/to/Aurora/mcp/dist/server.js
-```
-
-or to Claude Desktop's `claude_desktop_config.json`: `{ "mcpServers": { "aurora": { "command": "node", "args": ["C:/path/to/Aurora/mcp/dist/server.js"] } } }`. For a one-click Claude Desktop install, pack it as an MCP Bundle with `npx @anthropic-ai/mcpb pack mcp` (the manifest is `mcp/manifest.json`).
+or to Claude Desktop's `claude_desktop_config.json`: `{ "mcpServers": { "aurora": { "command": "npx", "args": ["-y", "aurora-mcp"] } } }`. To run it from this repository instead: `npm ci --prefix frontend; npm ci --prefix mcp; npm run build --prefix mcp`, then point the command at `mcp/dist/server.js`. For a one-click Claude Desktop install, pack it as an MCP Bundle with `npx @anthropic-ai/mcpb pack mcp` (the manifest is `mcp/manifest.json`).
 
 Every tool call is written to `~/Aurora/logs/mcp-calls.jsonl` (one JSON line: time, tool, arguments, result or error, milliseconds), for finding problems later. Settings: `AURORA_HOME` (where diagrams and the log go), `AURORA_MCP_LOG` (`off` turns the log off), `AURORA_API_URL` (a running Aurora, e.g. `http://localhost:8000`, to also save each diagram in its library). Tests: `cd mcp; npm test`.
 
