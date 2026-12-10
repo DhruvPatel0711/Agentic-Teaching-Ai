@@ -1,0 +1,28 @@
+[project]
+name = "aurora-mcp"
+version = "0.1.0"
+description = "An MCP server that lets Claude draw interactive diagrams with Aurora's scene engine"
+authors = [
+    { name = "Dhruv Patel", email = "192692761+DhruvPatel0711@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.29.0",
+    "mcp>=2.3,<3",
+]
+
+[project.scripts]
+aurora-mcp = "aurora_mcp:main"
+
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "anyio>=4.16.0",
+    "pytest>=9.2.0",
+]
+
+[tool.ruff]
+line-length = 110

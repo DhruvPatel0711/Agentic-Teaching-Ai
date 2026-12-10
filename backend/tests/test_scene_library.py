@@ -61,3 +61,16 @@ async def test_saved_scenes_can_be_listed_opened_and_deleted(clean):
 
 async def test_a_scene_without_a_title_is_not_kept():
     assert await scene_library.remember({"elements": [], "timeline": {}}) is None
+
+
+async def test_a_scene_from_outside_is_checked_then_kept(clean):
+    good = {**SCENE, "metadata": {**SCENE["metadata"], "title": "ZZ test from outside"}}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        made = await c.post("/api/scenes", json={"scene": good})
+        assert made.status_code == 201
+        assert (await c.get(f"/api/scenes/{made.json()['id']}")).status_code == 200
+        bad = {**good, "elements": [*good["elements"], {"id": "x", "type": "entity"}]}
+        refused = await c.post("/api/scenes", json={"scene": bad})
+        assert refused.status_code == 422
+        issues = refused.json()["detail"]["issues"]
+        assert issues and all(i["message"] for i in issues)  # each says what is wrong

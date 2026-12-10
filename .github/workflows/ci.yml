@@ -59,3 +59,18 @@ jobs:
           uv run ruff format --check .
           uv run alembic upgrade head
           uv run pytest -q
+
+  mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Lint and test the MCP server
+        working-directory: mcp
+        run: |
+          uv sync --locked
+          uvx ruff check .
+          uvx ruff format --check .
+          uv run pytest -q

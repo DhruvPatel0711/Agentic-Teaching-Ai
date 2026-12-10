@@ -74,6 +74,30 @@ cd frontend
 npm run dev
 ```
 
+## Use it from Claude (MCP)
+
+`mcp/` is an MCP server that lets Claude draw with Aurora's scene engine. Claude says what a diagram shows (parts, links, steps, narration); Aurora checks it, lays it out, routes the arrows and saves it, and Claude gets back a link to open it. A scene that does not pass comes back with each problem and how to fix it, so Claude corrects it and tries again.
+
+| Tool | What it does |
+|---|---|
+| `draw_scene` | check a scene and save it; returns its link |
+| `get_template` | a working example to start from: `lesson`, `comparison`, `explorer` or `algorithm` |
+| `list_visuals`, `get_visual` | find a saved diagram, open it to change it |
+
+The scene JSON Schema is the resource `aurora://scene-schema`. With Aurora running (see Run above), add it to Claude Code:
+
+```powershell
+claude mcp add aurora -- uv run --directory C:/path/to/Aurora/mcp aurora-mcp
+```
+
+or to Claude Desktop's `claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "aurora": { "command": "uv", "args": ["run", "--directory", "C:/path/to/Aurora/mcp", "aurora-mcp"] } } }
+```
+
+Every tool call is written to `logs/mcp-calls.jsonl` (one JSON line: time, tool, arguments, result or error, milliseconds), for finding problems later. `AURORA_MCP_LOG` moves it (`off` turns it off); `AURORA_API_URL` and `AURORA_APP_URL` point at another backend or page address. Tests: `cd mcp; uv run pytest`.
+
 ## Checks
 
 ```powershell
@@ -98,6 +122,7 @@ cd backend; uv run python ../evals/run.py
 ```
 backend/    FastAPI app: chat, documents, boards, review, devices; RAG (app/rag), agent (app/agent), lessons, prompts, migrations, tests
 frontend/   React + Vite + TypeScript: chat, boards, the scene engine (src/engine, src/lab), e2e tests
+mcp/        the MCP server for Claude (tools over Aurora's scene engine)
 evals/      scripted conversations, lesson topics and the doodle check, against the real models
 assets/     README screenshots (frontend/scripts/screens.mjs makes them)
 ```

@@ -10,8 +10,9 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.db import Session
-from app.lessons.generate import whole_lesson
+from app.lessons.generate import missing_for, tidy, whole_lesson
 from app.models import SavedScene
+from app.scenes import validate_scene
 
 router = APIRouter()
 _FILLER = {
@@ -99,3 +100,25 @@ async def delete_saved(scene_id: uuid.UUID):
         if row is not None:
             await db.delete(row)
             await db.commit()
+
+
+class SceneIn(BaseModel):
+    scene: dict
+
+
+@router.post("/api/scenes", status_code=201)
+async def save_scene(body: SceneIn):
+    """Check a scene written outside the app (the MCP server, say) and keep it. A scene that does
+    not pass comes back as a 422 whose issues say what to fix, so the writer can retry."""
+    scene = tidy(body.scene)
+    report = await validate_scene(scene)
+    issues = [{"path": i.path, "message": i.message, "fix": i.suggestion} for i in report.errors]
+    if report.ok and (gap := missing_for([], scene)):
+        issues.append({"path": "timeline.steps", "message": gap, "fix": None})
+    if issues:
+        raise HTTPException(422, {"issues": issues})
+    sid = await remember(scene)
+    if sid is None:
+        untitled = {"path": "metadata.title", "message": "A scene needs a title.", "fix": None}
+        raise HTTPException(422, {"issues": [untitled]})
+    return {"id": str(sid), "title": scene["metadata"]["title"]}
