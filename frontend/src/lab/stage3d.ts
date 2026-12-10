@@ -90,6 +90,21 @@ export function visibleSides(view: View, half: number, halfDepth = half): { from
 /** Rough text width for a label in a small font, so cards and chips can be sized without measuring. */
 export const textWidth = (text: string, px = 12) => Math.ceil(text.length * px * 0.56)
 
+/** An element's name in one line, or two when it is too wide for the space between parts. */
+export function nameLines(name: string, px = 12.5, max = 190): string[] {
+  if (textWidth(name, px) <= max || !name.includes(' ')) return [name]
+  const mid = name.length / 2
+  let cut = -1
+  for (let i = 0; i < name.length; i++) if (name[i] === ' ' && (cut < 0 || Math.abs(i - mid) < Math.abs(cut - mid))) cut = i
+  return [name.slice(0, cut), name.slice(cut + 1)]
+}
+
+/** The size of the pill an element's name sits in. */
+export function namePill(name: string): { w: number; h: number; lines: string[] } {
+  const lines = nameLines(name)
+  return { lines, w: Math.max(...lines.map((l) => textWidth(l, 12.5))) + 16, h: 22 + 15 * (lines.length - 1) }
+}
+
 /** Width and height of a note card for its content. */
 export function cardSize(title: string | undefined, lines: readonly string[]): { w: number; h: number } {
   const widest = Math.max(textWidth(title ?? '', 12) + 4, ...lines.map((l) => textWidth(l, 11)))

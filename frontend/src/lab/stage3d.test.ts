@@ -1,4 +1,4 @@
-import { cardSize, textWidth, visibleSides, zoneOutline } from './stage3d'
+import { cardSize, nameLines, textWidth, visibleSides, zoneOutline } from './stage3d'
 
 const view = { projection: 'isometric' as const, scale: 10 }
 
@@ -30,4 +30,10 @@ test('a zone hugs its members and leaves out an element between them', () => {
   const split = zoneOutline([[0, 0], [4, 0]], [[2, 0]])
   expect(split).toHaveLength(2)
   expect(split.some((r) => inside(r, [2, 0]))).toBe(false)
+})
+
+test('a long name breaks into two lines at the space nearest its middle; a short one stays whole', () => {
+  expect(nameLines('Resolver')).toEqual(['Resolver'])
+  expect(nameLines('Client browser running on a laptop in a busy coffee shop')).toEqual(['Client browser running on a', 'laptop in a busy coffee shop'])
+  expect(nameLines('Supercalifragilisticexpialidociousandmore'.repeat(2))).toHaveLength(1) // nowhere to break
 })

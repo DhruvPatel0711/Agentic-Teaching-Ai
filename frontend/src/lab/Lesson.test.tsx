@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { Lab } from './Lab'
 
-const RESOLVER = 'Resolver (your internet provider)'
+const RESOLVER_NAME = 'Resolver (your internet provider)'
+// a long name is drawn on two lines; match the whole name across them
+const RESOLVER = (_: string, el: Element | null) => el?.tagName === 'text' && el.textContent?.trim() === RESOLVER_NAME
 const stepText = (n: number) => new RegExp(`Step ${n} of 6`)
 
 afterEach(() => {

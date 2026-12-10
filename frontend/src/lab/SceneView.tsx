@@ -9,7 +9,7 @@ import type { Scene, Threshold } from '../engine/schema/types.generated'
 import type { VariableStore } from '../engine/variables/store'
 import { GLYPHS } from './glyphs'
 import { useNumber, usePrefersReducedMotion, useStoreVersion, useVariable } from './hooks'
-import { cardSize, textWidth, visibleSides, zoneOutline } from './stage3d'
+import { cardSize, namePill, textWidth, visibleSides, zoneOutline } from './stage3d'
 
 type El = Scene['elements'][number]
 type Entity = Extract<El, { type: 'entity' }>
@@ -130,12 +130,32 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     at.set(e.id, { world, screen: project(world, view), depth: depth(world, view) })
   })
 
+  // zones drawn: one around every element marks nothing apart, and would cover the whole floor
+  const zonesShown = () => (scene.zones ?? []).filter((z) => shown(z.id) && !scene.elements.every((e) => z.members.includes(e.id)))
+  const zoneRings = (z: NonNullable<Scene['zones']>[number], v: View) => {
+    const at = (ids: readonly string[]) => ids.flatMap((m) => (positions.has(m) ? [[positions.get(m)!.x, positions.get(m)!.y] as const] : []))
+    return zoneOutline(at(z.members), at(scene.elements.map((e) => e.id).filter((id) => !z.members.includes(id))))
+      .filter((r) => r.length >= 3)
+      .map((r) => r.map(([x, y]) => project({ x, y }, v)))
+  }
+
   // A view never crops what is on screen: zoom out and slide until every shape and name fits.
   const fitIn = (c: Camera): Camera => {
     const v = viewFor(c)
-    const ps = scene.elements.filter((e) => shown(e.id) && positions.has(e.id)).map((e) => project(positions.get(e.id)!, v))
-    if (!ps.length) return c
-    const b = { x0: Math.min(...ps.map((p) => p.x)) - 70, x1: Math.max(...ps.map((p) => p.x)) + 70, y0: Math.min(...ps.map((p) => p.y)) - 130, y1: Math.max(...ps.map((p) => p.y)) + 84 } // room above for the legend and numbers over the corners, below for the name pill and the hint line
+    const els = scene.elements.filter((e) => shown(e.id) && positions.has(e.id))
+    if (!els.length) return c
+    // each part with half its name's width either side; each zone with its name off its left corner
+    const sides = els.map((e) => ({ p: project(positions.get(e.id)!, v), half: Math.max(70, namePill(e.label).w / 2 + 8) }))
+    const zoneNames = zonesShown().flatMap((z) => {
+      const corner = zoneRings(z, v).flat().reduce<Point | null>((a, p) => (!a || p.x < a.x ? p : a), null)
+      return corner ? [corner.x - textWidth(z.label, 11.5) - 30] : []
+    })
+    const b = {
+      x0: Math.min(...sides.map((s) => s.p.x - s.half), ...zoneNames),
+      x1: Math.max(...sides.map((s) => s.p.x + s.half)),
+      y0: Math.min(...sides.map((s) => s.p.y)) - 130, // room above for the legend and numbers over the corners
+      y1: Math.max(...sides.map((s) => s.p.y)) + 84 + 15, // below for a two-line name pill and the hint line
+    }
     const zoom = Math.min(c.zoom, frame.w / (b.x1 - b.x0), frame.h / (b.y1 - b.y0))
     // screen = c + pan + zoom * (p - c); keep [b0, b1] inside [frame.min, frame.min + size]
     const fit = (pan: number, mid: number, b0: number, b1: number, min: number, size: number) =>
@@ -236,9 +256,9 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
       setCam((c) => fitIn(drag(c, e.key === 'ArrowLeft' ? -step / 0.4 : e.key === 'ArrowRight' ? step / 0.4 : 0, e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0)))
     } else if (e.key === '+' || e.key === '=') setCam((c) => zoomAt(c, 1.15, { x: 0, y: 0 }))
     else if (e.key === '-') setCam((c) => zoomAt(c, 1 / 1.15, { x: 0, y: 0 }))
-    else if (e.key === '0') setCam(goal)
+    else if (e.key === '0') setCam(fitIn(goal))
   }
-  const dirty = !same(cam, goal) && !(preset?.focus?.length)
+  const dirty = !same(cam, fitIn(goal)) && !(preset?.focus?.length) // home is the step's view, fitted to what is on screen
   const dragged = () => gesture.current.moved >= 4
 
   // ---- packets: a dot travels along a connector when the matching event happens ------------
@@ -284,9 +304,10 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     const b = positions.get(r.target)
     if (!a || !b || r.source === r.target) continue
     const others = scene.elements.filter((e) => e.id !== r.source && e.id !== r.target).flatMap((e) => (positions.has(e.id) ? [positions.get(e.id)!] : []))
-    // the way back between the same two elements runs in its own lane beside the way there
-    const back = (scene.relations ?? []).some((o) => o !== r && o.source === r.target && o.target === r.source && paths.has(o.id)) ? 0.3 : 0
-    paths.set(r.id, route(a, b, others).map((w) => project({ x: w.x + back, y: w.y + back, z: 0.02 }, view)))
+    // each further connector between the same two elements (either way) runs in its own lane beside the others
+    const pair = (o: { source: string; target: string }) => [o.source, o.target].sort().join('|')
+    const lane = 0.3 * (scene.relations ?? []).filter((o) => o !== r && pair(o) === pair(r) && paths.has(o.id)).length
+    paths.set(r.id, route(a, b, others).map((w) => project({ x: w.x + lane, y: w.y + lane, z: 0.02 }, view)))
   }
 
   // connector tags take the first spot along their path that covers no other tag, shape or element name
@@ -295,7 +316,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
     const s = at.get(e.id)!.screen
     const tall = heightOf(e) * 30
     return [
-      { x: s.x, y: s.y + (e.type === 'crowd' ? 22 : 40), w: textWidth(e.label, 12.5) + 8, h: 18, id: e.id },
+      { x: s.x, y: s.y + (e.type === 'crowd' ? 22 : 40) + (namePill(e.label).h - 22) / 2, w: namePill(e.label).w, h: namePill(e.label).h - 4, id: e.id },
       { x: s.x, y: s.y - tall / 2, w: 76, h: tall + 30, id: e.id },
     ]
   })
@@ -376,7 +397,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onDoubleClick={() => setCam(goal)}
+        onDoubleClick={() => setCam(fitIn(goal))}
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={onKeyDown}
       >
@@ -393,12 +414,8 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
         <g transform={`translate(${frame.cx + cam.panX} ${frame.cy + cam.panY}) scale(${cam.zoom}) translate(${-frame.cx} ${-frame.cy})`}>
           {scene.stage?.grid !== false && <Grid at={at} view={view} />}
 
-          {/* a zone around every element marks nothing apart, and would cover the whole floor */}
-          {(scene.zones ?? []).filter((z) => shown(z.id) && !scene.elements.every((e) => z.members.includes(e.id))).map((z) => {
-            const at = (ids: readonly string[]) => ids.flatMap((m) => (positions.has(m) ? [[positions.get(m)!.x, positions.get(m)!.y] as const] : []))
-            const rings = zoneOutline(at(z.members), at(scene.elements.map((e) => e.id).filter((id) => !z.members.includes(id))))
-              .filter((r) => r.length >= 3)
-              .map((r) => r.map(([x, y]) => project({ x, y }, view)))
+          {zonesShown().map((z) => {
+            const rings = zoneRings(z, view)
             if (rings.length === 0) return null
             const all = rings.flat()
             const left = all.reduce((a, p) => (p.x < a.x ? p : a), all[0]) // its name sits off the left corner, clear of the names inside
@@ -505,7 +522,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
       </svg>
       <div className="stage-hint" aria-hidden="true">drag to turn · shift-drag to move · scroll to zoom · double-click to reset</div>
       {dirty && (
-        <button type="button" className="reset-view" onClick={() => setCam(goal)}>
+        <button type="button" className="reset-view" onClick={() => setCam(fitIn(goal))}>
           Reset view
         </button>
       )}
@@ -750,17 +767,21 @@ function Decorations({ el, scene, store, visible }: { el: El; scene: Scene; stor
   const statuses = scene.overlays?.statuses?.filter((s) => s.target === el.id && on(s.id)) ?? []
   const labels = scene.overlays?.labels?.filter((l) => l.target === el.id && on(l.id)) ?? []
   const base = el.type === 'crowd' ? 26 : 44
+  const name = namePill(el.label)
+  const more = name.h - 22 // a name on two lines pushes what sits under it down
   return (
     <g>
       <g className="pill element-pill" transform={`translate(0 ${base - 4})`}>
-        <rect x={-(textWidth(el.label, 12.5) + 16) / 2} y={-11} width={textWidth(el.label, 12.5) + 16} height={22} rx={11} />
-        <text className="element-label" y={4}>{el.label}</text>
+        <rect x={-name.w / 2} y={-11} width={name.w} height={name.h} rx={11} />
+        <text className="element-label" y={4}>
+          {name.lines.map((l, i) => <tspan key={i} x={0} dy={i ? 15 : 0}>{i ? ` ${l}` : l}</tspan>)}
+        </text>
       </g>
       {labels.map((l, i) => (
-        <ValueLabel key={l.id} text={l.text} valueRef={l.valueRef} store={store} y={base + 17 + i * 16} />
+        <ValueLabel key={l.id} text={l.text} valueRef={l.valueRef} store={store} y={base + 17 + more + i * 16} />
       ))}
       {statuses.map((s, i) => (
-        <StatusChip key={s.id} variableRef={s.variableRef} thresholds={s.thresholds} store={store} y={base + 17 + (labels.length + i) * 16 + 8} />
+        <StatusChip key={s.id} variableRef={s.variableRef} thresholds={s.thresholds} store={store} y={base + 17 + more + (labels.length + i) * 16 + 8} />
       ))}
     </g>
   )

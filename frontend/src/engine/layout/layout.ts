@@ -45,7 +45,7 @@ function spread(out: Map<string, World>): Map<string, World> {
 }
 
 function place(scene: Scene, loose: Scene['elements'], out: Map<string, World>) {
-  const g = new dagre.graphlib.Graph().setGraph({ rankdir: 'LR', nodesep: GAP, ranksep: GAP * 2 })
+  const g = new dagre.graphlib.Graph().setGraph({ rankdir: 'LR', nodesep: GAP, ranksep: GAP * 2, edgesep: GAP / 2 }) // dagre's defaults are pixels; ours are world units
   g.setDefaultEdgeLabel(() => ({}))
   const ids = new Set(loose.map((e) => e.id))
   for (const e of loose) g.setNode(e.id, { width: NODE, height: NODE })
@@ -56,11 +56,43 @@ function place(scene: Scene, loose: Scene['elements'], out: Map<string, World>) 
   // units so connectors between neighbours run straight along the grid.
   const placed = [...out.values()]
   const right = placed.length ? Math.max(...placed.map((p) => p.x)) + NODE + GAP : 0
-  const minX = Math.min(...loose.map((e) => g.node(e.id).x))
-  const minY = Math.min(...loose.map((e) => g.node(e.id).y))
+  const folded = fold(new Map(loose.map((e) => [e.id, { x: g.node(e.id).x, y: g.node(e.id).y }])))
+  const minX = Math.min(...[...folded.values()].map((p) => p.x))
+  const minY = Math.min(...[...folded.values()].map((p) => p.y))
   const snap = (v: number) => Math.round(v * 2) / 2
-  for (const e of loose) {
-    const n = g.node(e.id)
-    out.set(e.id, { x: snap(right + (n.x - minX)), y: snap(n.y - minY) })
+  for (const [id, p] of folded) out.set(id, { x: snap(right + (p.x - minX)), y: snap(p.y - minY) })
+}
+
+const COLUMN = 4 // parts in one column of a rank before it splits into another column beside it
+const ROW = 5 // ranks in one row before the chain turns back underneath
+
+/**
+ * Keeps a laid-out graph roughly square, so it is drawn big enough to read: a tall rank (a hub
+ * with many spokes) splits into side-by-side columns, and a long chain of ranks snakes into rows,
+ * left to right then right to left, so each rank stays next to the one before it.
+ */
+export function fold(at: Map<string, World>): Map<string, World> {
+  const byX = new Map<number, [string, World][]>()
+  for (const [id, p] of at) {
+    const x = Math.round(p.x * 2) / 2
+    byX.set(x, [...(byX.get(x) ?? []), [id, p]])
   }
+  const ranks = [...byX.entries()].sort((a, b) => a[0] - b[0])
+  if (ranks.length <= ROW && ranks.every(([, r]) => r.length <= COLUMN)) return at
+  const columns: [string, World][][] = []
+  for (const [, rank] of ranks) {
+    const ordered = rank.sort((a, b) => a[1].y - b[1].y)
+    for (let i = 0; i < ordered.length; i += COLUMN) columns.push(ordered.slice(i, i + COLUMN))
+  }
+  const stepX = NODE + GAP * 2
+  const stepY = NODE + GAP + 0.5
+  const rowHeight = Math.max(...columns.map((c) => c.length)) * stepY + GAP * 2
+  const out = new Map<string, World>()
+  columns.forEach((column, c) => {
+    const row = Math.floor(c / ROW)
+    const across = row % 2 === 0 ? c % ROW : ROW - 1 - (c % ROW)
+    const top = ((rowHeight - GAP * 2) / stepY - column.length) * stepY / 2 // a short column sits in the middle of its row
+    column.forEach(([id], k) => out.set(id, { x: across * stepX, y: row * rowHeight + top + k * stepY }))
+  })
+  return out
 }

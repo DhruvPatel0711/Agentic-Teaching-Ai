@@ -40,3 +40,13 @@ test('a tight layout is spread out, keeping its shape', () => {
   expect(p.get('b')).toEqual({ x: 4, y: 0 })
   expect(p.get('c')).toEqual({ x: 4, y: 4 })
 })
+
+test('a hub with many spokes splits into columns, and a long chain snakes into rows', () => {
+  const spokes = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+  const hub = elementPositions(scene([el('hub'), ...spokes.map((s) => el(s))], spokes.map((s) => ({ id: s, source: 'hub', target: s, direction: 'directed' }))))
+  expect(new Set(spokes.map((s) => hub.get(s)!.x)).size).toBe(2) // two columns of four
+  const ids = Array.from({ length: 10 }, (_, i) => `k${i}`)
+  const chain = elementPositions(scene(ids.map((id) => el(id)), ids.slice(1).map((id, i) => ({ id: `r${i}`, source: ids[i], target: id, direction: 'directed' }))))
+  expect(new Set(ids.map((id) => chain.get(id)!.y)).size).toBe(2) // two rows
+  expect(chain.get('k5')!.x).toBe(chain.get('k4')!.x) // the turn: the next part sits under the last
+})
