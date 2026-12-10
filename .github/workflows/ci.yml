@@ -64,13 +64,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
         with:
-          enable-cache: true
-      - name: Lint and test the MCP server
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            mcp/package-lock.json
+      # the server bundles the app's scene checker and player, so it builds from the frontend's sources
+      - name: Install
+        run: npm ci --prefix frontend && npm ci --prefix mcp
+      - name: Build, type-check, test the MCP server
         working-directory: mcp
         run: |
-          uv sync --locked
-          uvx ruff check .
-          uvx ruff format --check .
-          uv run pytest -q
+          npm run build
+          npm run typecheck
+          npm test

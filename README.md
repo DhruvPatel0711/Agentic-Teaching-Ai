@@ -76,27 +76,34 @@ npm run dev
 
 ## Use it from Claude (MCP)
 
-`mcp/` is an MCP server that lets Claude draw with Aurora's scene engine. Claude says what a diagram shows (parts, links, steps, narration); Aurora checks it, lays it out, routes the arrows and saves it, and Claude gets back a link to open it. A scene that does not pass comes back with each problem and how to fix it, so Claude corrects it and tries again.
+`mcp/` is an MCP server that lets Claude draw with Aurora's scene engine, and needs only Node 20+: no Python, no database, no running app. Claude says what a diagram shows (parts, links, steps, narration); the server checks it with the app's own rules, and:
+
+- **plays it inside the chat** in apps that show MCP Apps (Claude Desktop, claude.ai): steps, narration and turning, in the conversation;
+- **saves it as one HTML file** in `~/Aurora/visuals/` that opens in any browser, offline (this is what you get in Claude Code, which runs in a terminal).
+
+A scene with problems is not saved; Claude gets each problem and how to fix it, and tries again.
 
 | Tool | What it does |
 |---|---|
-| `draw_scene` | check a scene and save it; returns its link |
+| `draw_scene` | check a scene, play it in the chat, save it as a file |
 | `get_template` | a working example to start from: `lesson`, `comparison`, `explorer` or `algorithm` |
 | `list_visuals`, `get_visual` | find a saved diagram, open it to change it |
 
-The scene JSON Schema is the resource `aurora://scene-schema`. With Aurora running (see Run above), add it to Claude Code:
+Build it once (it bundles the app's checker and player from `frontend/`):
 
 ```powershell
-claude mcp add aurora -- uv run --directory C:/path/to/Aurora/mcp aurora-mcp
+npm ci --prefix frontend; npm ci --prefix mcp; npm run build --prefix mcp
 ```
 
-or to Claude Desktop's `claude_desktop_config.json`:
+Add it to Claude Code:
 
-```json
-{ "mcpServers": { "aurora": { "command": "uv", "args": ["run", "--directory", "C:/path/to/Aurora/mcp", "aurora-mcp"] } } }
+```powershell
+claude mcp add aurora --scope user -- node C:/path/to/Aurora/mcp/dist/server.js
 ```
 
-Every tool call is written to `logs/mcp-calls.jsonl` (one JSON line: time, tool, arguments, result or error, milliseconds), for finding problems later. `AURORA_MCP_LOG` moves it (`off` turns it off); `AURORA_API_URL` and `AURORA_APP_URL` point at another backend or page address. Tests: `cd mcp; uv run pytest`.
+or to Claude Desktop's `claude_desktop_config.json`: `{ "mcpServers": { "aurora": { "command": "node", "args": ["C:/path/to/Aurora/mcp/dist/server.js"] } } }`. For a one-click Claude Desktop install, pack it as an MCP Bundle with `npx @anthropic-ai/mcpb pack mcp` (the manifest is `mcp/manifest.json`).
+
+Every tool call is written to `~/Aurora/logs/mcp-calls.jsonl` (one JSON line: time, tool, arguments, result or error, milliseconds), for finding problems later. Settings: `AURORA_HOME` (where diagrams and the log go), `AURORA_MCP_LOG` (`off` turns the log off), `AURORA_API_URL` (a running Aurora, e.g. `http://localhost:8000`, to also save each diagram in its library). Tests: `cd mcp; npm test`.
 
 ## Checks
 
@@ -122,7 +129,7 @@ cd backend; uv run python ../evals/run.py
 ```
 backend/    FastAPI app: chat, documents, boards, review, devices; RAG (app/rag), agent (app/agent), lessons, prompts, migrations, tests
 frontend/   React + Vite + TypeScript: chat, boards, the scene engine (src/engine, src/lab), e2e tests
-mcp/        the MCP server for Claude (tools over Aurora's scene engine)
+mcp/        the MCP server for Claude: draws with the scene engine, plays in the chat (Node only)
 evals/      scripted conversations, lesson topics and the doodle check, against the real models
 assets/     README screenshots (frontend/scripts/screens.mjs makes them)
 ```
