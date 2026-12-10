@@ -107,6 +107,14 @@ export function charAt(text: string, fraction: number): number {
   return at
 }
 
+// A diagram drawn by Aurora's MCP server carries its narration already spoken, one clip per step,
+// in Aurora's own voice. While such clips are set, they are the only voice: the browser's never
+// stands in, and a step without a clip stays silent for its reading time.
+let baked: ReadonlyMap<string, string> | null = null
+export function setBakedVoice(clips: Record<string, string> | null) {
+  baked = clips ? new Map(Object.entries(clips)) : null
+}
+
 /**
  * Reads text aloud, one group at a time. With the natural voice each group is made by the server
  * while the one before plays; with the browser's voice, sentence by sentence so punctuation can
@@ -116,7 +124,8 @@ export function charAt(text: string, fraction: number): number {
 export function useVoice() {
   const { pref: choice, natural } = useVoicePref()
   const browser = voiceAvailable()
-  const supported = browser || natural
+  const clips = baked
+  const supported = clips ? true : browser || natural
   const ticket = useRef(0)
   const audio = useRef<HTMLAudioElement | null>(null)
   const urls = useRef<string[]>([])
@@ -220,24 +229,56 @@ export function useVoice() {
     void run(0)
   }, [browser, choice.voice, speakBrowser])
 
+  const speakBaked = useCallback(({ text, rate, onWord, onEnd }: Speak, mine: number) => {
+    const finish = () => {
+      if (mine !== ticket.current) return
+      cancelAnimationFrame(frame.current)
+      setSpeaking(false)
+      setAt(-1)
+      onEnd?.()
+    }
+    const url = clips?.get(text)
+    if (!url) {
+      window.setTimeout(finish, (text.split(/\s+/).length * 350) / rate) // no clip: silent, for the time it takes to read
+      return
+    }
+    const el = new Audio(url)
+    el.playbackRate = rate
+    audio.current = el
+    const tick = () => {
+      if (mine !== ticket.current) return
+      if (el.duration > 0) {
+        const index = charAt(text, el.currentTime / el.duration)
+        setAt(index)
+        onWord?.(index)
+      }
+      frame.current = requestAnimationFrame(tick)
+    }
+    el.onplay = () => { if (mine === ticket.current) { setSpeaking(true); frame.current = requestAnimationFrame(tick) } }
+    el.onended = finish
+    el.onerror = finish
+    el.play().catch(finish) // the page may not play sound until the learner has touched it
+  }, [clips])
+
   const speak = useCallback((args: Speak) => {
     if (!supported) return
     const mine = ++ticket.current
     cancelAnimationFrame(frame.current)
     audio.current?.pause()
     if (voiceAvailable()) window.speechSynthesis.cancel()
-    if (natural) speakNatural(args, mine)
+    if (clips) speakBaked(args, mine)
+    else if (natural) speakNatural(args, mine)
     else speakBrowser(args, mine)
-  }, [supported, natural, speakNatural, speakBrowser])
+  }, [supported, clips, natural, speakBaked, speakNatural, speakBrowser])
 
   useEffect(() => cancel, [cancel]) // never leave a voice talking on a closed page
 
   /** Ask the server to make the first words ahead of time (it keeps them), so playing them starts at once. */
   const prepare = useCallback((text: string, rate: number) => {
-    const g = natural ? groups(text)[0] : undefined
+    const g = natural && !clips ? groups(text)[0] : undefined
     if (!g) return
     void fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.slice(g.start, g.end), voice: choice.voice, speed: Math.min(2, Math.max(0.6, rate)) }) }).catch(() => {})
-  }, [natural, choice.voice])
+  }, [natural, clips, choice.voice])
 
   return { supported, speaking, at, speak, cancel, prepare }
 }

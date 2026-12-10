@@ -83,6 +83,8 @@ npm run dev
 
 A scene with problems is not saved; Claude gets each problem and how to fix it, and tries again.
 
+Each lesson speaks in Aurora's voice (Kokoro, `af_heart`), and only that voice: the narration is spoken once when the diagram is drawn and kept inside it (about 50 KB per step as MP3), so it sounds the same in any browser, offline, and in the chat; no robotic browser voice ever stands in. The voice comes from a running Aurora (`AURORA_API_URL`) when there is one, otherwise from Kokoro inside the server, which downloads its model once (about 330 MB, into `~/Aurora/models`) and voices a five-step lesson in about 15 seconds on a laptop CPU. `AURORA_VOICE=off` makes silent diagrams.
+
 | Tool | What it does |
 |---|---|
 | `draw_scene` | check a scene, play it in the chat, save it as a file |

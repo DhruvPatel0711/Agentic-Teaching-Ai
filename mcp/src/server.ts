@@ -5,7 +5,8 @@
 //
 // Settings (all optional): AURORA_HOME, where diagrams and the call log go (default ~/Aurora);
 // AURORA_MCP_LOG, the call log file ("off" turns it off); AURORA_API_URL, a running Aurora app to
-// also save each diagram into (for example http://localhost:8000).
+// also save each diagram into and to speak with (for example http://localhost:8000); AURORA_VOICE,
+// "off" for silent diagrams.
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { McpServer } from '@modelcontextprotocol/server'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -15,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import schema from '../../frontend/src/engine/schema/scene.schema.json'
 import { validateScene, type ValidationIssue } from '../../frontend/src/engine/validate/validate'
+import { narrate, VOICE } from './voice'
 import algorithm from '../../frontend/src/fixtures/scenes/bubble-sort.json'
 import lesson from '../../frontend/src/fixtures/scenes/dns-lesson.json'
 import comparison from '../../frontend/src/fixtures/scenes/latency-lesson.json'
@@ -25,7 +27,7 @@ const PLAYER = 'ui://aurora/player.html'
 const TEMPLATES = { lesson, comparison, explorer, algorithm } as const
 const MIN_STEPS = 3 // the app's rule: a lesson with a Play button has at least three steps
 
-export type Settings = { home: string; log: string; api?: string; dist: string }
+export type Settings = { home: string; log: string; api?: string; dist: string; voice: boolean; voiceBudgetMs: number }
 
 export function settings(env = process.env): Settings {
   const home = env.AURORA_HOME ?? join(homedir(), 'Aurora')
@@ -34,10 +36,12 @@ export function settings(env = process.env): Settings {
     log: env.AURORA_MCP_LOG ?? join(home, 'logs', 'mcp-calls.jsonl'),
     api: env.AURORA_API_URL?.replace(/\/$/, ''),
     dist: dirname(fileURLToPath(import.meta.url)), // the built pages sit beside the server
+    voice: env.AURORA_VOICE !== 'off',
+    voiceBudgetMs: 40_000, // inside a chat's patience for one tool call
   }
 }
 
-type Result = { content: { type: 'text'; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean }
+type Result = { content: { type: 'text'; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean; _meta?: Record<string, unknown> }
 const text = (t: string, extra: Partial<Result> = {}): Result => ({ content: [{ type: 'text', text: t }], ...extra })
 
 /** One JSON line per call: when, which tool, its arguments, what it returned or the error, ms. Never stdout. */
@@ -130,12 +134,19 @@ export function createServer(s: Settings = settings()) {
       const name = slug(title)
       mkdirSync(visuals, { recursive: true })
       writeFileSync(join(visuals, `${name}.json`), JSON.stringify(scene, null, 2))
+      // the narration, spoken once in Aurora's voice and kept in the diagram
+      const steps = ((scene.timeline as { steps?: { narration?: string }[] } | undefined)?.steps ?? []).map((st) => st.narration ?? '')
+      const voiced = s.voice && steps.some((t) => t.trim())
+        ? await narrate(steps, { api: s.api, models: join(s.home, 'models'), cache: join(s.home, 'voice'), budgetMs: s.voiceBudgetMs })
+        : { clips: {}, missing: 0 }
       const page = readFileSync(join(s.dist, 'share.html'), 'utf8')
         .replace('__TUTOR_TITLE__', () => escapeHtml(title))
         .replace('__TUTOR_PAYLOAD__', () => scriptSafe(JSON.stringify(scene)))
+        .replace('__AURORA_VOICE__', () => scriptSafe(JSON.stringify(voiced.clips)))
       const file = join(visuals, `${name}.html`)
       writeFileSync(file, page)
-      const out: Record<string, unknown> = { title, file, open: pathToFileURL(file).href }
+      const spoken = Object.keys(voiced.clips).length
+      const out: Record<string, unknown> = { title, file, open: pathToFileURL(file).href, voice: { name: VOICE, steps: spoken, missing: voiced.missing } }
       if (s.api) {
         try {
           const r = await fetch(`${s.api}/api/scenes`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scene }), signal: AbortSignal.timeout(5000) })
@@ -144,7 +155,11 @@ export function createServer(s: Settings = settings()) {
           // the app is not running: the file is enough
         }
       }
-      return text(`Drew "${title}". It plays in the chat where the chat can show it; the file opens in any browser: ${out.open}`, { structuredContent: out })
+      const voiceNote = voiced.missing ? ` ${voiced.missing} step(s) have no voice yet (the voice is still loading); draw it again in a minute to add it.` : ''
+      return {
+        ...text(`Drew "${title}". It plays in the chat where the chat can show it; the file opens in any browser: ${out.open}${voiceNote}`, { structuredContent: out }),
+        _meta: { 'aurora/voice': voiced.clips }, // for the in-chat player; kept out of Claude's context
+      }
     }),
   )
 

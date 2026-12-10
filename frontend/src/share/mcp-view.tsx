@@ -11,6 +11,7 @@ import '../index.css'
 import type { Scene } from '../engine/schema/types.generated'
 import { validateScene } from '../engine/validate/validate'
 import { SceneBody } from '../lab/SceneBody'
+import { setBakedVoice } from '../lab/voice'
 
 function View() {
   const [scene, setScene] = useState<Scene | null>(null)
@@ -25,6 +26,8 @@ function View() {
     }
     app.ontoolresult = (result) => {
       if (result.isError || !sent) return // refused: Claude reads the problems and draws again
+      // the narration, spoken in Aurora's voice, rides in the result's metadata (not shown to Claude)
+      setBakedVoice(((result._meta as Record<string, unknown> | undefined)?.['aurora/voice'] as Record<string, string> | undefined) ?? {})
       const check = validateScene(sent)
       if (check.ok) setScene(sent as Scene)
       else setProblem('This scene did not pass the check, so it was not drawn.')

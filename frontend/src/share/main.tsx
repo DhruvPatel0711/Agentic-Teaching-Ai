@@ -8,6 +8,11 @@ import '../index.css'
 import { validateScene } from '../engine/validate/validate'
 import type { Scene } from '../engine/schema/types.generated'
 import { SceneBody } from '../lab/SceneBody'
+import { setBakedVoice } from '../lab/voice'
+
+// a page made by Aurora's MCP server carries its narration, spoken in Aurora's voice
+const voice = document.getElementById('voice-data')?.textContent
+if (voice && !voice.startsWith('__')) setBakedVoice(JSON.parse(voice) as Record<string, string>)
 
 function Shared() {
   const raw = document.getElementById('scene-data')?.textContent ?? ''

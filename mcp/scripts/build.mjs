@@ -25,7 +25,8 @@ async function page(entry, name, dataId) {
   })
   const file = (ext) => out.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? ''
   const js = file('.js').replaceAll('</script', '<\/script')
-  const data = dataId ? `<script type="application/json" id="${dataId}">__TUTOR_PAYLOAD__</script>\n` : ''
+  // the saved page also carries the narration spoken in Aurora's voice (filled in by the server)
+  const data = dataId ? `<script type="application/json" id="${dataId}">__TUTOR_PAYLOAD__</script>\n<script type="application/json" id="voice-data">__AURORA_VOICE__</script>\n` : ''
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -53,6 +54,8 @@ await build({
   format: 'esm',
   target: 'node20',
   outfile: 'dist/server.js',
+  // the voice model's runtime has native parts and LGPL code: installed beside the server, not bundled
+  external: ['kokoro-js', '@huggingface/transformers', '@breezystack/lamejs'],
   banner: { js: '#!/usr/bin/env node\nimport { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
   logLevel: 'warning',
 })

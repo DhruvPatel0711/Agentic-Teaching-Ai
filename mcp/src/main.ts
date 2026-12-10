@@ -1,5 +1,10 @@
 // The program npx and Claude start: Aurora's server over stdin and stdout.
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
-import { createServer } from './server'
+import { join } from 'node:path'
+import { createServer, settings } from './server'
+import { warm } from './voice'
 
-await createServer().connect(new StdioServerTransport())
+const s = settings()
+await createServer(s).connect(new StdioServerTransport())
+// load the voice now, so the first drawing need not wait for it (unless an Aurora app speaks for us)
+if (s.voice && !s.api) void warm(join(s.home, 'models')).catch(() => {})

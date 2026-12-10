@@ -13,7 +13,7 @@ beforeAll(() => {
 
 async function connect() {
   const home = mkdtempSync(join(tmpdir(), 'aurora-'))
-  const s: Settings = { home, log: join(home, 'calls.jsonl'), dist }
+  const s: Settings = { home, log: join(home, 'calls.jsonl'), dist, voice: false, voiceBudgetMs: 0 }
   const [a, b] = InMemoryTransport.createLinkedPair()
   await createServer(s).connect(a)
   const client = new Client({ name: 'test', version: '1' })
