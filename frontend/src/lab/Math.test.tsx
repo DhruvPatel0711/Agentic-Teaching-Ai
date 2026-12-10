@@ -45,3 +45,16 @@ test('the explorer has no automatic accessibility violations', async () => {
   const r = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 })
+
+test('typing a number is not fought key by key: 10000 passes through 1, 10, 100 and lands as typed', () => {
+  render(<Lab name="sip" />)
+  const monthly = screen.getByLabelText(/Monthly investment/)
+  for (const typed of ['', '1', '10', '100', '1000', '10000']) fireEvent.change(monthly, { target: { value: typed } })
+  fireEvent.blur(monthly)
+  expect(monthly).toHaveValue(10000)
+  expect(screen.getByText('₹12,00,000')).toBeInTheDocument() // 10,000 a month for 10 years
+  fireEvent.change(monthly, { target: { value: '5' } }) // below the minimum: kept while typing...
+  expect(monthly).toHaveValue(5)
+  fireEvent.blur(monthly) // ...and clamped when you leave the field
+  expect(monthly).toHaveValue(500)
+})

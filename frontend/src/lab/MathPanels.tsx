@@ -5,6 +5,7 @@ import { compileCurve, fillTemplate, tableRows } from '../engine/math/curve'
 import type { Scene } from '../engine/schema/types.generated'
 import { formatValue } from '../engine/format/format'
 import type { VariableStore } from '../engine/variables/store'
+import { NumberField } from './Controls'
 import { useStoreVersion, useVariable } from './hooks'
 
 type Overlays = NonNullable<Scene['overlays']>
@@ -124,16 +125,18 @@ function StoreControl({ control, store }: { control: NonNullable<Overlays['contr
           {!control.options?.some((o) => o.value === value) && <option value={String(value)}>Custom ({show(def, value)})</option>}
           {control.options?.map((o) => <option key={o.label} value={String(o.value)}>{o.label}</option>)}
         </select>
-      ) : (
+      ) : control.kind === 'slider' ? (
         <input
           id={control.id}
-          type={control.kind === 'slider' ? 'range' : 'number'}
+          type="range"
           min={def.constraints?.min}
           max={def.constraints?.max}
           step={def.constraints?.step ?? 'any'}
           value={typeof value === 'number' ? value : ''}
           onChange={(e) => change(e.target.value)}
         />
+      ) : (
+        <NumberField id={control.id} min={def.constraints?.min} max={def.constraints?.max} step={def.constraints?.step} value={value} disabled={false} onCommit={change} />
       )}
       {(refused ?? def.description) && <p className={refused ? 'hint warn' : 'hint'}>{refused ?? def.description}</p>}
     </div>

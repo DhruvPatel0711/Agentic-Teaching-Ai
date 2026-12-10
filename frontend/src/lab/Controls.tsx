@@ -85,6 +85,38 @@ function ScenarioSelect({ control, scene, runner }: { control: Control; scene: S
   )
 }
 
+/**
+ * A typed number that is not fought while being typed: the half-written number stays as typed and
+ * only reaches the calculation once it is within range (typing 10000 passes through 1, 10, 100,
+ * which a minimum of 500 would otherwise snap up at every key). Leaving the field, or Enter,
+ * commits what is there, and the store clamps it.
+ */
+export function NumberField({ id, min, max, step, value, disabled, onCommit }: { id: string; min?: number; max?: number; step?: number; value: unknown; disabled: boolean; onCommit: (raw: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null) // null: show the stored value
+  const fits = (n: number) => (min === undefined || n >= min) && (max === undefined || n <= max)
+  return (
+    <input
+      id={id}
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      value={draft ?? (typeof value === 'number' ? value : '')}
+      disabled={disabled}
+      onChange={(e) => {
+        const typed = e.target.value
+        setDraft(typed)
+        if (typed !== '' && Number.isFinite(Number(typed)) && fits(Number(typed))) onCommit(typed)
+      }}
+      onBlur={() => {
+        if (draft !== null && draft !== '') onCommit(draft)
+        setDraft(null)
+      }}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+    />
+  )
+}
+
 function ValueControl({ control, runner }: { control: Control; runner: SimulationRunner }) {
   const { store } = runner
   const state = useRunnerState(runner)
@@ -122,16 +154,7 @@ function ValueControl({ control, runner }: { control: Control; runner: Simulatio
         />
       )}
       {control.kind === 'number' && (
-        <input
-          id={control.id}
-          type="number"
-          min={def.constraints?.min}
-          max={def.constraints?.max}
-          step={def.constraints?.step}
-          value={typeof value === 'number' ? value : ''}
-          disabled={locked}
-          onChange={(e) => change(e.target.value)}
-        />
+        <NumberField id={control.id} min={def.constraints?.min} max={def.constraints?.max} step={def.constraints?.step} value={value} disabled={locked} onCommit={change} />
       )}
       {control.kind === 'choice' && (
         <select id={control.id} value={String(value)} disabled={locked} onChange={(e) => change(e.target.value)}>
