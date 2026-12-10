@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.DhruvPatel0711/aurora",
+  "title": "Aurora",
+  "description": "Draw interactive diagrams, flat science diagrams and exact calculators; they play inside the chat and speak in a natural voice.",
+  "repository": {
+    "url": "https://github.com/DhruvPatel0711/Aurora",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "aurora-mcp",
+      "version": "0.3.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

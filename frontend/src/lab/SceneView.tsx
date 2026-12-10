@@ -64,9 +64,9 @@ interface Props {
 }
 
 /** The default height of each shape, in world units; connectors and notes attach to it. */
-const HEIGHT: Record<string, number> = { block: 0.8, machine: 1.3, cylinder: 1.0, monitor: 1.1, person: 0.9, cloud: 1.0 }
+const HEIGHT: Record<string, number> = { block: 0.8, machine: 1.3, cylinder: 1.0, monitor: 1.1, person: 0.9, cloud: 1.0, figure: 0.6 }
 const heightOf = (e: El) => (e.type === 'entity' ? (HEIGHT[e.variant] ?? 0.8) : 0.6)
-const DEFAULT_TONE: Record<string, string> = { block: 'neutral', machine: 'green', cylinder: 'blue', monitor: 'neutral', person: 'orange', cloud: 'blue' }
+const DEFAULT_TONE: Record<string, string> = { block: 'neutral', machine: 'green', cylinder: 'blue', monitor: 'neutral', person: 'orange', cloud: 'blue', figure: 'green' }
 const toneOf = (e: El) => (e.type === 'entity' ? (e.tone ?? DEFAULT_TONE[e.variant] ?? 'neutral') : 'neutral')
 
 export function SceneView({ scene, store, packets: source, visible = null, highlight = null, selected = null, onSelect, camera: preset = null, notes = [], tagged = null, children }: Props) {
@@ -154,7 +154,7 @@ export function SceneView({ scene, store, packets: source, visible = null, highl
       x0: Math.min(...sides.map((s) => s.p.x - s.half), ...zoneNames),
       x1: Math.max(...sides.map((s) => s.p.x + s.half)),
       y0: Math.min(...sides.map((s) => s.p.y)) - 130, // room above for the legend and numbers over the corners
-      y1: Math.max(...sides.map((s) => s.p.y)) + 84 + 15, // below for a two-line name pill and the hint line
+      y1: Math.max(...sides.map((s) => s.p.y)) + 84 + 40, // below for a two-line name pill and the hint line
     }
     const zoom = Math.min(c.zoom, frame.w / (b.x1 - b.x0), frame.h / (b.y1 - b.y0))
     // screen = c + pan + zoom * (p - c); keep [b0, b1] inside [frame.min, frame.min + size]
@@ -578,10 +578,35 @@ function Solid({ el, view, world }: { el: Entity; view: View; world: { x: number
 
   if (view.projection === 'flat') {
     const s = view.scale * 0.55
+    if (el.variant === 'figure') {
+      // a part of a natural process: a round badge with a large symbol, a soft ring around it
+      return (
+        <g className={`shape figure ${tone}`}>
+          <circle className="ring" r={s + 6} />
+          <circle className="top" r={s} />
+          <Glyph name={el.icon} y={0} size={34} />
+        </g>
+      )
+    }
     return (
       <g className={`shape ${el.variant} ${tone}`}>
         <rect className="top" x={-s} y={-s} width={2 * s} height={2 * s} rx={8} />
         <Glyph name={el.icon} y={0} size={22} />
+      </g>
+    )
+  }
+
+  if (el.variant === 'figure') {
+    // turned in a 3D scene, a figure is a low round token with its symbol standing above it
+    const rx = 0.5 * view.scale * Math.SQRT2
+    const ry = rx * (view.tilt ?? 0.5)
+    const t1 = topY(0.25)
+    return (
+      <g className={`shape figure ${tone}`}>
+        <ellipse className="contact" cx={0} cy={ry * 0.35} rx={rx * 1.1} ry={ry * 1.1} />
+        <path className="side-left" d={`M${-rx},${t1} L${-rx},0 A${rx},${ry} 0 0 0 ${rx},0 L${rx},${t1} Z`} />
+        <ellipse className="top" cx={0} cy={t1} rx={rx} ry={ry} />
+        <Glyph name={el.icon} y={topY(0.6)} size={26} />
       </g>
     )
   }

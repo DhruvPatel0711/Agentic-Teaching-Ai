@@ -17,7 +17,7 @@ function View() {
   const [scene, setScene] = useState<Scene | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
-    const app = new App({ name: 'Aurora', version: '0.2.0' })
+    const app = new App({ name: 'Aurora', version: '0.3.0' })
     // the scene is what Claude sent (the tool's input), so the result need not repeat it into
     // Claude's context; it plays once the server has accepted it
     let sent: unknown = null

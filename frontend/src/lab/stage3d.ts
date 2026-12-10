@@ -7,8 +7,8 @@ const CELL = 0.5
 
 /**
  * The ground outline of a zone that hugs its members: a box of grid cells around each one (reaching
- * further towards the viewer, where its name is drawn), joined to members on the same row or column
- * when nothing else sits between. Never covers a non-member. One ring per separate island.
+ * further towards the viewer, where its name is drawn), joined to each other member by an L-shaped
+ * corridor whenever no other element is near it. Never covers a non-member. One ring per separate island.
  */
 export function zoneOutline(members: readonly Pt[], others: readonly Pt[]): Pt[][] {
   const cells = new Set<string>()
@@ -16,15 +16,24 @@ export function zoneOutline(members: readonly Pt[], others: readonly Pt[]): Pt[]
     for (let i = Math.round(x0 / CELL); i < Math.round(x1 / CELL); i++) for (let j = Math.round(y0 / CELL); j < Math.round(y1 / CELL); j++) cells.add(`${i},${j}`)
   }
   const box = ([x, y]: Pt) => [x - 1, y - 1, x + 1.5, y + 1.5] as const
-  const inside = ([x, y]: Pt, b: readonly number[]) => x > b[0] && x < b[2] && y > b[1] && y < b[3]
   for (const m of members) fill(...box(m))
+  // two members are joined by an L-shaped corridor as wide as their boxes (across, then down, or the
+  // other way round), drawn only when no other element is within a unit of it
+  const near = ([x, y]: Pt, b: readonly number[]) => x > b[0] - 1 && x < b[2] + 1 && y > b[1] - 1 && y < b[3] + 1
+  const span = (p: number, q: number, lo: number, hi: number) => [Math.min(p, q) + lo, Math.max(p, q) + hi] as const
   for (const a of members)
     for (const b of members) {
-      if (a === b || (a[0] !== b[0] && a[1] !== b[1])) continue
-      const [ax0, ay0, ax1, ay1] = box(a)
-      const [bx0, by0, bx1, by1] = box(b)
-      const bridge = [Math.min(ax0, bx0), Math.min(ay0, by0), Math.max(ax1, bx1), Math.max(ay1, by1)]
-      if (!others.some((o) => inside(o, bridge))) fill(bridge[0], bridge[1], bridge[2], bridge[3])
+      if (a === b) continue
+      const legs = (first: Pt, second: Pt) => {
+        const [x0, x1] = span(first[0], second[0], -1, 1.5)
+        const [y0, y1] = span(first[1], second[1], -1, 1.5)
+        return [
+          [x0, first[1] - 1, x1, first[1] + 1.5], // along x at the first member's row
+          [second[0] - 1, y0, second[0] + 1.5, y1], // along y at the second member's column
+        ]
+      }
+      const way = [legs(a, b), legs(b, a)].find((ls) => ls.every((l) => !others.some((o) => near(o, l))))
+      if (way) for (const l of way) fill(l[0], l[1], l[2], l[3])
     }
   // every cell side with no cell beyond it is a boundary edge; walk them into rings
   const next = new Map<string, Pt>()

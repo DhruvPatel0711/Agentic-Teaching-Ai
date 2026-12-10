@@ -22,8 +22,8 @@ MIN_STEPS = 3
 
 
 class Plan(BaseModel):
-    blocks: list[Literal["stage", "steps", "plot", "calculator", "array", "graph"]] = Field(
-        max_length=3
+    blocks: list[Literal["stage", "diagram", "steps", "plot", "calculator", "array", "graph"]] = (
+        Field(max_length=3)
     )
     title: str = Field(max_length=80)
     idea: str = Field(max_length=300)
@@ -89,7 +89,8 @@ def tidy(scene: dict) -> dict:
 
     Each case was seen in live runs: elements nested inside `stage`, empty optional formulas
     (Gemini fills every optional field), controls listed in `show` (they are always on screen),
-    show actions left with no targets, and cues not copied from the narration.
+    show actions left with no targets, cues not copied from the narration, and arrows or step
+    targets naming parts that were never made (the water cycle, twice in a row).
     """
     stage = scene.get("stage")
     if isinstance(stage, dict):
@@ -116,6 +117,21 @@ def tidy(scene: dict) -> dict:
             del e["stateRef"]
     controls = {c.get("id") for c in (scene.get("overlays") or {}).get("controls", []) or []}
     elements = {e.get("id") for e in scene.get("elements", []) if isinstance(e, dict)}
+    if isinstance(scene.get("relations"), list):
+        scene["relations"] = [
+            r
+            for r in scene["relations"]
+            if isinstance(r, dict) and r.get("source") in elements and r.get("target") in elements
+        ]
+    nameable = elements | {
+        x.get("id")
+        for key in ("relations", "zones")
+        for x in scene.get(key) or []
+        if isinstance(x, dict)
+    }
+    for items in (scene.get("overlays") or {}).values():
+        if isinstance(items, list):
+            nameable |= {x.get("id") for x in items if isinstance(x, dict)}
     for step in (scene.get("timeline") or {}).get("steps", []):
         narration = step.get("narration", "")
         # camera moves, highlights and notes only touch diagram elements; a plot has none
@@ -127,7 +143,7 @@ def tidy(scene: dict) -> dict:
         kept = []
         for a in step.get("actions", []):
             if a.get("type") in ("show", "hide") and isinstance(a.get("targets"), list):
-                a["targets"] = [t for t in a["targets"] if t not in controls]
+                a["targets"] = [t for t in a["targets"] if t not in controls and t in nameable]
                 if not a["targets"]:
                     continue
             if a.get("type") == "highlight" and isinstance(a.get("targets"), list):
@@ -172,7 +188,7 @@ def missing_for(blocks: list[str], scene: dict) -> str | None:
                 "A calculator needs inputs with controls, at least one formula "
                 "(a derived variable with an expression) and result cards."
             )
-    if "stage" in blocks and not scene.get("elements"):
+    if ("stage" in blocks or "diagram" in blocks) and not scene.get("elements"):
         return "A stage block needs elements."
     return None
 
@@ -199,6 +215,8 @@ async def generate_visual(topic: str, plan: Plan | None = None) -> LessonResult:
             agent="visualizer",
         )
         scene = tidy(scene)
+        if "diagram" in blocks:  # a diagram is drawn flat, whatever the model wrote
+            scene["stage"] = {**(scene.get("stage") or {}), "projection": "flat", "grid": False}
         report = await validate_scene(scene)
         result.attempts, result.route, result.issues = attempt + 1, route, report.errors
         notes = _issue_text(report.errors) if not report.ok else ""

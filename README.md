@@ -88,7 +88,7 @@ Each lesson speaks in Aurora's voice (Kokoro, `af_heart`), and only that voice: 
 | Tool | What it does |
 |---|---|
 | `draw_scene` | check a scene, play it in the chat, save it as a file |
-| `get_template` | a working example to start from: `lesson`, `comparison`, `explorer`, `algorithm`, `calculator` (an SIP) or `probability` |
+| `get_template` | a working example to start from: `lesson`, `comparison`, `process` (a flat science diagram), `explorer`, `algorithm`, `calculator` (an SIP) or `probability` |
 | `calculate` | exact results from a saved calculator for the learner's own numbers, without drawing |
 | `list_visuals`, `get_visual` | find a saved diagram, open it to change it |
 

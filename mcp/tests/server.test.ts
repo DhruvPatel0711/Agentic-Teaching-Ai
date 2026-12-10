@@ -90,3 +90,11 @@ test('a calculator says its exact results in words, and calculate works out new 
   const wrong = await client.callTool({ name: 'calculate', arguments: { name, inputs: { fv: 5 } } })
   expect(textOf(wrong)).toContain('calculated, not an input')
 })
+
+test('a natural process comes as a flat diagram of figures, never servers', async () => {
+  const { client } = await connect()
+  const scene = JSON.parse(textOf(await client.callTool({ name: 'get_template', arguments: { kind: 'process' } })))
+  expect(scene.stage.projection).toBe('flat')
+  expect(scene.elements.every((e: { variant: string }) => e.variant === 'figure')).toBe(true)
+  expect((await client.callTool({ name: 'draw_scene', arguments: { scene } })).isError).toBeFalsy()
+})

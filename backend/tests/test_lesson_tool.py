@@ -136,6 +136,18 @@ def test_missing_parts_are_named_for_the_repair():
     assert missing_for(["calculator"], calc) is None
 
 
+def test_a_diagram_is_its_own_picture_with_figures_and_never_also_a_stage():
+    assert blocks.normalize(["stage", "diagram", "steps"]) == ["diagram", "steps"]
+    diagram = _props(["diagram", "steps"])
+    assert "timeline" in diagram and "zones" in diagram
+    variants = blocks.compose_schema(["diagram"], "groq")["$defs"]["entity"]["properties"][
+        "variant"
+    ]
+    assert "figure" in variants["enum"]
+    assert "photosynthesis" in blocks.compose_prompt(["diagram", "steps"])
+    assert blocks.kit_for(["diagram", "steps"]) == "science"
+
+
 def test_a_calculator_gets_inputs_formulas_chart_and_table_but_no_stage():
     calc = _props(["calculator"])
     assert calc["elements"]["maxItems"] == 0

@@ -167,3 +167,15 @@ def test_tidy_widens_a_range_to_keep_a_start_value_outside_it():
     )  # noqa: E501
     out = generate.tidy(scene)["variables"][-1]
     assert out["constraints"] == {"min": -1, "max": 10} and out["initialValue"] == -1
+
+
+def test_tidy_drops_arrows_and_step_targets_naming_parts_never_made():
+    scene = _fixture("photosynthesis")
+    scene["relations"].append(
+        {"id": "ghost", "source": "chloro", "target": "roots", "direction": "directed"}
+    )
+    scene["timeline"]["steps"][0]["actions"][0]["targets"].append("evaporation")
+    tidied = generate.tidy(scene)
+    assert "ghost" not in [r["id"] for r in tidied["relations"]]
+    assert "evaporation" not in tidied["timeline"]["steps"][0]["actions"][0]["targets"]
+    assert "leafZone" in tidied["timeline"]["steps"][0]["actions"][0]["targets"]  # zones stay

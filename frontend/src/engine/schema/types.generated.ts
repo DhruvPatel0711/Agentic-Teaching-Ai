@@ -44,7 +44,7 @@ export interface Scene {
 schemaVersion: string
 metadata: {
 title: string
-kit?: ("systems" | "mathematics" | "algorithms")
+kit?: ("systems" | "mathematics" | "algorithms" | "science")
 /**
  * @maxItems 10
  */
@@ -201,14 +201,14 @@ export interface Entity {
 id: Id
 type: "entity"
 /**
- * The shape: block (a plain box), machine (a taller box for a server or runtime), cylinder (a database or storage), monitor (a screen or tool), person (a user), cloud (an outside service).
+ * The shape: block (a plain box), machine (a taller box for a server or runtime), cylinder (a database or storage), monitor (a screen or tool), person (a user), cloud (an outside service), figure (a round badge with a large symbol, for parts of a natural process: a leaf, the sun, water, a cell).
  */
-variant: ("block" | "cylinder" | "machine" | "monitor" | "person" | "cloud")
+variant: ("block" | "cylinder" | "machine" | "monitor" | "person" | "cloud" | "figure")
 label: string
 /**
  * A small symbol drawn on the shape.
  */
-icon?: ("brain" | "database" | "search" | "code" | "cpu" | "server" | "user" | "users" | "cloud" | "globe" | "lock" | "mail" | "file-text" | "gauge" | "wrench" | "shield" | "bell" | "key" | "wifi" | "zap" | "clock" | "bot" | "message-square" | "network" | "hard-drive" | "settings" | "check" | "x" | "alert-triangle" | "play" | "send" | "layers" | "package" | "credit-card" | "smartphone" | "laptop" | "router" | "book-open" | "flask-conical" | "calculator")
+icon?: ("brain" | "database" | "search" | "code" | "cpu" | "server" | "user" | "users" | "cloud" | "globe" | "lock" | "mail" | "file-text" | "gauge" | "wrench" | "shield" | "bell" | "key" | "wifi" | "zap" | "clock" | "bot" | "message-square" | "network" | "hard-drive" | "settings" | "check" | "x" | "alert-triangle" | "play" | "send" | "layers" | "package" | "credit-card" | "smartphone" | "laptop" | "router" | "book-open" | "flask-conical" | "calculator" | "leaf" | "sun" | "droplet" | "droplets" | "sprout" | "tree" | "flower" | "wind" | "waves" | "snowflake" | "thermometer" | "flame" | "atom" | "dna" | "microscope" | "test-tube" | "heart" | "heart-pulse" | "bone" | "activity" | "apple" | "fish" | "bird" | "bug" | "mountain" | "moon" | "earth" | "cloud-rain" | "cloud-sun" | "battery" | "magnet" | "orbit" | "recycle" | "factory" | "pill" | "eye" | "sparkles" | "wheat" | "egg" | "lightbulb" | "rocket" | "circle" | "hexagon" | "utensils")
 position?: Position
 /**
  * Variable whose value is shown as this entity's status.

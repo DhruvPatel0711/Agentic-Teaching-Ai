@@ -32,7 +32,8 @@
           "enum": [
             "systems",
             "mathematics",
-            "algorithms"
+            "algorithms",
+            "science"
           ]
         },
         "objectives": {
@@ -511,9 +512,10 @@
             "machine",
             "monitor",
             "person",
-            "cloud"
+            "cloud",
+            "figure"
           ],
-          "description": "The shape: block (a plain box), machine (a taller box for a server or runtime), cylinder (a database or storage), monitor (a screen or tool), person (a user), cloud (an outside service)."
+          "description": "The shape: block (a plain box), machine (a taller box for a server or runtime), cylinder (a database or storage), monitor (a screen or tool), person (a user), cloud (an outside service), figure (a round badge with a large symbol, for parts of a natural process: a leaf, the sun, water, a cell)."
         },
         "label": {
           "type": "string",
@@ -561,7 +563,51 @@
             "router",
             "book-open",
             "flask-conical",
-            "calculator"
+            "calculator",
+            "leaf",
+            "sun",
+            "droplet",
+            "droplets",
+            "sprout",
+            "tree",
+            "flower",
+            "wind",
+            "waves",
+            "snowflake",
+            "thermometer",
+            "flame",
+            "atom",
+            "dna",
+            "microscope",
+            "test-tube",
+            "heart",
+            "heart-pulse",
+            "bone",
+            "activity",
+            "apple",
+            "fish",
+            "bird",
+            "bug",
+            "mountain",
+            "moon",
+            "earth",
+            "cloud-rain",
+            "cloud-sun",
+            "battery",
+            "magnet",
+            "orbit",
+            "recycle",
+            "factory",
+            "pill",
+            "eye",
+            "sparkles",
+            "wheat",
+            "egg",
+            "lightbulb",
+            "rocket",
+            "circle",
+            "hexagon",
+            "utensils"
           ],
           "description": "A small symbol drawn on the shape."
         },

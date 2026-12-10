@@ -34,6 +34,12 @@ BLOCKS: dict[str, Block] = {
         frozenset({"labels", "statuses"}),
         "dns-lesson",
     ),
+    "diagram": Block(
+        "a flat picture of a natural process or structure: round figures, labels, arrows",
+        frozenset({"elements", "relations", "stage", "zones"}),
+        frozenset({"labels", "statuses"}),
+        "photosynthesis",
+    ),
     "steps": Block("narrated steps that reveal other blocks", frozenset({"timeline"})),
     "plot": Block(
         "functions with typed inputs, equation, table",
@@ -62,9 +68,23 @@ BLOCKS: dict[str, Block] = {
         True,
     ),
 }
+# the symbols for natural processes (the rest are for computer systems), as in the diagram rules
+NATURE_ICONS = (
+    "leaf sun droplet droplets sprout tree flower wind waves snowflake thermometer flame atom dna "
+    "microscope test-tube heart heart-pulse bone activity apple fish bird bug mountain moon earth "
+    "cloud-rain cloud-sun battery magnet orbit recycle factory pill eye sparkles wheat egg "
+    "lightbulb rocket circle hexagon utensils"
+).split()
+SHARED_ICONS = {
+    "cloud",
+    "brain",
+    "zap",
+    "flask-conical",
+}  # fit a natural process and a system alike
 ALWAYS_OVERLAYS = frozenset({"metricCards"})
 KITS = {
     "stage": "systems",
+    "diagram": "science",
     "plot": "mathematics",
     "calculator": "mathematics",
     "array": "algorithms",
@@ -76,6 +96,8 @@ MIXED_EXAMPLE = "sorting-cost-lesson"  # shows narrated steps, a trace, numbers 
 def normalize(blocks: list[str]) -> list[str]:
     """Known blocks only, in a fixed order, no repeats; narrated steps never stand alone."""
     seen = [b for b in BLOCKS if b in set(blocks)]
+    if "diagram" in seen and "stage" in seen:  # one picture: the flat diagram replaces the 3D stage
+        seen.remove("stage")
     if seen == ["steps"]:
         seen.insert(0, "stage")
     return seen or ["stage", "steps"]
@@ -112,6 +134,17 @@ def compose_schema(blocks: list[str], provider: str = "groq") -> dict:
         defs["element"]["oneOf"] = [{"$ref": "#/$defs/entity"}, {"$ref": "#/$defs/crowd"}]
         # never drawn and never taught by the rules; models filled it with state names
         defs["entity"]["properties"].pop("stateRef", None)
+        # a diagram offers only round figures and nature symbols, a stage only its own shapes and
+        # computer symbols: each half of the list is dead weight for the other, on a tight budget
+        entity = defs["entity"]["properties"]
+        nature = {"figure"}, set(NATURE_ICONS)
+        if "diagram" in {name for name in normalize(blocks)}:
+            entity["variant"]["enum"] = ["figure"]
+            keep = nature[1] | SHARED_ICONS
+            entity["icon"]["enum"] = [i for i in entity["icon"]["enum"] if i in keep]
+        else:
+            entity["variant"]["enum"] = [v for v in entity["variant"]["enum"] if v not in nature[0]]
+            entity["icon"]["enum"] = [i for i in entity["icon"]["enum"] if i not in nature[1]]
     else:
         props["elements"] = {"type": "array", "items": {"type": "object"}, "maxItems": 0}
     if not any(b.keeps_variable_roles for b in chosen):  # narrated diagrams only use input numbers

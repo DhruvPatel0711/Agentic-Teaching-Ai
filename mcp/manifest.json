@@ -2,22 +2,53 @@
   "manifest_version": "0.2",
   "name": "aurora",
   "display_name": "Aurora",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Draw interactive diagrams you can step through; they play inside the chat.",
   "long_description": "Claude writes what a diagram shows (parts, links, steps, narration); Aurora checks it, lays it out, routes the arrows and plays it in the chat. Each diagram is also saved as one HTML file in ~/Aurora/visuals that opens in any browser, offline.",
-  "author": { "name": "Dhruv Patel", "url": "https://github.com/DhruvPatel0711" },
-  "repository": { "type": "git", "url": "https://github.com/DhruvPatel0711/Aurora" },
+  "author": {
+    "name": "Dhruv Patel",
+    "url": "https://github.com/DhruvPatel0711"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DhruvPatel0711/Aurora"
+  },
   "license": "MIT",
   "server": {
     "type": "node",
     "entry_point": "dist/server.js",
-    "mcp_config": { "command": "node", "args": ["${__dirname}/dist/server.js"] }
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/server.js"
+      ]
+    }
   },
   "tools": [
-    { "name": "draw_scene", "description": "Check a scene and draw it; it plays in the chat and is saved as an HTML file." },
-    { "name": "get_template", "description": "A working example scene to start from." },
-    { "name": "list_visuals", "description": "The diagrams drawn so far." },
-    { "name": "get_visual", "description": "A saved diagram's scene, to change and draw again." }
+    {
+      "name": "draw_scene",
+      "description": "Check a scene and draw it; it plays in the chat and is saved as an HTML file."
+    },
+    {
+      "name": "get_template",
+      "description": "A working example scene to start from."
+    },
+    {
+      "name": "list_visuals",
+      "description": "The diagrams drawn so far."
+    },
+    {
+      "name": "get_visual",
+      "description": "A saved diagram's scene, to change and draw again."
+    },
+    {
+      "name": "calculate",
+      "description": "Exact results from a saved calculator for the learner's own numbers."
+    }
   ],
-  "compatibility": { "runtimes": { "node": ">=20.0.0" } }
+  "compatibility": {
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
 }

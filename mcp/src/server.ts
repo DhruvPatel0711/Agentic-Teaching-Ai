@@ -23,12 +23,13 @@ import comparison from '../../frontend/src/fixtures/scenes/latency-lesson.json'
 import explorer from '../../frontend/src/fixtures/scenes/quadratic-explorer.json'
 import calculator from '../../frontend/src/fixtures/scenes/sip-calculator.json'
 import probability from '../../frontend/src/fixtures/scenes/binomial-probability.json'
+import photosynthesis from '../../frontend/src/fixtures/scenes/photosynthesis.json'
 import type { Scene } from '../../frontend/src/engine/schema/types.generated'
 import { results, resultsText } from './calc'
 
-const VERSION = '0.2.0'
+const VERSION = '0.3.0'
 const PLAYER = 'ui://aurora/player.html'
-const TEMPLATES = { lesson, comparison, explorer, algorithm, calculator, probability } as const
+const TEMPLATES = { lesson, comparison, process: photosynthesis, explorer, algorithm, calculator, probability } as const
 const MIN_STEPS = 3 // the app's rule: a lesson with a Play button has at least three steps
 
 export type Settings = { home: string; log: string; api?: string; dist: string; voice: boolean; voiceBudgetMs: number }
@@ -108,8 +109,9 @@ export function createServer(s: Settings = settings()) {
       instructions:
         'Aurora draws interactive diagrams you can step through, and calculators that work out exact answers. ' +
         'First check list_visuals: if one already fits, reuse it (calculate for new numbers, get_visual to change it). ' +
-        'Pick the kind: a system of parts passing things along (networks, servers, pipelines) is a lesson or ' +
-        'comparison; the learner putting in their own numbers (SIP, EMI, loans, interest, probability) is a ' +
+        'Pick the kind: a computer system of parts passing things along (networks, servers, pipelines) is a lesson or ' +
+        'comparison; a natural process or structure (photosynthesis, the water cycle, the heart, a cell, an atom) ' +
+        'is a process: a flat diagram of round figures with nature symbols, never servers; the learner putting in their own numbers (SIP, EMI, loans, interest, probability) is a ' +
         'calculator or probability, written as formulas, never numbers you worked out; a function to explore is ' +
         'an explorer; an algorithm is algorithm. Call get_template with that kind, change it to the topic, then ' +
         'draw_scene. Leave out positions: Aurora lays scenes out itself. If draw_scene lists problems, fix exactly ' +
@@ -179,10 +181,11 @@ ${worked}` : ''}`, { structuredContent: out }),
       title: 'Get an example scene',
       description:
         'A working example scene to start from. lesson: a process told in steps (a DNS lookup). comparison: ' +
-        'two ways side by side (a far server against a nearby copy). explorer: maths with sliders (a parabola). ' +
+        'two ways side by side (a far server against a nearby copy). process: a flat diagram of a natural ' +
+        'process in steps (photosynthesis), for biology, chemistry and earth science. explorer: maths with sliders (a parabola). ' +
         "algorithm: an algorithm run step by step (bubble sort). calculator: the learner's numbers in, exact " +
         'money results out (an SIP). probability: the chance of k successes in n tries.',
-      inputSchema: z.object({ kind: z.enum(['lesson', 'comparison', 'explorer', 'algorithm', 'calculator', 'probability']) }),
+      inputSchema: z.object({ kind: z.enum(['lesson', 'comparison', 'process', 'explorer', 'algorithm', 'calculator', 'probability']) }),
     },
     logged(s, 'get_template', ({ kind }: { kind: keyof typeof TEMPLATES }) => text(JSON.stringify(TEMPLATES[kind]))),
   )

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Binary, FlaskConical, GitFork, LineChart, Network, Sigma, Trash2, type LucideIcon } from 'lucide-react'
+import { Binary, Calculator, FlaskConical, GitFork, Leaf, LineChart, Network, Sigma, Trash2, type LucideIcon } from 'lucide-react'
 import { LAB_SCENES, type LabSceneName } from './scenes'
 import { deleteWithUndo } from '../ui/Toast'
 
-const KIT_ICON: Record<string, LucideIcon> = { Systems: Network, Mathematics: Sigma, Algorithms: Binary, Mixed: FlaskConical }
-const SCENE_ICON: Partial<Record<LabSceneName, LucideIcon>> = { quadratic: LineChart, dijkstra: GitFork }
+const KIT_ICON: Record<string, LucideIcon> = { Systems: Network, Mathematics: Sigma, Algorithms: Binary, Mixed: FlaskConical, Science: Leaf }
+const SCENE_ICON: Partial<Record<LabSceneName, LucideIcon>> = { quadratic: LineChart, dijkstra: GitFork, sip: Calculator, binomial: Calculator }
 
 /** Every scene the engine can draw, as cards. The same blocks the tutor composes in chat. */
 type Saved = { id: string; title: string; kit: string; objectives: string[] }

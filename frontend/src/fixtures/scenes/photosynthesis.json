@@ -1,0 +1,267 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "title": "How a leaf makes food from light (photosynthesis)",
+    "kit": "science",
+    "objectives": [
+      "Name what a leaf takes in and what it gives out",
+      "See that light energy ends up stored in sugar"
+    ]
+  },
+  "stage": {
+    "projection": "flat",
+    "grid": false,
+    "legend": [
+      {
+        "tone": "orange",
+        "label": "energy"
+      },
+      {
+        "tone": "blue",
+        "label": "what goes in"
+      },
+      {
+        "tone": "green",
+        "label": "what comes out"
+      }
+    ]
+  },
+  "variables": [],
+  "elements": [
+    {
+      "id": "sun",
+      "type": "entity",
+      "variant": "figure",
+      "label": "Sunlight",
+      "icon": "sun",
+      "tone": "orange"
+    },
+    {
+      "id": "water",
+      "type": "entity",
+      "variant": "figure",
+      "label": "Water from the roots",
+      "icon": "droplet",
+      "tone": "blue"
+    },
+    {
+      "id": "co2",
+      "type": "entity",
+      "variant": "figure",
+      "label": "Carbon dioxide from the air",
+      "icon": "cloud",
+      "tone": "blue"
+    },
+    {
+      "id": "chloro",
+      "type": "entity",
+      "variant": "figure",
+      "label": "Chloroplast",
+      "icon": "leaf",
+      "tone": "green"
+    },
+    {
+      "id": "sugar",
+      "type": "entity",
+      "variant": "figure",
+      "label": "Glucose (sugar)",
+      "icon": "hexagon",
+      "tone": "green"
+    },
+    {
+      "id": "oxygen",
+      "type": "entity",
+      "variant": "figure",
+      "label": "Oxygen",
+      "icon": "wind",
+      "tone": "green"
+    }
+  ],
+  "relations": [
+    {
+      "id": "light",
+      "source": "sun",
+      "target": "chloro",
+      "direction": "directed",
+      "label": "light energy",
+      "tone": "orange"
+    },
+    {
+      "id": "h2o",
+      "source": "water",
+      "target": "chloro",
+      "direction": "directed",
+      "label": "water",
+      "tone": "blue"
+    },
+    {
+      "id": "air",
+      "source": "co2",
+      "target": "chloro",
+      "direction": "directed",
+      "label": "CO₂ through tiny pores",
+      "tone": "blue"
+    },
+    {
+      "id": "make",
+      "source": "chloro",
+      "target": "sugar",
+      "direction": "directed",
+      "label": "stores the energy",
+      "tone": "green"
+    },
+    {
+      "id": "out",
+      "source": "chloro",
+      "target": "oxygen",
+      "direction": "directed",
+      "label": "released",
+      "tone": "green"
+    }
+  ],
+  "zones": [
+    {
+      "id": "leafZone",
+      "label": "Inside the leaf",
+      "tone": "green",
+      "members": [
+        "chloro",
+        "sugar"
+      ]
+    }
+  ],
+  "timeline": {
+    "steps": [
+      {
+        "id": "s1",
+        "title": "Where it happens",
+        "narration": "Photosynthesis happens inside the chloroplasts, tiny green parts of every leaf cell. Their green pigment, chlorophyll, catches sunlight.",
+        "kind": "setup",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "sun",
+              "chloro",
+              "leafZone"
+            ]
+          },
+          {
+            "type": "highlight",
+            "targets": [
+              "chloro"
+            ]
+          },
+          {
+            "type": "flow",
+            "connector": "light"
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "title": "Water comes up",
+        "narration": "The roots pull water out of the soil and send it up the stem to the leaves.",
+        "kind": "concept",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "water"
+            ]
+          },
+          {
+            "type": "highlight",
+            "targets": [
+              "water"
+            ]
+          },
+          {
+            "type": "flow",
+            "connector": "h2o"
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "title": "Air comes in",
+        "narration": "Carbon dioxide from the air slips into the leaf through tiny pores on its underside, called stomata.",
+        "kind": "concept",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "co2"
+            ]
+          },
+          {
+            "type": "highlight",
+            "targets": [
+              "co2"
+            ]
+          },
+          {
+            "type": "flow",
+            "connector": "air"
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "title": "Light becomes food",
+        "narration": "Using the light's energy, the chloroplast splits water and joins the carbon from carbon dioxide into glucose, a sugar. The energy is now stored in the sugar.",
+        "kind": "concept",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "sugar"
+            ]
+          },
+          {
+            "type": "highlight",
+            "targets": [
+              "sugar"
+            ]
+          },
+          {
+            "type": "flow",
+            "connector": "make"
+          }
+        ],
+        "callout": {
+          "tone": "idea",
+          "text": "Light energy in, chemical energy stored in sugar."
+        }
+      },
+      {
+        "id": "s5",
+        "title": "Oxygen goes out",
+        "narration": "What is left of the water is oxygen, which the leaf releases into the air. That is the oxygen we breathe.",
+        "kind": "recap",
+        "actions": [
+          {
+            "type": "show",
+            "targets": [
+              "oxygen"
+            ]
+          },
+          {
+            "type": "highlight",
+            "targets": [
+              "oxygen"
+            ]
+          },
+          {
+            "type": "flow",
+            "connector": "out"
+          }
+        ],
+        "callout": {
+          "tone": "idea",
+          "text": "6 CO₂ + 6 H₂O + light → glucose + 6 O₂"
+        }
+      }
+    ]
+  }
+}

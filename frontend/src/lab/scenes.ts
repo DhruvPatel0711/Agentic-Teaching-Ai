@@ -11,6 +11,7 @@ import sortingCost from '../fixtures/scenes/sorting-cost-lesson.json'
 import queueing from '../fixtures/scenes/queueing-poc.json'
 import sip from '../fixtures/scenes/sip-calculator.json'
 import binomial from '../fixtures/scenes/binomial-probability.json'
+import photosynthesis from '../fixtures/scenes/photosynthesis.json'
 
 // The scenes the lab can show: an address, a name, a kit and one line saying what to try.
 export const LAB_SCENES = {
@@ -20,6 +21,7 @@ export const LAB_SCENES = {
   latency: { label: 'Latency and distance', kit: 'Systems', blurb: 'Why a far-away server feels slow, and how a nearby copy fixes it.', scene: latencyLesson, href: '#/lab/latency' },
   line: { label: 'Line through two points', kit: 'Mathematics', blurb: 'Type the coordinates of two points and read the slope, intercept and equation of the line through them.', scene: line, href: '#/lab/line' },
   quadratic: { label: 'Quadratic explorer', kit: 'Mathematics', blurb: 'Drag a, b and c and watch the parabola, its equation, roots and vertex change together.', scene: quadratic, href: '#/lab/quadratic' },
+  photosynthesis: { label: 'Photosynthesis', kit: 'Science', blurb: 'What a leaf takes in, what it gives out, and how light ends up stored in sugar.', scene: photosynthesis, href: '#/lab/photosynthesis' },
   sip: { label: 'SIP calculator', kit: 'Mathematics', blurb: 'Put in a monthly amount, a return and the years, and see what it grows to and how much of that is growth.', scene: sip, href: '#/lab/sip' },
   binomial: { label: 'Chance of k successes', kit: 'Mathematics', blurb: 'How likely exactly k heads are in n tosses, or k wins in n tries, with the whole spread of chances.', scene: binomial, href: '#/lab/binomial' },
   sorting: { label: 'Sorting visualiser', kit: 'Algorithms', blurb: 'Six sorting algorithms run for real, step by step, with pseudocode, counters and predictions.', scene: bubbleSort, href: '#/lab/sorting' },
